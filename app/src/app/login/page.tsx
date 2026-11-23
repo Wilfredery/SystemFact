@@ -14,11 +14,13 @@
  * the error box (gap-4 rhythm), `nombreUsuario` autofocus kept, Enter submits.
  */
 
+import Link from "next/link";
 import { useActionState, useId } from "react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { login, type LoginResult } from "@/modules/auth/http/actions";
+import { LEGAL_DOCUMENTS } from "@/modules/legal/domain/legal-documents";
 
 const initialState: LoginResult = { error: null };
 
@@ -110,6 +112,23 @@ export default function LoginPage() {
       <p className="mt-6 text-center text-xs text-ink-muted">
         © {new Date().getFullYear()} SystemFact. Todos los derechos reservados.
       </p>
+      <nav
+        aria-label="Documentos legales"
+        className="mt-2 flex justify-center gap-4 text-xs"
+      >
+        <Link
+          href={LEGAL_DOCUMENTS.privacidad.path}
+          className="inline-flex min-h-11 items-center text-link underline"
+        >
+          Política de privacidad
+        </Link>
+        <Link
+          href={LEGAL_DOCUMENTS.terminos.path}
+          className="inline-flex min-h-11 items-center text-link underline"
+        >
+          Términos y condiciones
+        </Link>
+      </nav>
     </div>
   );
 }
