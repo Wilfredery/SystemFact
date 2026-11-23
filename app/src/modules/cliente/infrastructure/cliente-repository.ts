@@ -391,6 +391,22 @@ export async function tieneRolPermitidoEnTx(
 }
 
 /**
+ * Ley 172-13 (data-lifecycle S3): audit payloads record WHICH fields changed,
+ * never their values (nombre, telefono, direccion, identificacionFiscal are
+ * personal data). Shape: `{"<campo>":null,...}`: keys are the field names, every
+ * value is null. Rows written before this change hold real values and are left
+ * as they are (append-only log); nothing reads client payload values.
+ */
+export function soloNombresDeCampos(
+  valores: Record<string, unknown> | null,
+): string | null {
+  if (valores === null) return null;
+  const nombres: Record<string, null> = {};
+  for (const campo of Object.keys(valores)) nombres[campo] = null;
+  return JSON.stringify(nombres);
+}
+
+/**
  * Append-only audit row for a client mutation, run inside the same tenant
  * transaction so a rollback drops it with the write. Entity "Cliente" reuses the
  * frozen AccionAuditoria enum (CREAR / ACTUALIZAR / CANCELAR): no migration.
@@ -408,9 +424,8 @@ export async function registrarAuditClienteEnTx(
     accion,
     entidad: "Cliente",
     idEntidad: String(clienteId),
-    valorAnterior:
-      valoresAnteriores === null ? null : JSON.stringify(valoresAnteriores),
-    valorNuevo: valoresNuevos === null ? null : JSON.stringify(valoresNuevos),
+    valorAnterior: soloNombresDeCampos(valoresAnteriores),
+    valorNuevo: soloNombresDeCampos(valoresNuevos),
     motivo,
   });
 }

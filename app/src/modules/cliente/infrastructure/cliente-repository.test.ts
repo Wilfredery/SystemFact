@@ -7,6 +7,7 @@ import {
   listarClientesEnEmpresa,
   tieneVentasNoCanceladas,
   registrarAuditClienteEnTx,
+  soloNombresDeCampos,
 } from "./cliente-repository";
 import { CLIENTE_IDENTIFICACION_DUPLICADA } from "../domain/errors";
 import { Decimal } from "decimal.js";
@@ -345,10 +346,59 @@ describe("cliente-repository", () => {
             accion: "CREAR",
             entidad: "Cliente",
             idEntidad: "9",
-            valorNuevo: JSON.stringify({ id: 9 }),
+            valorNuevo: JSON.stringify({ id: null }),
           }),
         }),
       );
+    });
+
+    it("S3: new rows hold field names only, never the personal values", async () => {
+      const tx = makeTx();
+      await registrarAuditClienteEnTx(
+        tx,
+        ctx,
+        "ACTUALIZAR",
+        9,
+        {
+          nombre: "Juan Perez",
+          telefono: "8095551234",
+          direccion: "Calle 1 #2",
+          identificacionFiscal: "131045677",
+        },
+        {
+          nombre: "Maria Gomez",
+          telefono: "8295559999",
+          direccion: "Av. 3",
+          identificacionFiscal: "40212345678",
+        },
+      );
+      const mov = tx.movimientoAuditoria as unknown as { create: jest.Mock };
+      const data = mov.create.mock.calls[0][0].data as {
+        valorAnterior: string;
+        valorNuevo: string;
+      };
+      const campos = {
+        nombre: null,
+        telefono: null,
+        direccion: null,
+        identificacionFiscal: null,
+      };
+      expect(JSON.parse(data.valorAnterior)).toEqual(campos);
+      expect(JSON.parse(data.valorNuevo)).toEqual(campos);
+      const todo = data.valorAnterior + data.valorNuevo;
+      for (const pii of ["Juan", "Perez", "Maria", "Gomez", "8095551234", "8295559999", "Calle", "Av.", "131045677", "40212345678"]) {
+        expect(todo).not.toContain(pii);
+      }
+    });
+
+    it("S3: a null side stays null; the other keeps names only", async () => {
+      expect(soloNombresDeCampos(null)).toBeNull();
+      const tx = makeTx();
+      await registrarAuditClienteEnTx(tx, ctx, "CREAR", 9, null, { id: 9, nombre: "Ana" });
+      const mov = tx.movimientoAuditoria as unknown as { create: jest.Mock };
+      const data = mov.create.mock.calls[0][0].data;
+      expect(data.valorAnterior).toBeNull();
+      expect(data.valorNuevo).toBe('{"id":null,"nombre":null}');
     });
   });
 });

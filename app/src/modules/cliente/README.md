@@ -119,3 +119,10 @@ releases its fiscal ID for reuse (Directiva §12). Scenario **(f)** in the
 integration suite is the executable proof of that effective behaviour and is the
 resolution record for this drift.
 
+
+### Audit payloads hold field names, never personal values (Ley 172-13)
+
+Since data-lifecycle T1, `registrarAuditClienteEnTx` stores `{"<campo>":null,...}`
+(keys = changed fields, values always null). Rows written earlier still hold the
+old values and are not rewritten (append-only). No screen reads client payload
+values (`proyectarCambioAuditoria` denies `Cliente`).
