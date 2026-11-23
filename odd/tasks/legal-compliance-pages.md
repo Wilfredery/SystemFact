@@ -19,9 +19,9 @@ Source of requirements: Obsidian notes "Evitar demandas" (checklist), mapped to 
 
 - [x] T1 (S3, S9) pure `legal` domain constants: document versions and legal entity placeholders + unit test. Route: inline. Commit: 9516e03
 - [x] T2 (S2) proxy: open paths bypass the auth gate in both directions + test. Route: inline, independent verify (security item 2 — auth gate). Commit: 6b3acdb (own commit)
-- [ ] T3 (S2, S4, S5) `(legal)` route group: layout with `connection()` for the CSP nonce, `/privacidad`, `/terminos` pages + RTL specs. Route: inline. Commit: pending
-- [ ] T4 (S6) login footer links + spec. Route: inline. Commit: pending
-- [ ] T5 (S1, S7) docs: ADR, AGENTS.md tracking rule, version bump 0.48.0 + changelog. Route: inline. Commit: pending
+- [x] T3 (S2, S4, S5) `(legal)` route group: layout with `connection()` for the CSP nonce, `/privacidad`, `/terminos` pages + RTL specs. Route: inline. Commit: f77de38
+- [x] T4 (S6) login footer links + spec. Route: inline. Commit: a7096dc
+- [x] T5 (S1, S7) docs: ADR, AGENTS.md tracking rule, version bump 0.48.0 + changelog. Route: inline. Commit: this branch tip (ADR-022 is in the local-only docs/12)
 - [ ] T6 (S8) judgment-day review of the legal wording and the proxy change before opening the PR. Route: judgment-day. Commit: n/a
 
 ## Log
