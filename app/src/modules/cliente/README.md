@@ -156,3 +156,42 @@ Audit: one `ACTUALIZAR` row with field NAMES only and the fixed reason
 `cliente.anonimizado.ley-172-13` (S3). Idempotency needs no migration: the
 placeholder state is the marker. UI: "Anonimizar" row button (managers) with a
 Spanish confirmation dialog that states what is erased and what is kept.
+
+
+## Personal-data export (Ley 172-13 access right, data-lifecycle S5)
+
+`GET /clientes/[id]/exportar-datos` (`src/app/(app)/clientes/[id]/exportar-datos/route.ts`)
+downloads one client's data as JSON. Thin adapter: session → `withTenantTransaction` →
+`ROLES_ADMIN_ONLY` check → `exportarDatosCliente` (`application/exportar-datos-cliente.ts`) →
+file. Reads live in `cliente-repository.ts` (`*ParaExportar*`): `empresaId` on every query,
+explicit `select`, no `include`.
+
+| Case | Response |
+|---|---|
+| No session | 401 `SESION_INVALIDA` |
+| Not an Administrador | 403 `NO_AUTORIZADO` (checked before the id is read) |
+| Malformed, missing or other-company id, or Consumidor Final | 404 `CLIENTE_NO_ENCONTRADO` (identical for all, no existence oracle) |
+| Administrador, own client | 200, `application/json; charset=utf-8`, `Cache-Control: no-store`, `attachment; filename="cliente-<id>-datos.json"` (id only, no personal data in the name), UTF-8 without BOM |
+
+No new error codes. UI: an admin-only "Exportar datos" link per row in the clients table
+(same `puedeGestionar` group, which is Administrador only).
+
+File shape (`domain/exportacion-datos.ts`; `version` bumps on a breaking change):
+
+```
+{ formato: "systemfact.cliente-datos-personales", version: 1, generadoEn: <UTC ISO>,
+  limites: { documentosPorTipo: 1000, auditoria: 1000 },
+  truncado: { ventas, facturas, notasCredito, notasDebito, auditoria }   // booleans
+  cliente: { id, nombre, telefono, direccion, identificacionFiscal, tipoCliente,
+             creditoHabilitado, limiteCredito, plazoCreditoDias, activo, creadoEn, actualizadoEn },
+  documentos: [ { tipo: VENTA|FACTURA|NOTA_CREDITO|NOTA_DEBITO, id, ncf, tipoNcf, fecha,
+                  estado, subtotal, itbis, descuento, total } ],       // ncf null for a Venta
+  auditoria: [ { id, accion, fecha, campos: [field names], motivo } ] }
+```
+
+Money is a 2-decimal string, dates are UTC ISO. For notas, `total` is the note `monto` and
+`subtotal`/`descuento` are null. Caps: at most 1000 rows per document kind and 1000 audit rows,
+newest first; each query reads cap + 1 so `truncado.<kind>` is `true` only when rows were left
+out. Audit rows export field NAMES only (keys of `valorAnterior`/`valorNuevo`), never values:
+rows written before data-lifecycle T1 still hold values in the database, and they are not read out.
+The export itself writes no audit row (it is a read).

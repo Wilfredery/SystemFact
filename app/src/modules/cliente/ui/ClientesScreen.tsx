@@ -365,6 +365,14 @@ export function ClientesScreen({
                         >
                           Anonimizar
                         </button>
+                        <a
+                          href={`/clientes/${c.id}/exportar-datos`}
+                          download
+                          aria-label={`Exportar datos de ${c.nombre}`}
+                          className={`${CLASE_BOTON} inline-flex items-center`}
+                        >
+                          Exportar datos
+                        </a>
                       </div>
                     </td>
                   )}

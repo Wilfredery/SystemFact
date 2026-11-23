@@ -549,6 +549,18 @@ describe("ClientesScreen — deactivate with confirmation (S4)", () => {
   });
 });
 
+describe("ClientesScreen — personal-data export link (Ley 172-13)", () => {
+  it("managers get a plain download link per client; non-managers get none", () => {
+    montar();
+    const enlace = screen.getByRole("link", { name: "Exportar datos de Acme SRL" });
+    expect(enlace).toHaveAttribute("href", "/clientes/4/exportar-datos");
+    expect(enlace).toHaveTextContent("Exportar datos");
+    cleanup();
+    montar({ puedeGestionar: false, puedeVerCredito: false });
+    expect(screen.queryByRole("link", { name: /Exportar datos/ })).toBeNull();
+  });
+});
+
 describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
   it("non-managers see no Anonimizar control", () => {
     montar({ puedeGestionar: false, puedeVerCredito: false });

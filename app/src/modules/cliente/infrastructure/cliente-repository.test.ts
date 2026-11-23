@@ -11,6 +11,9 @@ import {
   tieneVentasNoCanceladas,
   registrarAuditClienteEnTx,
   soloNombresDeCampos,
+  clienteParaExportarEnEmpresa,
+  documentosParaExportarEnEmpresa,
+  auditoriaParaExportarEnEmpresa,
 } from "./cliente-repository";
 import { CLIENTE_IDENTIFICACION_DUPLICADA } from "../domain/errors";
 import { Decimal } from "decimal.js";
@@ -452,5 +455,94 @@ describe("cliente-repository", () => {
       expect(data.valorAnterior).toBeNull();
       expect(data.valorNuevo).toBe('{"id":null,"nombre":null}');
     });
+  });
+});
+
+describe("export reads (Ley 172-13 access right)", () => {
+  it("clienteParaExportarEnEmpresa filters by id + empresaId with an explicit select", async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const tx = makeTx({ cliente: { findFirst } });
+    expect(await clienteParaExportarEnEmpresa(tx, 4, 9)).toBeNull();
+    const arg = findFirst.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: 9, empresaId: 4 });
+    expect(Object.keys(arg.select).sort()).toEqual(
+      [
+        "activo", "createdAt", "creditoHabilitado", "direccion", "esConsumidorFinal",
+        "id", "identificacionFiscal", "limiteCredito", "nombre", "plazoCreditoDias",
+        "telefono", "tipoCliente", "updatedAt",
+      ].sort(),
+    );
+  });
+
+  it("clienteParaExportarEnEmpresa returns money as a 2-decimal string", async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 9, nombre: "A", telefono: "t", direccion: "d", identificacionFiscal: null,
+      tipoCliente: "MINORISTA", esConsumidorFinal: false, creditoHabilitado: false,
+      limiteCredito: new Decimal("20000.5"), plazoCreditoDias: 30, activo: true,
+      createdAt: new Date(0), updatedAt: new Date(0),
+    });
+    const r = await clienteParaExportarEnEmpresa(makeTx({ cliente: { findFirst } }), 4, 9);
+    expect(r?.limiteCredito).toBe("20000.50");
+  });
+
+  it("documentosParaExportarEnEmpresa bounds every query, scopes by empresa and selects explicitly", async () => {
+    const mk = () => jest.fn().mockResolvedValue([]);
+    const venta = { findMany: mk() };
+    const factura = { findMany: mk() };
+    const notaCredito = { findMany: mk() };
+    const notaDebito = { findMany: mk() };
+    const tx = makeTx({ venta, factura, notaCredito, notaDebito });
+    await documentosParaExportarEnEmpresa(tx, 4, 9, 11);
+    for (const m of [venta, factura, notaCredito, notaDebito]) {
+      const arg = m.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({ clienteId: 9, empresaId: 4 });
+      expect(arg.take).toBe(11);
+      expect(arg.select).toBeDefined();
+      expect(arg.include).toBeUndefined();
+      expect(arg.orderBy).toBeDefined();
+    }
+    expect(Object.keys(factura.findMany.mock.calls[0][0].select)).toEqual(
+      expect.arrayContaining(["ncf", "tipoNcf", "estado", "total", "fechaEmision"]),
+    );
+  });
+
+  it("documentosParaExportarEnEmpresa maps Decimals to 2-decimal strings", async () => {
+    const tx = makeTx({
+      venta: { findMany: jest.fn().mockResolvedValue([]) },
+      factura: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 1, ncf: "B0100000001", tipoNcf: "B01", fechaEmision: new Date(0),
+            estado: "VIGENTE", subtotalGravado: new Decimal("100"), subtotalExento: new Decimal("5.5"),
+            descuento: new Decimal("0"), itbis: new Decimal("18"), total: new Decimal("123.5"),
+          },
+        ]),
+      },
+      notaCredito: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 2, ncf: "B0400000001", fechaEmision: new Date(0), estado: "VIGENTE", monto: new Decimal("10"), itbis: new Decimal("1.8") },
+        ]),
+      },
+      notaDebito: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    const r = await documentosParaExportarEnEmpresa(tx, 4, 9, 11);
+    expect(r.facturas[0]).toMatchObject({
+      tipo: "FACTURA", subtotal: "105.50", itbis: "18.00", descuento: "0.00", total: "123.50",
+    });
+    expect(r.notasCredito[0]).toMatchObject({
+      tipo: "NOTA_CREDITO", ncf: "B0400000001", total: "10.00", itbis: "1.80", subtotal: null,
+    });
+  });
+
+  it("auditoriaParaExportarEnEmpresa filters entidad Cliente + id + empresa, bounded", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const tx = makeTx({ movimientoAuditoria: { findMany } });
+    await auditoriaParaExportarEnEmpresa(tx, 4, 9, 6);
+    const arg = findMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ empresaId: 4, entidad: "Cliente", idEntidad: "9" });
+    expect(arg.take).toBe(6);
+    expect(Object.keys(arg.select).sort()).toEqual(
+      ["accion", "fechaHora", "id", "motivo", "valorAnterior", "valorNuevo"].sort(),
+    );
   });
 });
