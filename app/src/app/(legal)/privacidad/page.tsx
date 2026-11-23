@@ -1,0 +1,133 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import {
+  LegalDocumentShell,
+  LegalSection,
+} from "@/components/legal/LegalDocumentShell";
+import {
+  LEGAL_DOCUMENTS,
+  LEGAL_ENTITY,
+} from "@/modules/legal/domain/legal-documents";
+
+export const metadata: Metadata = {
+  title: "Política de privacidad — SystemFact",
+  description:
+    "Qué datos trata SystemFact, para qué, con quién los comparte y cómo ejercer tus derechos.",
+};
+
+export default function PrivacidadPage() {
+  return (
+    <LegalDocumentShell documento="privacidad" titulo="Política de privacidad">
+      <LegalSection titulo="1. Quién es quién">
+        <p>
+          SystemFact es un sistema de facturación con NCF para República Dominicana, operado por{" "}
+          {LEGAL_ENTITY.nombreLegal} (RNC/cédula {LEGAL_ENTITY.rnc}), con domicilio en{" "}
+          {LEGAL_ENTITY.direccion}.
+        </p>
+        <p>
+          Cada empresa que usa SystemFact es la <strong>responsable</strong> de los datos de sus
+          propios clientes, proveedores y documentos: decide qué registra y para qué. SystemFact
+          actúa como <strong>encargado</strong> de esos datos, es decir, los trata solo para
+          prestar el servicio y siguiendo las instrucciones de la empresa. Sobre los datos de la
+          cuenta de cada persona usuaria (sección 2), SystemFact es el responsable.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="2. Qué datos tratamos">
+        <ul className="list-disc pl-5">
+          <li>
+            <strong>Cuenta de usuario:</strong> nombre, nombre de usuario, empresa, sucursal
+            asignada y rol. No usamos tu correo personal para iniciar sesión. Tu contraseña la
+            gestiona el servicio de autenticación y no es visible para nosotros.
+          </li>
+          <li>
+            <strong>Datos que la empresa registra:</strong> nombre, teléfono, RNC o cédula y
+            dirección de sus clientes y proveedores; productos, inventario, ventas, cobros,
+            devoluciones y comprobantes fiscales.
+          </li>
+          <li>
+            <strong>Registros de seguridad y auditoría:</strong> quién hizo qué y cuándo, e
+            intentos de acceso, para proteger la cuenta y los datos de cada empresa.
+          </li>
+        </ul>
+        <p>Recogemos solo lo necesario para que el sistema funcione.</p>
+      </LegalSection>
+
+      <LegalSection titulo="3. Para qué los usamos">
+        <ul className="list-disc pl-5">
+          <li>Prestar el servicio: emitir documentos, controlar inventario y generar reportes.</li>
+          <li>Cumplir las obligaciones fiscales de cada empresa (por ejemplo, los reportes 607 y 608).</li>
+          <li>Mantener la seguridad del sistema y prevenir accesos no autorizados.</li>
+        </ul>
+        <p>No vendemos datos personales ni los usamos para publicidad.</p>
+      </LegalSection>
+
+      <LegalSection titulo="4. Cookies">
+        <p>
+          SystemFact usa <strong>únicamente cookies estrictamente necesarias</strong>: las de
+          sesión del servicio de autenticación (su nombre empieza por <code>sb-</code>), que
+          mantienen tu sesión iniciada. Sin ellas no puedes entrar al sistema.
+        </p>
+        <p>
+          No usamos cookies ni herramientas de analítica, publicidad, seguimiento ni grabación de
+          sesiones, ni scripts de terceros que rastreen tu actividad. Por eso no te mostramos un
+          aviso para aceptar o rechazar cookies. Si en el futuro agregáramos alguna herramienta de
+          ese tipo, solo se activaría con tu consentimiento previo y actualizaríamos esta política.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="5. Con quién compartimos datos">
+        <p>
+          Solo con proveedores que nos ayudan a operar el servicio (alojamiento y base de datos:
+          Supabase y Vercel), bajo acuerdos de tratamiento de datos, y con autoridades cuando una
+          ley o una orden válida lo exija. No compartimos datos con terceros para sus propios
+          fines.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="6. Cuánto tiempo los conservamos">
+        <p>
+          Los documentos fiscales y sus datos asociados se conservan durante el plazo que exige la
+          normativa fiscal aplicable y no pueden borrarse antes. Los datos de personas usuarias y
+          de clientes que ya no se necesiten se desactivan, y cuando la ley lo permita se
+          anonimizan. Los registros de auditoría se conservan para la seguridad y la rendición de
+          cuentas.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="7. Tus derechos">
+        <p>
+          Conforme a la Ley 172-13 sobre Protección Integral de los Datos Personales, puedes pedir
+          acceso, rectificación, actualización y supresión de tus datos personales, y oponerte a
+          su tratamiento cuando corresponda. Escríbenos a {LEGAL_ENTITY.correoContacto}.
+        </p>
+        <p>
+          Si tus datos los registró una empresa como cliente o proveedor suyo, dirige primero tu
+          solicitud a esa empresa, que es la responsable; nosotros la ayudaremos a atenderla. La
+          supresión puede limitarse cuando una obligación fiscal exige conservar el documento.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="8. Seguridad">
+        <p>
+          Usamos conexión cifrada (HTTPS), separación de los datos de cada empresa, control de
+          acceso por rol y sucursal verificado en el servidor, y un registro de auditoría que no
+          se puede modificar. Ningún sistema es infalible: si ocurre un incidente que afecte datos
+          personales, avisaremos sin demora a las empresas afectadas.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="9. Cambios a esta política">
+        <p>
+          Si cambiamos esta política de forma sustancial, publicaremos la nueva versión aquí con
+          su fecha de vigencia (versión actual: {LEGAL_DOCUMENTS.privacidad.version}). Consulta
+          también los{" "}
+          <Link href={LEGAL_DOCUMENTS.terminos.path} className="text-link underline">
+            Términos y condiciones
+          </Link>
+          .
+        </p>
+      </LegalSection>
+    </LegalDocumentShell>
+  );
+}
