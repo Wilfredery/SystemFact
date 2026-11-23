@@ -7,6 +7,7 @@ import {
 import {
   LEGAL_DOCUMENTS,
   LEGAL_ENTITY,
+  describirTitular,
 } from "@/modules/legal/domain/legal-documents";
 
 export const metadata: Metadata = {
@@ -21,8 +22,7 @@ export default function PrivacidadPage() {
       <LegalSection titulo="1. Quién es quién">
         <p>
           SystemFact es un sistema de facturación con NCF para República Dominicana, operado por{" "}
-          {LEGAL_ENTITY.nombreLegal} (RNC/cédula {LEGAL_ENTITY.rnc}), con domicilio en{" "}
-          {LEGAL_ENTITY.direccion}.
+          {describirTitular(LEGAL_ENTITY)}.
         </p>
         <p>
           Cada empresa que usa SystemFact es la <strong>responsable</strong> de los datos de sus
@@ -81,7 +81,7 @@ export default function PrivacidadPage() {
         <p>
           Solo con proveedores que tratan datos por nuestra cuenta para operar el servicio
           (alojamiento y base de datos: Supabase y Vercel), y con autoridades cuando una ley o una
-          orden válida lo exija. No compartimos datos con terceros para sus propios
+          orden válida lo exija. La base de datos está alojada en centros de datos de Estados Unidos, por lo que tus datos se transfieren y almacenan fuera de la República Dominicana. No compartimos datos con terceros para sus propios
           fines.
         </p>
       </LegalSection>

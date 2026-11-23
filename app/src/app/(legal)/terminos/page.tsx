@@ -7,6 +7,7 @@ import {
 import {
   LEGAL_DOCUMENTS,
   LEGAL_ENTITY,
+  describirTitular,
 } from "@/modules/legal/domain/legal-documents";
 
 export const metadata: Metadata = {
@@ -21,8 +22,7 @@ export default function TerminosPage() {
       <LegalSection titulo="1. Quiénes somos y qué aceptas">
         <p>
           SystemFact es un sistema de facturación con NCF para República Dominicana, operado por{" "}
-          {LEGAL_ENTITY.nombreLegal} (RNC/cédula {LEGAL_ENTITY.rnc}), con domicilio en{" "}
-          {LEGAL_ENTITY.direccion}. Al iniciar sesión y usar el sistema aceptas estos términos y la{" "}
+          {describirTitular(LEGAL_ENTITY)}. Al iniciar sesión y usar el sistema aceptas estos términos y la{" "}
           <Link href={LEGAL_DOCUMENTS.privacidad.path} className="text-link underline">
             Política de privacidad
           </Link>
@@ -72,7 +72,7 @@ export default function TerminosPage() {
           originados en datos incorrectos o incompletos registrados por la empresa, o en
           decisiones tomadas sin revisar los reportes. Cuando exista responsabilidad, quedará
           limitada al monto pagado por el servicio en los 12 meses anteriores al hecho que la
-          origina. Nada de lo anterior limita derechos que la ley no permita limitar.
+          origina. Nada de lo anterior limita la responsabilidad por dolo, fraude o negligencia grave, ni los derechos que la ley no permita limitar.
         </p>
       </LegalSection>
 

@@ -25,16 +25,37 @@ export const LEGAL_DOCUMENTS = {
 export type LegalDocumentKey = keyof typeof LEGAL_DOCUMENTS;
 
 /**
- * Who publishes the app. The owner MUST replace every value before the first deploy that
- * shows these pages: a legal notice with a placeholder identity is worse than none.
- * Kept as one constant so the replacement is one reviewed edit.
+ * Who publishes the app. Legal name and contact email are required: a privacy notice with no
+ * controller name and no address to send rights requests to is worse than none, and a test
+ * fails while either still holds a placeholder. `rnc` and `direccion` stay `null` until the
+ * business charges for the service (the checklist asks for tax id and physical address then);
+ * set them as soon as they exist, and the pages show them automatically.
  */
-export const LEGAL_ENTITY = {
-  nombreLegal: "[PENDIENTE: nombre legal del titular]",
-  rnc: "[PENDIENTE: RNC o cédula]",
-  direccion: "[PENDIENTE: dirección física]",
-  correoContacto: "[PENDIENTE: correo de contacto]",
-} as const;
+export interface LegalEntity {
+  readonly nombreLegal: string;
+  readonly correoContacto: string;
+  readonly rnc: string | null;
+  readonly direccion: string | null;
+}
+
+export const LEGAL_ENTITY: LegalEntity = {
+  nombreLegal: "NAMEUSERHERE",
+  correoContacto: "ADDRESSUSER@EMAIL.COM",
+  rnc: null,
+  direccion: null,
+};
+
+/** "Nombre (RNC/cédula X), con domicilio en Y": only the parts that are set. */
+export function describirTitular(entidad: LegalEntity): string {
+  const datos: string[] = [];
+  if (entidad.rnc) datos.push(`RNC/cédula ${entidad.rnc}`);
+  const base = datos.length
+    ? `${entidad.nombreLegal} (${datos.join(", ")})`
+    : entidad.nombreLegal;
+  return entidad.direccion
+    ? `${base}, con domicilio en ${entidad.direccion}`
+    : base;
+}
 
 /** Paths readable by anyone, with or without a session (never redirected by the auth gate). */
 export const LEGAL_PATHS: readonly string[] = Object.values(LEGAL_DOCUMENTS).map(
