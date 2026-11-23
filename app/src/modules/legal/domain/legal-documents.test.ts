@@ -1,8 +1,22 @@
 import {
   LEGAL_DOCUMENTS,
+  LEGAL_ENTITY,
   LEGAL_PATHS,
   isLegalPath,
 } from "./legal-documents";
+
+describe("legal entity (deploy guard)", () => {
+  // Merging app/src means deploying (AGENTS.md), so a red test here is the only thing that stops
+  // a privacy notice with no controller identity and no contact address from reaching production.
+  // The owner replaces the values in legal-documents.ts; this test then goes green.
+  it.each(Object.entries(LEGAL_ENTITY))(
+    "%s is filled in, not a [PENDIENTE] placeholder",
+    (_campo, valor) => {
+      expect(valor.trim()).not.toBe("");
+      expect(valor).not.toMatch(/PENDIENTE/i);
+    },
+  );
+});
 
 describe("legal documents", () => {
   it("every document has a dotted version and an ISO effective date", () => {

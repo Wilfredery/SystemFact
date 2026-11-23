@@ -37,6 +37,8 @@ describe("proxy auth gate", () => {
         expect(response.headers.get("content-security-policy")).toContain(
           "nonce-",
         );
+        // Legal pages read no session: the gate must not even ask for one.
+        expect(getUser).not.toHaveBeenCalled();
       },
     );
 
@@ -49,6 +51,7 @@ describe("proxy auth gate", () => {
 
         expect(response.status).toBe(200);
         expect(response.headers.get("location")).toBeNull();
+        expect(getUser).not.toHaveBeenCalled();
       },
     );
   });

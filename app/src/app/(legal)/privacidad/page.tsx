@@ -38,7 +38,7 @@ export default function PrivacidadPage() {
           <li>
             <strong>Cuenta de usuario:</strong> nombre, nombre de usuario, empresa, sucursal
             asignada y rol. No usamos tu correo personal para iniciar sesión. Tu contraseña la
-            gestiona el servicio de autenticación y no es visible para nosotros.
+            gestiona el servicio de autenticación y nosotros no la almacenamos.
           </li>
           <li>
             <strong>Datos que la empresa registra:</strong> nombre, teléfono, RNC o cédula y
@@ -47,7 +47,8 @@ export default function PrivacidadPage() {
           </li>
           <li>
             <strong>Registros de seguridad y auditoría:</strong> quién hizo qué y cuándo, e
-            intentos de acceso, para proteger la cuenta y los datos de cada empresa.
+            intentos de acceso (con el nombre de usuario escrito y la dirección IP), para proteger
+            la cuenta y los datos de cada empresa y limitar los intentos de adivinar contraseñas.
           </li>
         </ul>
         <p>Recogemos solo lo necesario para que el sistema funcione.</p>
@@ -78,9 +79,9 @@ export default function PrivacidadPage() {
 
       <LegalSection titulo="5. Con quién compartimos datos">
         <p>
-          Solo con proveedores que nos ayudan a operar el servicio (alojamiento y base de datos:
-          Supabase y Vercel), bajo acuerdos de tratamiento de datos, y con autoridades cuando una
-          ley o una orden válida lo exija. No compartimos datos con terceros para sus propios
+          Solo con proveedores que tratan datos por nuestra cuenta para operar el servicio
+          (alojamiento y base de datos: Supabase y Vercel), y con autoridades cuando una ley o una
+          orden válida lo exija. No compartimos datos con terceros para sus propios
           fines.
         </p>
       </LegalSection>
@@ -89,8 +90,8 @@ export default function PrivacidadPage() {
         <p>
           Los documentos fiscales y sus datos asociados se conservan durante el plazo que exige la
           normativa fiscal aplicable y no pueden borrarse antes. Los datos de personas usuarias y
-          de clientes que ya no se necesiten se desactivan, y cuando la ley lo permita se
-          anonimizan. Los registros de auditoría se conservan para la seguridad y la rendición de
+          de clientes que ya no se necesiten se desactivan y se conservan solo mientras sean
+          necesarios o la ley lo exija. Los registros de auditoría se conservan para la seguridad y la rendición de
           cuentas.
         </p>
       </LegalSection>
@@ -111,8 +112,8 @@ export default function PrivacidadPage() {
       <LegalSection titulo="8. Seguridad">
         <p>
           Usamos conexión cifrada (HTTPS), separación de los datos de cada empresa, control de
-          acceso por rol y sucursal verificado en el servidor, y un registro de auditoría que no
-          se puede modificar. Ningún sistema es infalible: si ocurre un incidente que afecte datos
+          acceso por rol y sucursal verificado en el servidor, y un registro de auditoría protegido
+          contra modificaciones mediante controles de la base de datos. Ningún sistema es infalible: si ocurre un incidente que afecte datos
           personales, avisaremos sin demora a las empresas afectadas.
         </p>
       </LegalSection>
