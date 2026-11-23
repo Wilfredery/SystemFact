@@ -12,6 +12,7 @@ import {
   type Cliente,
   type TipoCliente,
 } from "../domain/cliente";
+import type { PatchAnonimizacion } from "../domain/anonimizacion";
 import {
   CLIENTE_IDENTIFICACION_DUPLICADA,
   ClienteDomainError,
@@ -428,4 +429,61 @@ export async function registrarAuditClienteEnTx(
     valorNuevo: soloNombresDeCampos(valoresNuevos),
     motivo,
   });
+}
+
+/**
+ * Row lock on the tenant's CLIENTE (`FOR UPDATE`), held to the end of the
+ * transaction. Taken BEFORE the fiscal-document probe so a concurrent sale
+ * (which takes `FOR SHARE` on the same row) serializes with an anonymization.
+ * Returns false when the id is not the tenant's.
+ */
+export async function bloquearClienteParaAnonimizarEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "CLIENTE"
+    WHERE "id" = ${clienteId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
+}
+
+/**
+ * Ley 172-13: does ANY fiscal document reference this client, in any state?
+ * Venta, Factura, NotaCredito and NotaDebito, all filtered by empresaId; no
+ * estado filter on purpose (a cancelled or voided document is still a record).
+ * Sequential with early exit (same transaction client).
+ */
+export async function tieneDocumentosFiscalesEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+): Promise<boolean> {
+  const where = { clienteId, empresaId };
+  if ((await tx.venta.count({ where })) > 0) return true;
+  if ((await tx.factura.count({ where })) > 0) return true;
+  if ((await tx.notaCredito.count({ where })) > 0) return true;
+  return (await tx.notaDebito.count({ where })) > 0;
+}
+
+export type { PatchAnonimizacion };
+
+/**
+ * Optimistic anonymization write: `WHERE id AND empresaId AND version AND
+ * esConsumidorFinal=false`, bumping `version`. Zero rows means a concurrent
+ * change (or the protected CF row) and nothing was written.
+ */
+export async function anonimizarClienteEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  id: number,
+  version: number,
+  patch: PatchAnonimizacion,
+): Promise<{ anonimizado: boolean }> {
+  const result = await tx.cliente.updateMany({
+    where: { id, empresaId, version, esConsumidorFinal: false },
+    data: { ...patch, version: version + 1 },
+  });
+  return { anonimizado: result.count > 0 };
 }

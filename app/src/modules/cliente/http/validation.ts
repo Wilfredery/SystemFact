@@ -92,3 +92,9 @@ export const zDesactivarClienteInput = z.object({
 });
 
 export type DesactivarClienteInputDto = z.infer<typeof zDesactivarClienteInput>;
+
+export const zAnonimizarClienteInput = z.object({
+  id: z.number().int().positive(),
+});
+
+export type AnonimizarClienteInputDto = z.infer<typeof zAnonimizarClienteInput>;

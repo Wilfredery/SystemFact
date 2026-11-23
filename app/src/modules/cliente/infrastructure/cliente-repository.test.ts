@@ -4,6 +4,9 @@ import {
   crearClienteEnTx,
   actualizarClienteEnTx,
   desactivarClienteEnTx,
+  anonimizarClienteEnTx,
+  tieneDocumentosFiscalesEnTx,
+  bloquearClienteParaAnonimizarEnTx,
   listarClientesEnEmpresa,
   tieneVentasNoCanceladas,
   registrarAuditClienteEnTx,
@@ -61,7 +64,11 @@ function makeTx(overrides: Record<string, unknown> = {}): PrismaTx {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     venta: { count: jest.fn().mockResolvedValue(0) },
+    factura: { count: jest.fn().mockResolvedValue(0) },
+    notaCredito: { count: jest.fn().mockResolvedValue(0) },
+    notaDebito: { count: jest.fn().mockResolvedValue(0) },
     movimientoAuditoria: { create: jest.fn().mockResolvedValue({}) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     ...overrides,
   } as unknown as PrismaTx;
 }
@@ -247,6 +254,51 @@ describe("cliente-repository", () => {
       expect(await desactivarClienteEnTx(tx, 1, 3)).toEqual({
         deactivated: true,
       });
+    });
+  });
+
+  describe("anonimizarClienteEnTx / tieneDocumentosFiscalesEnTx (Ley 172-13)", () => {
+    type Contador = Record<string, { count: jest.Mock }>;
+    it("write is scoped by empresaId, version and non-CF, and bumps version", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      const patch = { telefono: "ANONIMIZADO", direccion: "ANONIMIZADO", activo: false as const };
+      expect(await anonimizarClienteEnTx(tx, 1, 3, 7, patch)).toEqual({ anonimizado: true });
+      expect(tx.cliente.updateMany).toHaveBeenCalledWith({
+        where: { id: 3, empresaId: 1, version: 7, esConsumidorFinal: false },
+        data: { ...patch, version: 8 },
+      });
+    });
+    it("stale version / CF → anonimizado=false", async () => {
+      const tx = makeTx();
+      expect(
+        await anonimizarClienteEnTx(tx, 1, 3, 7, { telefono: "x", direccion: "y", activo: false }),
+      ).toEqual({ anonimizado: false });
+    });
+    it.each(["venta", "factura", "notaCredito", "notaDebito"])(
+      "a %s in any state counts as a fiscal document, filtered by empresaId and clienteId",
+      async (modelo) => {
+        const tx = makeTx();
+        const contador = (tx as unknown as Contador)[modelo].count;
+        contador.mockResolvedValue(1);
+        expect(await tieneDocumentosFiscalesEnTx(tx, 1, 3)).toBe(true);
+        expect(contador).toHaveBeenCalledWith({ where: { clienteId: 3, empresaId: 1 } });
+      },
+    );
+    it("FOR UPDATE lock on the tenant's CLIENTE row; true only when a row exists", async () => {
+      const tx = makeTx();
+      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(false);
+      (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 3 }]);
+      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(true);
+      const [strings, ...values] = (tx.$queryRaw as jest.Mock).mock.calls[0];
+      const sql = (strings as string[]).join("?");
+      expect(sql).toContain('FROM "CLIENTE"');
+      expect(sql).toContain('"empresaId"');
+      expect(sql).toMatch(/FOR UPDATE\s*$/);
+      expect(values).toEqual([3, 1]);
+    });
+    it("no documents anywhere → false", async () => {
+      expect(await tieneDocumentosFiscalesEnTx(makeTx(), 1, 3)).toBe(false);
     });
   });
 

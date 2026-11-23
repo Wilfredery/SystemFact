@@ -21,6 +21,7 @@ import {
   actualizarClienteAction,
   crearClienteAction,
   desactivarClienteAction,
+  anonimizarClienteAction,
   listarClientesAction,
   obtenerClienteAction,
 } from "@/modules/cliente/http/actions";
@@ -32,6 +33,7 @@ jest.mock("@/modules/cliente/http/actions", () => ({
   crearClienteAction: jest.fn(),
   actualizarClienteAction: jest.fn(),
   desactivarClienteAction: jest.fn(),
+  anonimizarClienteAction: jest.fn(),
   obtenerPermisosClienteAction: jest.fn(),
 }));
 
@@ -40,6 +42,7 @@ const mockObtener = jest.mocked(obtenerClienteAction);
 const mockCrear = jest.mocked(crearClienteAction);
 const mockActualizar = jest.mocked(actualizarClienteAction);
 const mockDesactivar = jest.mocked(desactivarClienteAction);
+const mockAnonimizar = jest.mocked(anonimizarClienteAction);
 
 const FILTROS: FiltrosClientes = { busqueda: "", estado: "activos" };
 
@@ -542,6 +545,72 @@ describe("ClientesScreen — deactivate with confirmation (S4)", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockListar).not.toHaveBeenCalled();
+  });
+});
+
+describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
+  it("non-managers see no Anonimizar control", () => {
+    montar({ puedeGestionar: false, puedeVerCredito: false });
+    expect(screen.queryByRole("button", { name: /Anonimizar/ })).toBeNull();
+  });
+
+  it("states what is erased and kept, asks first, then anonymizes and refreshes", async () => {
+    montar();
+    mockAnonimizar.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 4, modo: "PARCIAL", conservados: ["nombre", "identificacionFiscal"] },
+    });
+    resolverListado(salida({ items: [JUAN], total: 1 }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    const dialogo = screen.getByRole("dialog");
+    expect(within(dialogo).getByRole("heading", { name: "Anonimizar cliente" })).toBeInTheDocument();
+    expect(dialogo.textContent).toContain("irreversible");
+    expect(dialogo.textContent).toContain("se borran su nombre, teléfono, dirección y RNC/cédula");
+    expect(dialogo.textContent).toContain("Se conservan su nombre y su RNC/cédula");
+    expect(mockAnonimizar).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Anonimizar" }));
+    });
+
+    expect(mockAnonimizar).toHaveBeenCalledTimes(1);
+    expect(mockAnonimizar).toHaveBeenCalledWith({ id: 4 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("status")).toHaveTextContent("Cliente anonimizado");
+  });
+
+  it("disables the confirm button while sending (no double submit)", async () => {
+    montar();
+    let resolver: (v: Awaited<ReturnType<typeof anonimizarClienteAction>>) => void = () => {};
+    mockAnonimizar.mockReturnValueOnce(new Promise((res) => { resolver = res; }));
+    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    const dialogo = screen.getByRole("dialog");
+    const boton = within(dialogo).getByRole("button", { name: "Anonimizar" });
+    await act(async () => { fireEvent.click(boton); });
+    expect(boton).toBeDisabled();
+    await act(async () => { fireEvent.click(boton); });
+    expect(mockAnonimizar).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolver({ ok: false, error: { code: "NO_AUTORIZADO", message: "No tiene permisos para realizar esta acción" } });
+    });
+  });
+
+  it("keeps the dialog open with the catalog message when refused", async () => {
+    montar();
+    mockAnonimizar.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "CLIENTE_YA_ANONIMIZADO", message: "Los datos personales del cliente ya fueron anonimizados" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    const dialogo = screen.getByRole("dialog");
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Anonimizar" }));
+    });
+    expect(
+      await within(dialogo).findByText("Los datos personales del cliente ya fueron anonimizados"),
+    ).toBeInTheDocument();
     expect(mockListar).not.toHaveBeenCalled();
   });
 });
