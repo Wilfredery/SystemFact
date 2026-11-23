@@ -212,6 +212,7 @@ model Empresa {
   pagosProveedor         PagoProveedor[]
   movimientosAuditoria   MovimientoAuditoria[]
   ventas                 Venta[]
+  aceptacionesLegales    UsuarioAceptacion[]
 
   @@map("EMPRESA")
 }
@@ -282,6 +283,7 @@ model Usuario {
   anulacionesAutorizadas     Anulacion[]            @relation("AnulacionAutorizada")
   movimientosAuditoria       MovimientoAuditoria[]
   movimientosInventario      MovimientoInventario[]
+  aceptacionesLegales        UsuarioAceptacion[]
 
   // The unique index on `authUserId` is a PARTIAL index written by hand in
   // migration 20260930120000_usuario_auth_user_id, because the Prisma DSL cannot
@@ -844,4 +846,23 @@ model LoginIntento {
   // index above cannot serve it, and an unindexed delete per attempt is a DoS lever.
   @@index([creadoEn])
   @@map("LOGIN_INTENTO")
+}
+
+// Append-only log of which legal document version each user accepted (data-lifecycle S4,
+// Ley 172-13). No IP and no user agent (data minimization). The CHECK on `documento`, the
+// RLS policies (SELECT/INSERT only) and the append-only trigger live in the migration
+// 20261122120000_usuario_aceptacion; Prisma does not diff them.
+model UsuarioAceptacion {
+  id         Int      @id @default(autoincrement())
+  empresaId  Int
+  usuarioId  Int
+  documento  String   @db.VarChar(32) // 'privacidad' | 'terminos' (keys of LEGAL_DOCUMENTS)
+  version    String   @db.VarChar(32) // LEGAL_DOCUMENTS[documento].version at acceptance time
+  aceptadoEn DateTime @default(now()) @db.Timestamptz(6)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
+
+  @@unique([empresaId, usuarioId, documento, version], map: "USUARIO_ACEPTACION_empresaId_usuarioId_documento_version_key")
+  @@map("USUARIO_ACEPTACION")
 }
