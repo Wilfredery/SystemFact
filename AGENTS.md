@@ -42,6 +42,7 @@ These rules derive from the canonical engineering constitution in the project do
 - **Access identifier = `nombreUsuario`/unique code** (ADR-014): email is NEVER a credential. Supabase Auth uses internal synthetic emails (`<nombreUsuario>@users.systemfact.internal`), never exposed in UI.
 - **Granular authorization** against the role/permission matrix; default is deny-by-default.
 - **Audit log is append-only**: no UPDATE/DELETE on audit, ever.
+- **No tracking without consent (ADR-022)**: the app sets only strictly necessary auth cookies and needs no cookie banner. Never add analytics, ad pixels, session recorders or third-party scripts (Google Analytics, Meta Pixel, Hotjar, Vercel Analytics and the like) unless the same change adds a blocking consent banner (equal-weight accept/reject, nothing runs before consent) AND updates the privacy notice (`/privacidad`) and its version in `modules/legal/domain/legal-documents.ts`.
 - Secrets ONLY in `.env` (never hardcoded, never in repo). `.env.example` committed with all keys (no secrets).
 
 ## Data integrity
