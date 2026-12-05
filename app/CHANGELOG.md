@@ -1,3 +1,9 @@
+## [0.47.16](https://github.com/Wilfredery/SystemFact/compare/v0.47.15...v0.47.16) (2026-12-05)
+
+### Changed
+
+* **accesibilidad (CI):** every `eslint-plugin-jsx-a11y` recommended rule now fails lint (it was 6 rules as warnings), and a Playwright check runs axe (WCAG 2.1 A/AA) on the public login page. No visible change for users.
+
 ## [0.47.15](https://github.com/Wilfredery/SystemFact/compare/v0.47.14...v0.47.15) (2026-12-05)
 
 ### Fixed
