@@ -71,7 +71,7 @@ CREATE OR REPLACE FUNCTION systemfact_aceptacion_readonly()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $$
 BEGIN
   RAISE EXCEPTION 'ACEPTACION_INMUTABLE: USUARIO_ACEPTACION is append-only (op=%)', TG_OP
     USING ERRCODE = 'P0001';
