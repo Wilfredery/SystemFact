@@ -1,3 +1,9 @@
+## [0.47.15](https://github.com/Wilfredery/SystemFact/compare/v0.47.14...v0.47.15) (2026-12-05)
+
+### Fixed
+
+* **dependencias:** `cross-spawn` is forced to 7.1.2 or later inside its major (override in `app/pnpm-workspace.yaml`). It reached production scope through the Prisma CLI chain and had three advisories: GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), all command or argument injection on Windows. `pnpm audit --prod --audit-level high` is clean again.
+
 ## [0.47.14](https://github.com/Wilfredery/SystemFact/compare/v0.47.13...v0.47.14) (2026-11-22)
 
 ### Fixed
