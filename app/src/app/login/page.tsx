@@ -57,6 +57,7 @@ export default function LoginPage() {
               autoCorrect="off"
               spellCheck={false}
               required
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate (LOG-04-B): the login form has one task, focus its first field
               autoFocus
               placeholder="CODIGO-usuario"
               aria-invalid={hayError ? true : undefined}

@@ -6,6 +6,7 @@ import { cn } from "cn"
 /** F0.2 — token-bound label (`--ink-muted` disabled/dim state handled by opacity). */
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
+    // eslint-disable-next-line jsx-a11y/label-has-associated-control -- generic wrapper: htmlFor/children come from the caller via props
     <label
       data-slot="label"
       className={cn(
