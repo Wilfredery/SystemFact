@@ -25,6 +25,21 @@ const BASELINE_HEADERS = [
 ] as const;
 
 test.describe("production public smoke", () => {
+  // Legal pages (data-lifecycle follow-up): the CI unit suite no longer blocks placeholder legal-entity
+  // values (owner decision 2026-12-05), so what visitors actually read is checked here, after each
+  // deploy. A red result means a privacy notice without a real controller identity is LIVE.
+  for (const ruta of ["/privacidad", "/terminos"]) {
+    test(`${ruta} answers 200 and shows no placeholder legal-entity text`, async ({ request }) => {
+      const response = await request.get(ruta, { maxRedirects: 0 });
+
+      expect(response.status(), `GET ${ruta} should answer 200`).toBe(200);
+      expect(
+        await response.text(),
+        `${ruta} must not show placeholder legal-entity values (set them in legal-documents.ts)`,
+      ).not.toMatch(/PENDIENTE|NAMEUSERHERE|ADDRESSUSER/i);
+    });
+  }
+
   test("the root path redirects unauthenticated visitors to the login page", async ({
     request,
   }) => {

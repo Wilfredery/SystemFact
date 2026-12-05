@@ -10,6 +10,7 @@
     "postinstall": "prisma generate",
     "test": "jest",
     "test:watch": "jest --watch",
+    "check:legal-entity": "jest --testMatch \"<rootDir>/src/modules/legal/domain/legal-entity.deploy-guard.ts\"",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --forceExit",
     "coverage:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --forceExit --coverage --coverageReporters=lcov --coverageDirectory=coverage-integration",
     "lint:commits": "tsx tools/ci/check-conventional-commits.ts",
