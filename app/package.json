@@ -10,6 +10,7 @@
     "postinstall": "prisma generate",
     "test": "jest",
     "test:watch": "jest --watch",
+    "check:legal-entity": "jest --testMatch \"<rootDir>/src/modules/legal/domain/legal-entity.deploy-guard.ts\"",
     "test:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --forceExit",
     "coverage:integration": "node --experimental-vm-modules node_modules/jest/bin/jest.js -c jest.integration.config.js --runInBand --forceExit --coverage --coverageReporters=lcov --coverageDirectory=coverage-integration",
     "lint:commits": "tsx tools/ci/check-conventional-commits.ts",
@@ -53,6 +54,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@babel/plugin-transform-export-namespace-from": "7.29.7",
     "@babel/plugin-transform-modules-commonjs": "7.29.7",
     "@babel/preset-typescript": "7.29.7",
@@ -73,6 +75,7 @@
     "dotenv": "17.4.2",
     "eslint": "9",
     "eslint-config-next": "16.4.5",
+    "eslint-plugin-jsx-a11y": "6.10.2",
     "jest": "29.7.0",
     "jest-environment-jsdom": "29.7.0",
     "prisma": "7.10.0",
