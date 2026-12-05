@@ -1,3 +1,9 @@
+## [0.48.0](https://github.com/Wilfredery/SystemFact/compare/v0.47.16...v0.48.0) (2026-11-22)
+
+### Added
+
+* **legal:** public privacy policy (`/privacidad`) and terms and conditions (`/terminos`) in Spanish, readable with or without a session, each with a version and an effective date. The privacy policy states that only strictly necessary login cookies are used and no trackers, names the controller and processor roles, and lists the Ley 172-13 rights. The login footer links to both. The text is a draft pending legal review, and the legal entity data (`LEGAL_ENTITY`) still holds placeholders the owner must fill before deploy.
+* **seguridad:** the auth gate now lets `/privacidad` and `/terminos` through for everyone; every other route is still protected, and a signed-in user is not redirected away from them.
 ## [0.47.16](https://github.com/Wilfredery/SystemFact/compare/v0.47.15...v0.47.16) (2026-12-05)
 
 ### Changed

@@ -108,6 +108,17 @@ describe("login board 01 (auth-login-restyle)", () => {
     expect(document.querySelector("span[aria-disabled], p[aria-disabled], div[aria-disabled]")).toBeNull();
   });
 
+  it("footer links to the privacy policy and the terms (legal-compliance-pages S6)", () => {
+    render(<LoginPage />);
+
+    expect(
+      screen.getByRole("link", { name: "Política de privacidad" }),
+    ).toHaveAttribute("href", "/privacidad");
+    expect(
+      screen.getByRole("link", { name: "Términos y condiciones" }),
+    ).toHaveAttribute("href", "/terminos");
+  });
+
   it("without an error the fields are not marked invalid", () => {
     render(<LoginPage />);
 

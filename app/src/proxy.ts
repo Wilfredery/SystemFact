@@ -6,6 +6,7 @@ import {
   generateNonce,
 } from "@/lib/security/csp";
 import { createProxyClient } from "@/lib/supabase/proxy";
+import { isLegalPath } from "@/modules/legal/domain/legal-documents";
 
 /**
  * Public routes that do NOT require authentication.
@@ -53,6 +54,15 @@ export async function proxy(request: NextRequest) {
   // tenant data and writes nothing at all — there is no authorization to enforce (S1). The route
   // itself answers POST only (405 otherwise), so nothing is exposed by letting it through.
   if (pathname === CSP_REPORT_PATH) {
+    return response;
+  }
+
+  // The legal pages (privacy notice, terms) are readable by everyone: they are neither
+  // protected (a visitor must read them before having an account) nor public-only like
+  // `/login` (a signed-in user must not be bounced to /dashboard). They show no tenant data
+  // and read no session, so they skip the session refresh. The CSP header set above still
+  // applies to them.
+  if (isLegalPath(pathname)) {
     return response;
   }
 
