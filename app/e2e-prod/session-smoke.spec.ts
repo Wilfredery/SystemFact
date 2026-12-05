@@ -306,7 +306,7 @@ test.describe("production session smoke", () => {
     // journey is covered (S4/S5: zero CSP violations on login and dashboard).
     const violations = await watchCspViolations(page);
 
-    await login(page, readCredentials());
+    await login(page, readCredentials(), { aceptarTerminos: false });
     await expect(page).toHaveURL(/\/dashboard/);
 
     // The session header renders the acting identity: the greeting heading with
@@ -424,7 +424,7 @@ test.describe("production session smoke", () => {
 
     // Watcher starts before the login page loads, so the whole journey counts.
     const violations: CspViolation[] = await watchCspViolations(page);
-    await login(page, readCredentials());
+    await login(page, readCredentials(), { aceptarTerminos: false });
 
     const findings: string[] = [];
     for (const check of PAGES) {
@@ -457,7 +457,7 @@ test.describe("production session smoke", () => {
     page,
   }) => {
     const violations = await watchCspViolations(page);
-    await login(page, readCredentials());
+    await login(page, readCredentials(), { aceptarTerminos: false });
 
     await page.goto("/cobros", { waitUntil: "load" });
     await expect(page, "/cobros must not redirect").toHaveURL("/cobros", {
@@ -488,7 +488,7 @@ test.describe("production session smoke", () => {
   test("the sb-* auth cookies carry Secure and SameSite=Lax and are deliberately not HttpOnly", async ({
     page,
   }) => {
-    await login(page, readCredentials());
+    await login(page, readCredentials(), { aceptarTerminos: false });
     await expect(page).toHaveURL(/\/dashboard/);
 
     const authCookies = (await page.context().cookies()).filter((cookie) =>

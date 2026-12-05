@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
@@ -40,5 +41,8 @@ export async function aceptarTerminosAction(
     mensaje = messageFor(AUTH_ACEPTACION_NO_DISPONIBLE);
   }
   if (mensaje !== null) return { error: mensaje };
+  // The (app) layout computed the pending list and is shared with the destination: without this
+  // it would keep the stale list and bounce the user back to the acceptance page.
+  revalidatePath("/", "layout");
   redirect(destino);
 }
