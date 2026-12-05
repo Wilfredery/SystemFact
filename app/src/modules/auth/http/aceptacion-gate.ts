@@ -2,6 +2,7 @@ import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenan
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { aceptacionLegalPendiente } from "../application/aceptacion-legal";
 import {
+  DESTINO_POR_DEFECTO,
   decidirGateAceptacion,
   type DocumentoAceptable,
 } from "../domain/aceptacion-legal";
@@ -52,8 +53,16 @@ export function decidirRedireccionServidor(
     return null;
   }
   const corte = rutaHeader.indexOf("?");
+  const pathname = corte === -1 ? rutaHeader : rutaHeader.slice(0, corte);
+  // The `(app)` layout never renders for the login page itself; it only sees /login as the RESPONSE
+  // of the login Server Action. Letting that through would send the first protected page to a user
+  // who owes documents (only the client gate would catch them afterwards). The real destination is
+  // unknown there, so gate on the default one.
+  if (pathname === "/login" || pathname.startsWith("/login/")) {
+    return decidirGateAceptacion({ pathname: DESTINO_POR_DEFECTO, pendientes });
+  }
   return decidirGateAceptacion({
-    pathname: corte === -1 ? rutaHeader : rutaHeader.slice(0, corte),
+    pathname,
     search: corte === -1 ? "" : rutaHeader.slice(corte),
     pendientes,
   });

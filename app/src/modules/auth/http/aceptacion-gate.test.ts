@@ -58,7 +58,22 @@ describe("decidirRedireccionServidor", () => {
     );
   });
 
-  it.each(["/login", "/privacidad", "/terminos", "/aceptar-terminos", "/aceptar-terminos?next=%2Fx"])(
+  // The (app) layout only sees /login as the RESPONSE of the login Server Action (the login page
+  // is not under it), so the first protected page must be gated, not let through.
+  it.each(["/login", "/login?x=1", "/login/"])(
+    "gates the first page after login when the request path is %s",
+    (ruta) => {
+      expect(decidirRedireccionServidor(ruta, pendientes)).toBe(
+        "/aceptar-terminos?next=%2Fdashboard",
+      );
+    },
+  );
+
+  it("lets the login response through when nothing is pending", () => {
+    expect(decidirRedireccionServidor("/login", [])).toBeNull();
+  });
+
+  it.each(["/privacidad", "/terminos", "/aceptar-terminos", "/aceptar-terminos?next=%2Fx"])(
     "never redirects the exempt path %s (no loop)",
     (ruta) => {
       expect(decidirRedireccionServidor(ruta, pendientes)).toBeNull();
