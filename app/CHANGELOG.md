@@ -1,3 +1,20 @@
+## [0.49.0](https://github.com/Wilfredery/SystemFact/compare/v0.48.0...v0.49.0) (2026-12-05)
+
+### Added
+
+* **clientes:** an administrator can anonymize a client (Ley 172-13). A client with no fiscal documents loses name, phone, address and RNC/cédula; a client with fiscal documents keeps name and RNC/cédula, because issued invoices and the 607/608 reports read them, and loses phone and address. The dialog warns that an open credit balance stays collectable. Anonymizing twice changes nothing.
+* **clientes:** an administrator can download all personal data held about one client (access right): the client row, its fiscal documents and its audit rows, as a file that is never cached.
+* **legal:** after login each user must accept the current privacy policy and terms once per version; the acceptance (document, version, UTC time) is stored in a new append-only table with row-level security. No IP address is stored.
+* **docs:** a written breach-response protocol in `odd/breach-protocol.md`.
+
+### Changed
+
+* **auditoría:** new audit rows for client changes record which fields changed, never the personal values. Existing rows are untouched.
+
+### Deploy note
+
+* The migration `20261122120000_usuario_aceptacion` must be applied BEFORE the code is deployed, or every user is locked out of the app. Test users of the production smoke must accept the current terms once by hand.
+
 ## [0.48.0](https://github.com/Wilfredery/SystemFact/compare/v0.47.14...v0.48.0) (2026-11-22)
 
 ### Added
