@@ -42,6 +42,11 @@ export async function login(
     { timeout: 20_000 },
   );
 
+  // The post-login navigation can pass through /dashboard before the gate's redirect to the
+  // terms page lands, so the URL above is not final. One hard load settles it: the server gate
+  // resolves it in a single step (terms page when documents are owed, the landing otherwise).
+  await page.goto("/dashboard");
+
   if (!PAGINA_TERMINOS.test(new URL(page.url()).pathname)) return;
 
   if (!aceptarTerminos) {
