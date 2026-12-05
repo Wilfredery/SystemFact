@@ -64,6 +64,11 @@ export function ConfirmarAnonimizacionCliente({
             su dirección. Se conservan su nombre y su RNC/cédula, porque las facturas, las notas
             y los reportes 607/608 ya emitidos los leen y no pueden alterarse.
           </p>
+          <p>
+            <strong>Si el cliente tiene saldo pendiente de crédito</strong>, la anonimización no lo
+            cancela: el saldo sigue vigente y se podrá cobrar, porque el nombre y el RNC/cédula se
+            conservan. Revise el saldo antes de continuar.
+          </p>
         </div>
         {error !== null && (
           <p role="alert" className={CLASE_ALERTA}>

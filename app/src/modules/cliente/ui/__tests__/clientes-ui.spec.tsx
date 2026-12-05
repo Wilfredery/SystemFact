@@ -579,6 +579,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     const dialogo = screen.getByRole("dialog");
     expect(within(dialogo).getByRole("heading", { name: "Anonimizar cliente" })).toBeInTheDocument();
     expect(dialogo.textContent).toContain("irreversible");
+    expect(dialogo.textContent).toContain("saldo pendiente de crédito");
     expect(dialogo.textContent).toContain("se borran su nombre, teléfono, dirección y RNC/cédula");
     expect(dialogo.textContent).toContain("Se conservan su nombre y su RNC/cédula");
     expect(mockAnonimizar).not.toHaveBeenCalled();
