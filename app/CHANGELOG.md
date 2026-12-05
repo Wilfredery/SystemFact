@@ -1,9 +1,14 @@
-## [0.48.0](https://github.com/Wilfredery/SystemFact/compare/v0.47.14...v0.48.0) (2026-11-22)
+## [0.48.0](https://github.com/Wilfredery/SystemFact/compare/v0.47.15...v0.48.0) (2026-11-22)
 
 ### Added
 
 * **legal:** public privacy policy (`/privacidad`) and terms and conditions (`/terminos`) in Spanish, readable with or without a session, each with a version and an effective date. The privacy policy states that only strictly necessary login cookies are used and no trackers, names the controller and processor roles, and lists the Ley 172-13 rights. The login footer links to both. The text is a draft pending legal review, and the legal entity data (`LEGAL_ENTITY`) still holds placeholders the owner must fill before deploy.
 * **seguridad:** the auth gate now lets `/privacidad` and `/terminos` through for everyone; every other route is still protected, and a signed-in user is not redirected away from them.
+## [0.47.15](https://github.com/Wilfredery/SystemFact/compare/v0.47.14...v0.47.15) (2026-12-05)
+
+### Fixed
+
+* **dependencias:** `cross-spawn` is forced to 7.1.2 or later inside its major (override in `app/pnpm-workspace.yaml`). It reached production scope through the Prisma CLI chain and had three advisories: GHSA-ghv9-86vm-4v8m (critical), GHSA-m6qr-m48x-3xhh and GHSA-w3gc-668g-rf8f (high), all command or argument injection on Windows. `pnpm audit --prod --audit-level high` is clean again.
 
 ## [0.47.14](https://github.com/Wilfredery/SystemFact/compare/v0.47.13...v0.47.14) (2026-11-22)
 
