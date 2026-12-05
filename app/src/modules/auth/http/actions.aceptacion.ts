@@ -1,0 +1,44 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { getCurrentTenantContext } from "@/modules/tenant/infrastructure/tenant-runtime";
+import { aceptarDocumentosPendientes } from "../application/aceptacion-legal";
+import { sanearDestino } from "../domain/aceptacion-legal";
+import { AUTH_ACEPTACION_NO_DISPONIBLE, messageFor } from "../domain/errors";
+
+export interface AceptarTerminosState {
+  readonly error: string | null;
+}
+
+/**
+ * The single "Acepto" button. Thin adapter: sanitize the destination, resolve the tenant, run
+ * the use case inside `withTenantTransaction`, map the result, redirect (outside any try).
+ */
+export async function aceptarTerminosAction(
+  _estado: AceptarTerminosState,
+  formData: FormData,
+): Promise<AceptarTerminosState> {
+  const destino = sanearDestino(String(formData.get("next") ?? ""));
+
+  const supabase = await createClient();
+  const ctx = await getCurrentTenantContext(supabase);
+  if (ctx === null) redirect("/login");
+
+  let mensaje: string | null = null;
+  try {
+    const resultado = await withTenantTransaction(ctx, (tx) =>
+      aceptarDocumentosPendientes(tx, ctx),
+    );
+    mensaje = resultado.ok ? null : resultado.message;
+  } catch (error) {
+    console.error(
+      "[aceptacion-legal] could not record acceptance",
+      error instanceof Error ? error.name : "unknown",
+    );
+    mensaje = messageFor(AUTH_ACEPTACION_NO_DISPONIBLE);
+  }
+  if (mensaje !== null) return { error: mensaje };
+  redirect(destino);
+}

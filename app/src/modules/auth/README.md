@@ -189,3 +189,35 @@ Supabase Auth) deben corresponder exactamente, con los mismos `nombreUsuario`.
 
 - Fase 1.2: alta de usuarios (crea a la vez la fila `USUARIO` y el usuario en
   Supabase Auth con el email sintético).
+
+## Aceptación de términos tras el login (data-lifecycle S4)
+
+Tabla `USUARIO_ACEPTACION` (migración `20261122120000_usuario_aceptacion`): por usuario,
+`documento` (`privacidad` | `terminos`, claves de `LEGAL_DOCUMENTS`), `version` y `aceptadoEn`
+(`timestamptz` UTC). Sin IP ni user agent (minimización de datos). Única por
+`(empresaId, usuarioId, documento, version)`, RLS habilitado y forzado, solo políticas
+SELECT/INSERT, sin UPDATE/DELETE (revocados al rol de la app y bloqueados por trigger).
+
+- `domain/aceptacion-legal.ts`: `calcularPendientes`, `sanearDestino` (anti open-redirect) y
+  `decidirGateAceptacion` (función pura; nunca redirige `/login`, `/privacidad`, `/terminos` ni
+  `/aceptar-terminos`).
+- `application/aceptacion-legal.ts`: `registrarAceptacionLegal` (idempotente: repetir el mismo
+  documento+versión no escribe y responde `yaAceptado: true`) y `aceptacionLegalPendiente`.
+  Corren dentro de `withTenantTransaction`; el repositorio filtra siempre por `empresaId`.
+- Errores: `AUTH_ACEPTACION_DOCUMENTO_INVALIDO`, `AUTH_ACEPTACION_VERSION_DESACTUALIZADA`,
+  `AUTH_ACEPTACION_NO_DISPONIBLE` (catálogo en `domain/errors.ts`).
+- Gate (dos capas): (1) **servidor** — `proxy.ts` reenvía `pathname+search` al layout como header de
+  PETICIÓN `x-sf-path` (borra antes cualquier valor del cliente, así que no se puede falsificar; nunca
+  llega al navegador) y `(app)/layout.tsx` llama a `decidirRedireccionServidor` (sobre
+  `decidirGateAceptacion`) y hace `redirect()` ANTES de renderizar los hijos, de modo que el contenido
+  protegido renderizado en servidor no se envía en una carga completa. (2) **cliente** — `ui/AceptacionGate`
+  cubre las navegaciones suaves, donde Next no vuelve a renderizar el layout. La lectura
+  (`http/aceptacion-gate.ts`, no es `"use server"` a propósito) y el caso de uso corren en
+  `withTenantTransaction`. Si la lectura falla (p. ej. tabla ausente) se REGISTRA en el log y se
+  muestra el error; nunca se trata como "nada pendiente" y el login no se ve afectado.
+- **Limitación conocida:** las Server Actions y los route handlers NO pasan por el gate de
+  aceptación (el layout no los envuelve): el gate controla páginas, no la API. La aceptación no es
+  un permiso de autorización.
+- Página `/aceptar-terminos`: enlaza `/privacidad` y `/terminos`, un solo botón "Acepto"
+  (deshabilitado desde el primer clic); la Server Action (adaptador delgado) delega en el caso de uso
+  `aceptarDocumentosPendientes` (el servidor decide qué; el cliente solo envía el destino) y redirige al destino original.

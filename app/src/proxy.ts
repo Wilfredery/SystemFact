@@ -6,6 +6,7 @@ import {
   generateNonce,
 } from "@/lib/security/csp";
 import { createProxyClient } from "@/lib/supabase/proxy";
+import { RUTA_SOLICITUD_HEADER } from "@/modules/auth/domain/aceptacion-legal";
 import { isLegalPath } from "@/modules/legal/domain/legal-documents";
 
 /**
@@ -39,6 +40,17 @@ export async function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set(CSP_HEADER, csp);
+  // Terms gate (data-lifecycle S4): hand the request path to the `(app)` layout, which cannot
+  // see it. Any client-supplied value is dropped FIRST so it cannot be forged; this is a REQUEST
+  // header (never sent to the browser). Next's own `_rsc` cache-busting param is not part of it.
+  requestHeaders.delete(RUTA_SOLICITUD_HEADER);
+  const rutaSolicitud = new URLSearchParams(request.nextUrl.search);
+  rutaSolicitud.delete("_rsc");
+  const busqueda = rutaSolicitud.toString();
+  requestHeaders.set(
+    RUTA_SOLICITUD_HEADER,
+    `${pathname}${busqueda === "" ? "" : `?${busqueda}`}`,
+  );
 
   const response = NextResponse.next({
     request: {
