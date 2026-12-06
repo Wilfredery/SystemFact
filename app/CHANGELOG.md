@@ -1,3 +1,13 @@
+## [0.50.0](https://github.com/Wilfredery/SystemFact/compare/v0.49.4...v0.50.0) (2026-12-06)
+
+### Added
+
+* **producto:** the product edit dialog suggests a sale price from the average cost and the product's margin, or the global margin when the product has none (ITBIS is shown on top). An administrator can apply the suggestion to the price field and save; nothing changes until they press Save, and saving uses the same audited update as any other price change. Products with no cost yet or no margin get an explanatory message instead.
+
+### Deploy note
+
+* The migration `20261206120000_producto_margen_porcentaje` must be applied to production BEFORE deploying this version.
+
 ## [0.49.4](https://github.com/Wilfredery/SystemFact/compare/v0.49.3...v0.49.4) (2026-12-06)
 
 ### Added

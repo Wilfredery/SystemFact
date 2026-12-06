@@ -24,6 +24,7 @@ import {
 } from "@/modules/producto/http/actions";
 import type { ConsultarProductosOutput } from "@/modules/producto/application/consultar-productos";
 import type { ProductoConsultaItem } from "@/modules/producto/application/producto-consulta-projection";
+import type { PrecioSugeridoVista } from "@/modules/producto/application/obtener-producto";
 
 jest.mock("@/modules/producto/http/actions", () => ({
   consultarProductosAction: jest.fn(),
@@ -361,7 +362,7 @@ describe("ProductosScreen — rate list from the server (S4)", () => {
   it("editing a retired rate adds it as a selected '(retirada)' option and submits it unchanged", async () => {
     const VIEJO: ProductoConsultaItem = { ...ARROZ, tasaItbis: "7", tasaVigente: false };
     montar();
-    mockObtener.mockResolvedValueOnce({ ok: true, data: VIEJO });
+    mockObtener.mockResolvedValueOnce({ ok: true, data: { ...VIEJO, precioSugerido: null } });
     mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
     resolverConsulta(salida());
 
@@ -386,7 +387,7 @@ describe("ProductosScreen — rate list from the server (S4)", () => {
 
   it("editing a current rate adds no extra option", async () => {
     montar();
-    mockObtener.mockResolvedValueOnce({ ok: true, data: ARROZ });
+    mockObtener.mockResolvedValueOnce({ ok: true, data: { ...ARROZ, precioSugerido: null } });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Editar P-007" }));
     });
@@ -407,7 +408,7 @@ describe("ProductosScreen — rate list from the server (S4)", () => {
 describe("ProductosScreen — edit dialog (S1, S4)", () => {
   it("prefills from a fresh single-product read and submits id + version", async () => {
     montar();
-    mockObtener.mockResolvedValueOnce({ ok: true, data: ARROZ });
+    mockObtener.mockResolvedValueOnce({ ok: true, data: { ...ARROZ, precioSugerido: null } });
     mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
     resolverConsulta(salida());
 
@@ -452,7 +453,7 @@ describe("ProductosScreen — edit dialog (S1, S4)", () => {
   describe("margin percentage (pricing-margin S2)", () => {
     async function abrirEdicion(item: ProductoConsultaItem) {
       montar();
-      mockObtener.mockResolvedValueOnce({ ok: true, data: item });
+      mockObtener.mockResolvedValueOnce({ ok: true, data: { ...item, precioSugerido: null } });
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Editar P-007" }));
       });
@@ -540,7 +541,7 @@ describe("ProductosScreen — edit dialog (S1, S4)", () => {
 
   it("S4: a stale version maps to the fixed conflict message and no silent overwrite", async () => {
     montar();
-    mockObtener.mockResolvedValueOnce({ ok: true, data: ARROZ });
+    mockObtener.mockResolvedValueOnce({ ok: true, data: { ...ARROZ, precioSugerido: null } });
     mockActualizar.mockResolvedValueOnce({
       ok: false,
       error: {
@@ -624,5 +625,126 @@ describe("ProductosScreen — deactivate with confirmation (S4)", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(mockConsultar).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProductosScreen — suggested price panel (pricing-margin S1, S4, S5, S6)", () => {
+  const SUGERENCIA: PrecioSugeridoVista = {
+    ok: true,
+    margenAplicado: "30.00",
+    origenMargen: "PRODUCTO",
+    precioVentaSugerido: "130.00",
+    itbisUnitario: "23.40",
+    precioConItbis: "153.40",
+  };
+
+  async function abrirEdicion(precioSugerido: PrecioSugeridoVista | null, item = ARROZ) {
+    montar();
+    mockObtener.mockResolvedValueOnce({ ok: true, data: { ...item, precioSugerido } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Editar P-007" }));
+    });
+    return screen.getByRole("dialog");
+  }
+
+  it("S1: shows margin, origin, net suggested price and the ITBIS preview when editing", async () => {
+    const dialogo = await abrirEdicion(SUGERENCIA);
+
+    const panel = within(dialogo).getByRole("region", { name: "Precio sugerido" });
+    expect(panel).toHaveTextContent("Margen aplicado: 30.00% (margen del producto)");
+    expect(panel).toHaveTextContent("RD$ 130.00");
+    expect(panel).toHaveTextContent("ITBIS RD$ 23.40 · con ITBIS RD$ 153.40");
+    expect(within(panel).getByRole("button", { name: "Aplicar precio sugerido" })).toBeEnabled();
+  });
+
+  it("S1: names the global margin as the origin when the product has none", async () => {
+    const dialogo = await abrirEdicion({ ...SUGERENCIA, origenMargen: "GLOBAL" });
+
+    expect(within(dialogo).getByRole("region", { name: "Precio sugerido" })).toHaveTextContent(
+      "(margen global)",
+    );
+  });
+
+  it("S4: Apply only fills the price input; nothing is saved", async () => {
+    const dialogo = await abrirEdicion(SUGERENCIA);
+
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Aplicar precio sugerido" }));
+
+    expect(within(dialogo).getByLabelText("Precio de venta *")).toHaveValue("130.00");
+    expect(mockActualizar).not.toHaveBeenCalled();
+    expect(mockCrear).not.toHaveBeenCalled();
+  });
+
+  it("S4/S5: saving after Apply sends the applied price through actualizarProductoAction with the version", async () => {
+    const dialogo = await abrirEdicion(SUGERENCIA);
+    mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
+    resolverConsulta(salida());
+
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Aplicar precio sugerido" }));
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+    });
+
+    expect(mockActualizar).toHaveBeenCalledTimes(1);
+    expect(mockActualizar).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 7, version: 4, precioVenta: "130.00" }),
+    );
+  });
+
+  it("S4: when the price already equals the suggestion it says so and disables Apply", async () => {
+    const dialogo = await abrirEdicion(SUGERENCIA);
+    const panel = within(dialogo).getByRole("region", { name: "Precio sugerido" });
+
+    fireEvent.change(within(dialogo).getByLabelText("Precio de venta *"), {
+      target: { value: "130.00" },
+    });
+
+    expect(panel).toHaveTextContent("El precio ya coincide con la sugerencia");
+    expect(within(panel).getByRole("button", { name: "Aplicar precio sugerido" })).toBeDisabled();
+  });
+
+  it("S4: the status text lives in a polite live region", async () => {
+    const dialogo = await abrirEdicion(SUGERENCIA);
+
+    fireEvent.change(within(dialogo).getByLabelText("Precio de venta *"), {
+      target: { value: "130.00" },
+    });
+
+    const aviso = within(dialogo).getByText("El precio ya coincide con la sugerencia");
+    expect(aviso.closest("[aria-live]")).toHaveAttribute("aria-live", "polite");
+  });
+
+  it.each([
+    [
+      "SIN_COSTO",
+      "Sin costo registrado: reciba una compra para obtener una sugerencia",
+    ],
+    [
+      "SIN_MARGEN",
+      "Sin margen: defina el margen del producto o el margen global en Administración",
+    ],
+    ["MARGEN_INVALIDO", "No se pudo calcular la sugerencia"],
+  ] as const)("S6: %s shows its message and no Apply button", async (motivo, mensaje) => {
+    const dialogo = await abrirEdicion({ ok: false, motivo });
+
+    const panel = within(dialogo).getByRole("region", { name: "Precio sugerido" });
+    expect(panel).toHaveTextContent(mensaje);
+    expect(within(panel).queryByRole("button", { name: "Aplicar precio sugerido" })).toBeNull();
+    expect(within(dialogo).getByLabelText("Precio de venta *")).toHaveValue("125.50");
+  });
+
+  it("S5: no suggestion (caller may not manage) renders no panel", async () => {
+    const dialogo = await abrirEdicion(null);
+
+    expect(within(dialogo).queryByRole("region", { name: "Precio sugerido" })).toBeNull();
+    expect(within(dialogo).queryByRole("button", { name: "Aplicar precio sugerido" })).toBeNull();
+  });
+
+  it("create mode shows no panel", () => {
+    montar();
+    fireEvent.click(screen.getByRole("button", { name: "+ Nuevo producto" }));
+    const dialogo = screen.getByRole("dialog");
+
+    expect(within(dialogo).queryByRole("region", { name: "Precio sugerido" })).toBeNull();
   });
 });

@@ -15,7 +15,15 @@ import {
   messageFor,
   type ProductoErrorCode,
 } from "../domain/errors";
-import { obtenerProductoDetalleEnTx } from "../infrastructure/producto-repository";
+import { leerMargenGlobalEnTx } from "@/shared/infrastructure/margen-global-config";
+import {
+  obtenerCostoPromedioEnTx,
+  obtenerProductoDetalleEnTx,
+} from "../infrastructure/producto-repository";
+import {
+  calcularPrecioSugerido,
+  type PrecioSugerido,
+} from "../domain/precio-sugerido";
 import {
   mapearProductoConsulta,
   type ProductoConsultaItem,
@@ -25,8 +33,24 @@ export interface ObtenerProductoDetalleInput {
   readonly id: number;
 }
 
+/**
+ * Suggested sale price shown to a product manager (pricing-margin S4, S5): derived strings only,
+ * never the raw cost. The domain result is already that shape.
+ */
+export type PrecioSugeridoVista = PrecioSugerido;
+
+/** The single-product read: the list projection plus the manager-only suggestion. */
+export type ProductoDetalleItem = ProductoConsultaItem & {
+  readonly precioSugerido: PrecioSugeridoVista | null;
+};
+
 export type ObtenerProductoDetalleResult =
-  | { ok: true; producto: ProductoConsultaItem }
+  | {
+      ok: true;
+      producto: ProductoConsultaItem;
+      /** Null for a caller that may not manage products (cost and margins are not read). */
+      precioSugerido: PrecioSugeridoVista | null;
+    }
   | { ok: false; code: ProductoErrorCode; message: string };
 
 function buildError(
@@ -40,6 +64,8 @@ export async function obtenerProductoDetalle(
   ctx: TenantCtx,
   input: ObtenerProductoDetalleInput,
   tasasPermitidas: readonly string[],
+  /** True only for roles in ROLES_GESTION_PRODUCTOS; decided by the adapter. */
+  puedeGestionar: boolean,
 ): Promise<ObtenerProductoDetalleResult> {
   // The adapter validates too; the use case guards its own contract.
   if (!Number.isInteger(input.id) || input.id < 1) {
@@ -51,5 +77,18 @@ export async function obtenerProductoDetalle(
     return buildError(PRODUCTO_NO_ENCONTRADO);
   }
 
-  return { ok: true, producto: mapearProductoConsulta(fila, tasasPermitidas) };
+  const producto = mapearProductoConsulta(fila, tasasPermitidas);
+  if (!puedeGestionar) {
+    return { ok: true, producto, precioSugerido: null };
+  }
+
+  const costo = await obtenerCostoPromedioEnTx(tx, ctx.empresaId, input.id);
+  const margenGlobal = await leerMargenGlobalEnTx(tx, ctx.empresaId);
+  const precioSugerido = calcularPrecioSugerido({
+    costoPromedio: costo === null ? null : costo.toFixed(2),
+    margenProducto: producto.margenPorcentaje,
+    margenGlobal,
+    tasaItbis: producto.tasaItbis,
+  });
+  return { ok: true, producto, precioSugerido };
 }

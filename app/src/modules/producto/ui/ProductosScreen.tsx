@@ -21,6 +21,7 @@ import {
 } from "@/modules/producto/http/actions";
 import type { ConsultarProductosOutput } from "@/modules/producto/application/consultar-productos";
 import type { ProductoConsultaItem } from "@/modules/producto/application/producto-consulta-projection";
+import type { ProductoDetalleItem } from "@/modules/producto/application/obtener-producto";
 import { formatearMonto } from "@/shared/ui/format";
 import {
   DEBOUNCE_BUSQUEDA_MS,
@@ -51,7 +52,7 @@ export type ProductosInicial =
 
 type FormularioAbierto =
   | { readonly modo: "crear" }
-  | { readonly modo: "editar"; readonly producto: ProductoConsultaItem }
+  | { readonly modo: "editar"; readonly producto: ProductoDetalleItem }
   | null;
 
 export function ProductosScreen({
@@ -364,6 +365,9 @@ export function ProductosScreen({
       {formulario !== null && (
         <ProductoFormulario
           producto={formulario.modo === "editar" ? formulario.producto : null}
+          precioSugerido={
+            formulario.modo === "editar" ? formulario.producto.precioSugerido : null
+          }
           categorias={data.categorias}
           tasas={data.tasasItbis}
           onGuardado={() => {

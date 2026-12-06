@@ -18,6 +18,9 @@ import {
   actualizarProductoAction,
 } from "@/modules/producto/http/actions";
 import type { ProductoConsultaItem } from "@/modules/producto/application/producto-consulta-projection";
+import type { PrecioSugeridoVista } from "@/modules/producto/application/obtener-producto";
+import type { MotivoSinSugerencia } from "@/modules/producto/domain/precio-sugerido";
+import { formatearMonto } from "@/shared/ui/format";
 import { esTasaEnLista, etiquetaTasaItbis } from "@/shared/domain/tasas-itbis";
 import {
   Button,
@@ -61,8 +64,20 @@ function opcionesTasa(
   return opciones;
 }
 
+const MENSAJES_SIN_SUGERENCIA: Record<MotivoSinSugerencia, string> = {
+  SIN_COSTO: "Sin costo registrado: reciba una compra para obtener una sugerencia",
+  SIN_MARGEN:
+    "Sin margen: defina el margen del producto o el margen global en Administración",
+  MARGEN_INVALIDO: "No se pudo calcular la sugerencia",
+};
+
 export interface ProductoFormularioProps {
   readonly producto: ProductoConsultaItem | null;
+  /**
+   * Server-computed suggestion, only for callers that manage products (edit mode). Null = no
+   * panel. The form never computes it and applying it only fills the price input.
+   */
+  readonly precioSugerido?: PrecioSugeridoVista | null;
   readonly categorias: readonly { id: number; nombre: string }[];
   /** Allowed rates from the server, in config order; the first is the default. */
   readonly tasas: readonly string[];
@@ -72,6 +87,7 @@ export interface ProductoFormularioProps {
 
 export function ProductoFormulario({
   producto,
+  precioSugerido = null,
   categorias,
   tasas,
   onGuardado,
@@ -255,6 +271,51 @@ export function ProductoFormulario({
               <span className="text-danger">{MENSAJE_PRECIO_INVALIDO}</span>
             )}
           </p>
+
+          {editando && precioSugerido !== null && (
+            <section
+              aria-labelledby="producto-sugerido-titulo"
+              className="flex flex-col gap-2 rounded-md border border-line px-4 py-3 text-sm"
+            >
+              <h3 id="producto-sugerido-titulo" className="font-medium text-ink">
+                Precio sugerido
+              </h3>
+              {precioSugerido.ok && (
+                <>
+                  <p>
+                    Margen aplicado: {precioSugerido.margenAplicado}% (
+                    {precioSugerido.origenMargen === "PRODUCTO"
+                      ? "margen del producto"
+                      : "margen global"}
+                    )
+                  </p>
+                  <p>
+                    Precio sin ITBIS: {formatearMonto(precioSugerido.precioVentaSugerido)}
+                  </p>
+                  <p>
+                    ITBIS {formatearMonto(precioSugerido.itbisUnitario)} · con ITBIS{" "}
+                    {formatearMonto(precioSugerido.precioConItbis)}
+                  </p>
+                </>
+              )}
+              <p aria-live="polite" className="min-h-5 text-ink-muted">
+                {precioSugerido.ok
+                  ? precioSugerido.precioVentaSugerido === precio.trim() &&
+                    "El precio ya coincide con la sugerencia"
+                  : MENSAJES_SIN_SUGERENCIA[precioSugerido.motivo]}
+              </p>
+              {precioSugerido.ok && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={precioSugerido.precioVentaSugerido === precio.trim()}
+                  onClick={() => setPrecio(precioSugerido.precioVentaSugerido)}
+                >
+                  Aplicar precio sugerido
+                </Button>
+              )}
+            </section>
+          )}
 
           {editando && (
             <>
