@@ -197,18 +197,26 @@ describe("guardarMargenGlobal (real DB, RLS on)", () => {
 
   it("parallel first saves where the lock LOSER has the EARLIER ahora: one ok, one active row", async () => {
     const tarde = new Date(AHORA.getTime() + 500);
-    let perdedor!: ReturnType<typeof guardarMargenGlobal>;
     // B (later ahora) holds the lock; A (earlier ahora) starts while B is still
     // open, waits on the advisory lock, and only reads after B has committed.
-    const ganador = await withTenantTransaction(ctxAdmin, async (tx) => {
+    // A must start OUTSIDE B's callback: a nested withTenantTransaction call is
+    // refused (same async context), so B signals once it holds the lock and the
+    // test body starts A from its own context.
+    let avisarLockTomado!: () => void;
+    const lockTomado = new Promise<void>((resolve) => {
+      avisarLockTomado = resolve;
+    });
+    const ganadorP = withTenantTransaction(ctxAdmin, async (tx) => {
       const r = await guardarMargenGlobal(tx, ctxAdmin, "40", null, tarde);
-      perdedor = withTenantTransaction(ctxAdmin, (tx2) =>
-        guardarMargenGlobal(tx2, ctxAdmin, "30", null, AHORA),
-      );
+      avisarLockTomado();
       await new Promise((resolve) => setTimeout(resolve, 300));
       return r;
     });
-    const r2 = await perdedor;
+    await lockTomado;
+    const perdedorP = withTenantTransaction(ctxAdmin, (tx2) =>
+      guardarMargenGlobal(tx2, ctxAdmin, "30", null, AHORA),
+    );
+    const [ganador, r2] = await Promise.all([ganadorP, perdedorP]);
     expect(ganador.ok).toBe(true);
     expect(!r2.ok && r2.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
     const abiertas = (await margenRows(fx.empresaA.id)).filter(
