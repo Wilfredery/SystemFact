@@ -224,8 +224,13 @@ Every time `LEGAL_DOCUMENTS` changes version (1.1 is the first change since 1.0)
 
 ```sql
 insert into "USUARIO_ACEPTACION" ("empresaId", "usuarioId", "documento", "version")
-values (5, 6, 'privacidad', '1.1'), (5, 6, 'terminos', '1.1')
+select u."empresaId", u.id, d.documento, '1.1'
+  from "USUARIO" u
+  cross join (values ('privacidad'), ('terminos')) as d(documento)
+ where u.id = 6 and u."empresaId" = 5 and u."nombreUsuario" = 'DEMO-prod-smoke'
 on conflict do nothing;
 ```
+
+The `select` form writes nothing unless user 6 really belongs to company 5 and is `DEMO-prod-smoke` (the foreign keys do not tie the user to the company, so a typo in a literal id would otherwise write the rows under the wrong tenant). Read back: `select documento, version, "aceptadoEn" from "USUARIO_ACEPTACION" where "usuarioId" = 6;` must show both documents at 1.1. Run it right after the deploy and before the smoke. The rows record an acceptance that a robot account never clicked; a lawyer reading the acceptance log should know.
 
 Then run the production smoke and read the counts.

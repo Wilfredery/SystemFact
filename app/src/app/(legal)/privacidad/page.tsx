@@ -90,7 +90,8 @@ export default function PrivacidadPage() {
         <p>
           Los documentos fiscales nunca se borran. Los registros de auditoría y de intentos de
           acceso (incluida la dirección IP) se conservan sin plazo de eliminación. Las personas
-          usuarias y los clientes se desactivan o se anonimizan; no se borran.
+          usuarias se desactivan y los datos personales de los clientes pueden anonimizarse; no
+          se borran.
         </p>
       </LegalSection>
 
