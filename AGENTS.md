@@ -138,6 +138,11 @@ These rules derive from the canonical engineering constitution in the project do
   the commit and what the smoke will prove.
 - Deploy: `cd app && vercel deploy --prod`. Then `gh workflow run prod-smoke.yml --ref master` and
   report the **counts**, never the job colour.
+- **Before asking for deploy approval, run `cd app && pnpm check:legal-entity`** (2026-12-06). It fails while the
+  legal name and contact email in `modules/legal/domain/legal-documents.ts` are still placeholders
+  (`NAMEUSERHERE`, `ADDRESSUSER@EMAIL.COM`). Tell the owner the result in the approval request. The owner
+  may knowingly deploy with it red (decided 2026-12-06, until the real values exist); the agent never
+  decides that alone. The production smoke repeats the check on the live `/privacidad` and `/terminos`.
 - Docs-only, test-only and CI-only changes need no deploy: nothing a visitor sees changed.
 - A red smoke after a deploy is a real finding, not noise. Fix it before starting the next feature.
 - Why this exists: on 2026-11-04 production was serving a build 22 days old (`2a76c31`, #118) while
