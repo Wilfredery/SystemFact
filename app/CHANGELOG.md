@@ -1,3 +1,9 @@
+## [0.50.1](https://github.com/Wilfredery/SystemFact/compare/v0.50.0...v0.50.1) (2026-12-06)
+
+### Fixed
+
+* **deploy:** `.vercelignore` now also excludes `test-results` and `playwright-report`, so local Playwright output (which can hold data from a smoke run against the real login) is never uploaded to Vercel with a deploy.
+
 ## [0.50.0](https://github.com/Wilfredery/SystemFact/compare/v0.49.4...v0.50.0) (2026-12-06)
 
 ### Added
