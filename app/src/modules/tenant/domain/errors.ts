@@ -47,6 +47,14 @@ export const TEN_USUARIO_SUCURSAL_INACTIVA = "TEN_USUARIO_SUCURSAL_INACTIVA";
 // same parser; this is the server's typed refusal.
 export const TEN_TASA_ITBIS_INVALIDA = "TEN_TASA_ITBIS_INVALIDA";
 
+// The global margin % typed for MARGEN_GLOBAL_PCT is not 0..999.99 with up to
+// 2 decimals (feature pricing-margin T3, S3/S8).
+export const TEN_MARGEN_GLOBAL_INVALIDO = "TEN_MARGEN_GLOBAL_INVALIDO";
+
+// The global margin changed since the screen loaded it (expected version
+// mismatch or a lost optimistic-lock race): nothing was written.
+export const TEN_MARGEN_GLOBAL_CONFLICTO = "TEN_MARGEN_GLOBAL_CONFLICTO";
+
 export const TEN_ERROR_CODES = [
   TEN_OPS_NO_AUTORIZADO,
   TEN_SUCURSAL_NO_VALIDA,
@@ -64,6 +72,8 @@ export const TEN_ERROR_CODES = [
   TEN_SUCURSAL_ULTIMA_ACTIVA,
   TEN_USUARIO_SUCURSAL_INACTIVA,
   TEN_TASA_ITBIS_INVALIDA,
+  TEN_MARGEN_GLOBAL_INVALIDO,
+  TEN_MARGEN_GLOBAL_CONFLICTO,
 ] as const;
 
 export type TenantErrorCode = (typeof TEN_ERROR_CODES)[number];
@@ -100,6 +110,10 @@ const TEN_ERROR_MESSAGES: Readonly<Record<TenantErrorCode, string>> = {
     "La sucursal del usuario está inactiva: muévalo primero a una sucursal activa y después actívelo.",
   [TEN_TASA_ITBIS_INVALIDA]:
     "La lista de tasas de ITBIS no es válida: debe ser una lista separada por comas de valores entre 0 y 100, sin repetir ni elementos vacíos.",
+  [TEN_MARGEN_GLOBAL_INVALIDO]:
+    "El margen global no es válido: debe ser un porcentaje entre 0 y 999.99, con hasta 2 decimales.",
+  [TEN_MARGEN_GLOBAL_CONFLICTO]:
+    "El margen global cambió mientras lo editaba; se recargó el valor actual, revise y vuelva a guardar.",
 };
 
 export function messageFor(code: TenantErrorCode): string {

@@ -52,6 +52,7 @@ import type {
 import { TEN_CONCURRENCIA_CONFLICTO } from "@/modules/tenant/domain/errors";
 import { formatearFechaSD } from "@/shared/ui/format/date";
 import { EditarTasasItbisCard } from "./EditarTasasItbisCard";
+import { EditarMargenGlobalCard } from "./EditarMargenGlobalCard";
 import {
   DEBOUNCE_BUSQUEDA_MS,
   FILTROS_ACTIVO,
@@ -1202,6 +1203,8 @@ function PanelConfiguracion({ inicial }: { readonly inicial: ConfiguracionInicia
         )}
         <EditarTasasItbisCard inicial={inicial.data.tasaItbis} />
       </section>
+
+      <EditarMargenGlobalCard inicial={inicial.data.margenGlobal} />
 
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold text-ink">Secuencias NCF</h2>

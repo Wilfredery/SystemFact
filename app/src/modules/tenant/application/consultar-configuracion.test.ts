@@ -18,6 +18,7 @@ import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransac
 import {
   leerConfiguracionAdministracionEnTx,
   leerTasaItbisConfigEnTx,
+  leerMargenGlobalConfigEnTx,
   type ConfiguracionAdministracionLeida,
 } from "../infrastructure/administracion-config-repository";
 import { consultarConfiguracion } from "./consultar-configuracion";
@@ -25,6 +26,7 @@ import { consultarConfiguracion } from "./consultar-configuracion";
 jest.mock("../infrastructure/administracion-config-repository", () => ({
   leerConfiguracionAdministracionEnTx: jest.fn(),
   leerTasaItbisConfigEnTx: jest.fn(),
+  leerMargenGlobalConfigEnTx: jest.fn(),
 }));
 
 const tx = {} as unknown as PrismaTx;
@@ -42,8 +44,9 @@ function leida(
 }
 
 beforeEach(() => {
-  (leerTasaItbisConfigEnTx as jest.Mock).mockResolvedValue(null);
   jest.clearAllMocks();
+  (leerTasaItbisConfigEnTx as jest.Mock).mockResolvedValue(null);
+  (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(null);
   (leerConfiguracionAdministracionEnTx as jest.Mock).mockResolvedValue(leida());
 });
 
@@ -64,8 +67,38 @@ describe("consultarConfiguracion", () => {
         ncf: [],
         itbisEnUso: [],
         tasaItbis: null,
+        margenGlobal: { valor: null, version: null },
       },
     });
+  });
+
+  it("exposes the global margin (S3) with its optimistic-lock version", async () => {
+    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue({
+      id: 9,
+      valor: "30.50",
+      vigenciaInicio: new Date("2026-12-06T00:00:00.000Z"),
+      vigenciaFin: new Date("2099-12-31T23:59:59.000Z"),
+      version: 3,
+    });
+
+    const result = await consultarConfiguracion(tx, empresaId);
+
+    expect(result.data.margenGlobal).toEqual({ valor: "30.5", version: 3 });
+    expect(leerMargenGlobalConfigEnTx).toHaveBeenCalledWith(tx, empresaId, expect.any(Date));
+  });
+
+  it("shows no global margin when the stored value is malformed (never throws)", async () => {
+    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue({
+      id: 9,
+      valor: "abc",
+      vigenciaInicio: new Date("2026-12-06T00:00:00.000Z"),
+      vigenciaFin: new Date("2099-12-31T23:59:59.000Z"),
+      version: 3,
+    });
+
+    const result = await consultarConfiguracion(tx, empresaId);
+
+    expect(result.data.margenGlobal).toEqual({ valor: null, version: 3 });
   });
 
   it("renders a missing retention configuration as null (no invented 0%)", async () => {
@@ -126,6 +159,7 @@ describe("consultarConfiguracion", () => {
         ],
         itbisEnUso: [],
         tasaItbis: null,
+        margenGlobal: { valor: null, version: null },
       },
     });
   });

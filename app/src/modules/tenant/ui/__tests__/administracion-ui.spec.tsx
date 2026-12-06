@@ -269,6 +269,7 @@ describe("AdministracionScreen — tabs (S2/S6)", () => {
           ],
           itbisEnUso: [],
             tasaItbis: null,
+            margenGlobal: { valor: null, version: null },
         },
       },
     });
@@ -309,6 +310,7 @@ describe("AdministracionScreen — tabs (S2/S6)", () => {
             },
           ],
             tasaItbis: null,
+            margenGlobal: { valor: null, version: null },
         },
       },
     });
@@ -349,6 +351,7 @@ describe("AdministracionScreen — tabs (S2/S6)", () => {
             },
           ],
             tasaItbis: null,
+            margenGlobal: { valor: null, version: null },
         },
       },
     });
@@ -365,7 +368,7 @@ describe("AdministracionScreen — tabs (S2/S6)", () => {
       usuarios: null,
       configuracion: {
         ok: true,
-        data: { retenciones: retencionesOk, ncf: [], itbisEnUso: [], tasaItbis: null },
+        data: { retenciones: retencionesOk, ncf: [], itbisEnUso: [], tasaItbis: null, margenGlobal: { valor: null, version: null } },
       },
     });
 

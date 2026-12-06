@@ -143,6 +143,7 @@ beforeEach(() => {
       ncf: [],
       itbisEnUso: [],
       tasaItbis: null,
+      margenGlobal: { valor: null, version: null },
     },
   });
 });

@@ -1,3 +1,9 @@
+## [0.49.4](https://github.com/Wilfredery/SystemFact/compare/v0.49.3...v0.49.4) (2026-12-06)
+
+### Added
+
+* **tenant:** an administrator can set or clear one global margin percentage per company in Administración > Configuración (0 to 999.99, up to 2 decimals; an empty setting means no global margin). Changes keep their history and are recorded in the audit log. Nothing is priced from it yet, and there is no database migration.
+
 ## [0.49.3](https://github.com/Wilfredery/SystemFact/compare/v0.49.2...v0.49.3) (2026-12-05)
 
 ### Added
