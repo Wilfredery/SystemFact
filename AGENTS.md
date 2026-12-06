@@ -10,10 +10,17 @@ These rules derive from the canonical engineering constitution in the project do
 
 ## Standing orders and reminders (owner, 2026-11-07, binding)
 - **Production demo lane: the agent runs it itself** after a production deploy that touches sales, payments, returns or login (owner: "keep in mind to do it by yourself"): `gh workflow run prod-demo.yml --ref master -f confirm=WRITE-DEMO-DATA`. Read the real log lines and check the database counters before reporting. Each run consumes one B01, one B02 and one B04 for good, so run it once per relevant deploy, never on a schedule. Deploys themselves still need the owner's explicit approval. Details: `odd/tasks/prod-demo-lane.md`.
+- **PENDING BEFORE SELLING (owner, 2026-12-05, binding):** the legal identity in `modules/legal/domain/legal-documents.ts` (legal name, cedula/RNC, contact email) is placeholder/fake on purpose while the project is built. Remind the owner in every session that it MUST be replaced with real values before the first sale or any charge, and that `pnpm check:legal-entity` is red until then. Also pending before selling: refund/cancellation terms and tax-inclusive price display, Vercel to a paid plan, lawyer review of Q3/Q5/Q7/Q8/Q9 (`docs/legal-boss-answers.md`).
 - **Remind the owner** in the first reply of a session once the date is reached (owner: "Keep me in mind close to that date"):
   - **From 2027-12-01:** renew the demo invoice-number expiry, which ends 2027-12-31, unless it is already done. Extend `rangoFin` earlier if a type passes 90% used. Procedure and rollback: `odd/tasks/prod-demo-lane.md` L5. Never edit validity like this for a real company.
   - **From 2027-05-07:** offer to rotate the demo user's password (about every 6 months).
 - Engram holds a pinned copy under topic `ops/owner-reminders-and-standing-orders`; this section is the one that is always read.
+
+## Working method: one PR at a time, verify before building (owner, 2026-12-05, binding)
+- **One PR per work unit, strictly in sequence.** Never open several PRs at once. Open the next PR only after the previous one is merged to `master` and its CI is green. Stacked or parallel PRs are allowed only if the owner asks for them explicitly.
+- **Check before implementing, to avoid solution loops.** Before writing code: (1) read the code and docs the change touches and write down the plan, the expected result and the checks; (2) state the single hypothesis for any failure from real output (logs, error, query result) before changing anything; (3) never retry the same fix, and never try fixes by guessing. If one attempt fails, find the cause from the evidence, change the approach, and if the second attempt also fails stop and report to the owner with the evidence.
+- **Every PR follows the same steps:** plan and task file in `odd/tasks/` → failing test first where applicable → implement → lint, typecheck, tests locally → independent verification when the risk list requires it → PR → CI green → merge → deploy approval request when production is affected → smoke and demo lane. Migrations always in their own commit.
+- **Context for answers and decisions** lives in `docs/legal-boss-answers.md` (legal answers) and the Engram topic `systemfact/legal-boss-answers-2026-12-05`. Read them before touching legal text, retention, breach protocol or pricing.
 
 ## Stack
 - **Next.js 16** (App Router) fullstack monolith, **TypeScript** strict, **Tailwind CSS 4**, **pnpm**.

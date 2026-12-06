@@ -1,3 +1,9 @@
+## [0.49.1](https://github.com/Wilfredery/SystemFact/compare/v0.49.0...v0.49.1) (2026-12-06)
+
+### Added
+
+* **producto:** pure domain function `calcularPrecioSugerido` (first step of the margin-based suggested sale price): average cost x (1 + margin %), half-up to 2 decimals, ITBIS previewed on top, none for exempt products, no suggestion without cost or margin. Not wired to any screen yet, so nothing changes for users.
+
 ## [0.49.0](https://github.com/Wilfredery/SystemFact/compare/v0.48.0...v0.49.0) (2026-12-05)
 
 ### Added

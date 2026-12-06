@@ -1,0 +1,54 @@
+# pricing-margin — margin-based suggested sale price
+
+Owner approved the design with defaults on 2026-12-05. Work rule (AGENTS.md): ONE PR at a time, next PR only after the previous is merged and green; verify before building; no guess-fix loops.
+
+## Specs
+
+- S1: Sale price suggestion = average cost x (1 + margin %), rounded to 2 decimals half-up; ITBIS is added after the margin; a product exempt from ITBIS gets no tax added.
+- S2: Per-product margin % (nullable). When set it overrides the global margin.
+- S3: Global margin % is ONE value per company, stored as a DB parameter (`ConfiguracionEmpresa`, key `MARGEN_GLOBAL_PCT`), never a constant. Used by products with no own margin.
+- S4: The system only SUGGESTS. The current `precioVenta` never changes until a person confirms. Existing manual prices stay untouched.
+- S5: Only Administrador can confirm a suggested price. The confirmation goes through the audited, version-guarded product update path.
+- S6: Products with no cost yet (`costoPromedio` null or 0), or with no margin available (no own and no global), get no suggestion and keep their manual price.
+- S7: Cost basis is `costoPromedio` (not the last purchase cost). Single sale price per product (no price lists now).
+- S8: Margin is a Decimal percentage, never `number`/float for money math.
+
+## Verified facts (explorer, 2026-12-05)
+
+- `Producto` has `precioVenta`, `costoPromedio` (updated on receipt in `inventario-repository.ts:800`), `tasaItbis`, `version` (`schema.prisma:392-415`). No margin field exists.
+- DB parameters live in `ConfiguracionEmpresa` (`:757`), read like `DESC_MAX` in `venta/infrastructure/config-repository.ts`.
+- Price edit goes through `actualizarProductoAction` (Administrador only, audited, version-guarded).
+- The receipt path updates cost with no audit row and no `version` bump, so the receipt path must NOT write prices. Hence the suggestion is derived on read, not stored.
+- Pure cost math is in `inventario/domain/costo-promedio.ts` (half-up 2 dp).
+
+## Open checks BEFORE coding (do these in PR 1, write results in the Log)
+
+- C1: Is `precioVenta` net of ITBIS (ITBIS added per line at sale) or ITBIS-inclusive? Read `venta` line calc and `calcular-itbis.ts`. The suggestion must be in the same basis.
+- C2: How is `exento` derived (`producto/domain/producto.ts`)? S1 depends on it.
+- C3: Where does the product detail/list UI show prices (to place the suggestion)?
+
+## Tasks (one PR each, strictly in order)
+
+- T1 [S1,S6,S7,S8] PR1 — pure domain function `calcularPrecioSugerido` in `producto/domain/` + unit tests (no DB). Resolves C1, C2. Version bump + changelog.
+- T2 [S2] PR2 — migration adding nullable `margenPorcentaje Decimal(5,2)` to `Producto` (own commit), product create/edit field, audit field, tests. Version bump.
+- T3 [S3] PR3 — global margin parameter `MARGEN_GLOBAL_PCT` (read + admin setting screen, vigencia pattern like `DESC_MAX`), tests. Version bump.
+- T4 [S4,S5] PR4 — suggested price shown on product detail/list + "Apply" action (Administrador only, audited, `version`-guarded), integration + E2E test. Version bump.
+- T5 PR5 — docs/help text, final check; ask owner for deploy approval (name commit, run `pnpm check:legal-entity` first), then prod smoke and demo lane.
+
+## Step-by-step process for EVERY task
+
+1. Confirm the previous PR is merged and `master` CI is green. New branch `feature/pricing-margin-tN` from fresh `master`.
+2. Read the files the task touches; write the plan, expected result and checks in the Log.
+3. Failing test first (RED), observe it fail for the right reason.
+4. Implement the smallest change (GREEN). Migration in its own commit.
+5. Local checks: lint, typecheck, unit tests, integration tests when DB is touched, build.
+6. If the risk list names an item (migration, shared code), run independent `gentle-ai-verify`; fiscal/data changes also Judgment Day.
+7. Version bump (`app/package.json`, `.release-please-manifest.json`, `app/CHANGELOG.md`, no BOM) and `pnpm lint:commits`.
+8. Open ONE PR, wait for CI gate, squash-merge only after green.
+9. Tick the task here with the commit, mirror to Engram `odd/pricing-margin/tasks`. A failure: state ONE hypothesis from real output, fix once; if it fails again stop and report to the owner.
+
+## Log
+
+- L1 (owner, 2026-12-05): "Approved, defaults." Defaults: average cost; single price (no lists); suggest only and a person confirms; Administrador only; 2-decimal rounding, ITBIS after margin, none for exempt; one global margin per company; no cost = no suggestion.
+- L2 (owner, 2026-12-05): "always process each PR per PR, not create some PR at once, always check before to implements avoiding the loop to find a solution" (now in AGENTS.md).
+- L3 (original boss request, Spanish, verbatim): "tener un lista de precio consumesibale que puede por porciento y claro que es la ganancia claro también un global que precio cada cosa ... lo asignarlo por cada producto ese producto solo quiero el 30% de beneficio y listo mas la suma impuesto ... eso automaticamente."
