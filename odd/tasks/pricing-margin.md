@@ -30,7 +30,8 @@ Owner approved the design with defaults on 2026-12-05. Work rule (AGENTS.md): ON
 ## Tasks (one PR each, strictly in order)
 
 - T1 [S1,S6,S7,S8] PR1 — pure domain function `calcularPrecioSugerido` in `producto/domain/` + unit tests (no DB). Resolves C1, C2. Version bump + changelog.
-- T2 [S2] PR2 — migration adding nullable `margenPorcentaje Decimal(5,2)` to `Producto` (own commit), product create/edit field, audit field, tests. Version bump.
+- T2 [S2,S8] PR2 — BACKEND ONLY: migration adding nullable `margenPorcentaje Decimal(5,2)` with CHECK 0..999.99 to `PRODUCTO` (own commit); `Producto` domain field `margenPorcentaje: Decimal | null`; repository select/mapping/patch; `actualizarProducto` table-driven field + validation (error code `MARGEN_PORCENTAJE_INVALIDO`, range 0..999.99, max 2 decimals); zod `margenPorcentaje` (string | null, optional) in `zActualizarProductoInput` and the action; audit through the existing generic diff. The create path is NOT touched (YAGNI: margin is set by editing). Tests first. Version bump 0.49.2.
+- T2b [S2] PR3 — UI: margin field in the product form and in the consulta projection/list. Version bump.
 - T3 [S3] PR3 — global margin parameter `MARGEN_GLOBAL_PCT` (read + admin setting screen, vigencia pattern like `DESC_MAX`), tests. Version bump.
 - T4 [S4,S5] PR4 — suggested price shown on product detail/list + "Apply" action (Administrador only, audited, `version`-guarded), integration + E2E test. Version bump.
 - T5 PR5 — docs/help text, final check; ask owner for deploy approval (name commit, run `pnpm check:legal-entity` first), then prod smoke and demo lane.

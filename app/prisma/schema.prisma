@@ -403,6 +403,7 @@ model Producto {
   precioCompra  Decimal  @db.Decimal(12, 2)
   precioVenta   Decimal  @db.Decimal(12, 2)
   costoPromedio Decimal  @db.Decimal(12, 2) // único por producto (empresa); se actualiza al recibir compra (03, §6)
+  margenPorcentaje Decimal? @db.Decimal(5, 2) // margen % propio (0..999.99); null = usa el global (pricing-margin S2)
   tasaItbis     Decimal  @db.Decimal(12, 2) // 18/16/0 (Ley 30-26); referencia, se congela por línea
   itbisVigenteDesde        DateTime @db.Timestamptz(6)
   itbisVigenteHasta        DateTime? @db.Timestamptz(6)

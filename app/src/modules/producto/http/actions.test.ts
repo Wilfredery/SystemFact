@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import { Prisma } from "@/generated/prisma/client";
 import {
   crearProductoAction,
   listarProductosAction,
@@ -142,6 +143,7 @@ function mockProductoResult(
         vigenteHasta: null,
         aplicaRetencionITBIS: false,
       },
+      margenPorcentaje: null,
       exento: false,
       activo: true,
     },
@@ -335,6 +337,7 @@ function makeProductoDomain() {
       vigenteHasta: null,
       aplicaRetencionITBIS: false,
     },
+    margenPorcentaje: null,
     exento: false,
     activo: true,
   };
@@ -716,6 +719,74 @@ describe("unidad in the write actions (S1)", () => {
     expect(result.ok).toBe(true);
     const passed = (crearProducto as jest.Mock).mock.calls[0][2];
     expect(passed.itbisVigenteDesde).toBeInstanceOf(Date);
+  });
+
+  it("actualizarProductoAction forwards margenPorcentaje as a Decimal (pricing-margin S2, S8)", async () => {
+    mockSupabase();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (actualizarProducto as jest.Mock).mockResolvedValue({
+      ok: true,
+      producto: makeProductoDomain(),
+      version: 3,
+    });
+
+    const result = await actualizarProductoAction({ id: 10, version: 2, margenPorcentaje: "25.5" });
+
+    expect(result.ok).toBe(true);
+    const passed = (actualizarProducto as jest.Mock).mock.calls[0][2];
+    expect(passed.margenPorcentaje).toBeInstanceOf(Prisma.Decimal);
+    expect(passed.margenPorcentaje.toString()).toBe("25.5");
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(expect.anything(), 1, 1, ROLES_GESTION_PRODUCTOS);
+  });
+
+  it("actualizarProductoAction forwards margenPorcentaje null (clear) and 0 as real values", async () => {
+    mockSupabase();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (actualizarProducto as jest.Mock).mockResolvedValue({
+      ok: true,
+      producto: makeProductoDomain(),
+      version: 3,
+    });
+
+    await actualizarProductoAction({ id: 10, version: 2, margenPorcentaje: null });
+    await actualizarProductoAction({ id: 10, version: 2, margenPorcentaje: "0" });
+
+    const nullCall = (actualizarProducto as jest.Mock).mock.calls[0][2];
+    const zeroCall = (actualizarProducto as jest.Mock).mock.calls[1][2];
+    expect(nullCall.margenPorcentaje).toBeNull();
+    expect(zeroCall.margenPorcentaje.toString()).toBe("0");
+  });
+
+  it.each(["1000", "-1", "12.345", "abc", "", "1.", "9999"])(
+    "actualizarProductoAction rejects margenPorcentaje %p at the adapter with VALIDATION_ERROR",
+    async (valor) => {
+      mockSupabase();
+      (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+
+      const result = await actualizarProductoAction({ id: 10, version: 2, margenPorcentaje: valor });
+
+      expect(result).toEqual({
+        ok: false,
+        error: { code: VALIDATION_ERROR, message: messageFor(VALIDATION_ERROR) },
+      });
+      expect(actualizarProducto).not.toHaveBeenCalled();
+    },
+  );
+
+  it("actualizarProductoAction without margenPorcentaje still works and does not send the key (previous behavior)", async () => {
+    mockSupabase();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (actualizarProducto as jest.Mock).mockResolvedValue({
+      ok: true,
+      producto: makeProductoDomain(),
+      version: 3,
+    });
+
+    const result = await actualizarProductoAction({ id: 10, version: 2, precioVenta: "55000.00" });
+
+    expect(result.ok).toBe(true);
+    const passed = (actualizarProducto as jest.Mock).mock.calls[0][2];
+    expect("margenPorcentaje" in passed).toBe(false);
   });
 
   it("actualizarProductoAction forwards unidadMedida in the patch", async () => {

@@ -13,6 +13,7 @@ import {
   PRODUCTO_NO_ENCONTRADO,
   CODIGO_PRODUCTO_DUPLICADO,
   PRECIO_BASE_INVALIDO,
+  MARGEN_PORCENTAJE_INVALIDO,
   TASA_ITBIS_INVALIDA,
   VIGENCIA_INVALIDA,
   CATEGORIA_INVALIDA,
@@ -62,6 +63,7 @@ function makeProducto(overrides: Partial<Producto> = {}): Producto {
       vigenteHasta: null,
       aplicaRetencionITBIS: false,
     },
+    margenPorcentaje: null,
     exento: false,
     activo: true,
     ...overrides,
@@ -534,5 +536,191 @@ describe("actualizarProducto — unidad (S1)", () => {
       .calls[0].slice(3);
     expect(oldVals).toEqual({});
     expect(newVals).toEqual({});
+  });
+});
+
+describe("actualizarProducto — margenPorcentaje (pricing-margin S2, S8)", () => {
+  function mockUpdateOk() {
+    (actualizarProductoEnTx as jest.Mock).mockResolvedValue({
+      updated: true,
+      newVersion: 3,
+    });
+  }
+
+  function auditCall() {
+    return (registrarProductoActualizadoEnTx as jest.Mock).mock.calls[0].slice(3);
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it("sets a margin on a product that had none: patch and audit old/new", async () => {
+    mockCurrent(2, makeProducto({ margenPorcentaje: null }));
+    mockUpdateOk();
+
+    const result = await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, margenPorcentaje: new Decimal("25.5") },
+      TASAS,
+    );
+
+    expect(result.ok).toBe(true);
+    const data = (actualizarProductoEnTx as jest.Mock).mock.calls[0][4];
+    expect(Object.keys(data)).toEqual(["margenPorcentaje"]);
+    expect(data.margenPorcentaje.toString()).toBe("25.5");
+    const [oldVals, newVals] = auditCall();
+    expect(oldVals).toEqual({ margenPorcentaje: null });
+    expect(newVals).toEqual({ margenPorcentaje: "25.5" });
+  });
+
+  it("null clears an existing margin: patch carries null, audit records old value and null", async () => {
+    mockCurrent(2, makeProducto({ margenPorcentaje: new Decimal("30") }));
+    mockUpdateOk();
+
+    const result = await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, margenPorcentaje: null },
+      TASAS,
+    );
+
+    expect(result.ok).toBe(true);
+    const data = (actualizarProductoEnTx as jest.Mock).mock.calls[0][4];
+    expect(data).toEqual({ margenPorcentaje: null });
+    const [oldVals, newVals] = auditCall();
+    expect(oldVals).toEqual({ margenPorcentaje: "30" });
+    expect(newVals).toEqual({ margenPorcentaje: null });
+  });
+
+  it("0 is a valid real margin, distinct from null: patch carries 0 and the audit shows null -> 0", async () => {
+    mockCurrent(2, makeProducto({ margenPorcentaje: null }));
+    mockUpdateOk();
+
+    const result = await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, margenPorcentaje: new Decimal("0") },
+      TASAS,
+    );
+
+    expect(result.ok).toBe(true);
+    const data = (actualizarProductoEnTx as jest.Mock).mock.calls[0][4];
+    expect(data.margenPorcentaje.toString()).toBe("0");
+    const [oldVals, newVals] = auditCall();
+    expect(oldVals).toEqual({ margenPorcentaje: null });
+    expect(newVals).toEqual({ margenPorcentaje: "0" });
+  });
+
+  it("an undefined margin is skipped: not in the patch, not in the audit", async () => {
+    mockCurrent(2, makeProducto({ margenPorcentaje: new Decimal("30") }));
+    mockUpdateOk();
+
+    await actualizarProducto(makeTx(), ctx, { id: 10, version: 2, nombre: "Notebook" }, TASAS);
+
+    const data = (actualizarProductoEnTx as jest.Mock).mock.calls[0][4];
+    expect(Object.keys(data)).toEqual(["nombre"]);
+    const [oldVals, newVals] = auditCall();
+    expect(oldVals).toEqual({ nombre: "Laptop" });
+    expect(newVals).toEqual({ nombre: "Notebook" });
+  });
+
+  it("the same margin (25.50 vs 25.5) is written but is a no-op in the audit; null over null too", async () => {
+    mockCurrent(2, makeProducto({ margenPorcentaje: new Decimal("25.5") }));
+    mockUpdateOk();
+
+    await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, margenPorcentaje: new Decimal("25.50") },
+      TASAS,
+    );
+
+    const [oldVals, newVals] = auditCall();
+    expect(oldVals).toEqual({});
+    expect(newVals).toEqual({});
+
+    jest.resetAllMocks();
+    mockCurrent(2, makeProducto({ margenPorcentaje: null }));
+    mockUpdateOk();
+    await actualizarProducto(makeTx(), ctx, { id: 10, version: 2, margenPorcentaje: null }, TASAS);
+    const [oldNull, newNull] = auditCall();
+    expect(oldNull).toEqual({});
+    expect(newNull).toEqual({});
+  });
+
+  it.each(["0.01", "999.99", "0", "1", "100.5", "999"])(
+    "accepts the margin %s",
+    async (valor) => {
+      mockCurrent(2, makeProducto());
+      mockUpdateOk();
+
+      const result = await actualizarProducto(
+        makeTx(),
+        ctx,
+        { id: 10, version: 2, margenPorcentaje: new Decimal(valor) },
+        TASAS,
+      );
+
+      expect(result.ok).toBe(true);
+      expect(actualizarProductoEnTx).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(["-1", "-0.01", "1000", "999.995", "12.345", "1000.00", "0.001"])(
+    "rejects the margin %s with MARGEN_PORCENTAJE_INVALIDO and writes nothing",
+    async (valor) => {
+      mockCurrent(2, makeProducto());
+      mockUpdateOk();
+
+      const result = await actualizarProducto(
+        makeTx(),
+        ctx,
+        { id: 10, version: 2, margenPorcentaje: new Decimal(valor) },
+        TASAS,
+      );
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe(MARGEN_PORCENTAJE_INVALIDO);
+        expect(result.message).toBe(
+          "El margen debe estar entre 0 y 999.99 con hasta 2 decimales",
+        );
+      }
+      expect(actualizarProductoEnTx).not.toHaveBeenCalled();
+      expect(registrarProductoActualizadoEnTx).not.toHaveBeenCalled();
+    },
+  );
+
+  it("an invalid margin alongside other valid fields rejects the whole patch before any write", async () => {
+    mockCurrent(2, makeProducto());
+    mockUpdateOk();
+
+    const result = await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, nombre: "Notebook", margenPorcentaje: new Decimal("1000") },
+      TASAS,
+    );
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe(MARGEN_PORCENTAJE_INVALIDO);
+    expect(actualizarProductoEnTx).not.toHaveBeenCalled();
+    expect(registrarProductoActualizadoEnTx).not.toHaveBeenCalled();
+  });
+
+  it("a margin-only patch counts as an editable field (not VALIDATION_ERROR)", async () => {
+    mockCurrent(2, makeProducto());
+    mockUpdateOk();
+
+    const result = await actualizarProducto(
+      makeTx(),
+      ctx,
+      { id: 10, version: 2, margenPorcentaje: null },
+      TASAS,
+    );
+
+    expect(result.ok).toBe(true);
   });
 });

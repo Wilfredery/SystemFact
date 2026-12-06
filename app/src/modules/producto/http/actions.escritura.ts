@@ -133,6 +133,14 @@ export async function actualizarProductoAction(
       ...(parsed.precioVenta !== undefined
         ? { precioVenta: new Prisma.Decimal(parsed.precioVenta) }
         : {}),
+      ...(parsed.margenPorcentaje !== undefined
+        ? {
+            margenPorcentaje:
+              parsed.margenPorcentaje === null
+                ? null
+                : new Prisma.Decimal(parsed.margenPorcentaje),
+          }
+        : {}),
       ...(parsed.itbisTasa !== undefined
         ? { itbisTasa: parsed.itbisTasa }
         : {}),

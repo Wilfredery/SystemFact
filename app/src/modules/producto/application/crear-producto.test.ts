@@ -79,6 +79,7 @@ describe("crearProducto", () => {
         vigenteHasta: null,
         aplicaRetencionITBIS: false,
       },
+      margenPorcentaje: null,
       exento: false,
       activo: true,
     });
@@ -145,6 +146,7 @@ describe("crearProducto", () => {
           vigenteHasta: input.itbisVigenteHasta,
           aplicaRetencionITBIS: input.itbisAplicaRetencionITBIS,
         },
+        margenPorcentaje: null,
         exento: input.itbisTasa === "0",
         activo: true,
       }),
@@ -175,6 +177,7 @@ describe("crearProducto", () => {
           vigenteHasta: input.itbisVigenteHasta,
           aplicaRetencionITBIS: input.itbisAplicaRetencionITBIS,
         },
+        margenPorcentaje: null,
         exento: input.itbisTasa === "0",
         activo: true,
       }),
@@ -283,6 +286,7 @@ describe("crearProducto — unidad (S1)", () => {
         vigenteHasta: null,
         aplicaRetencionITBIS: false,
       },
+      margenPorcentaje: null,
       exento: false,
       activo: true,
     });
@@ -314,6 +318,7 @@ describe("crearProducto — unidad (S1)", () => {
         vigenteHasta: null,
         aplicaRetencionITBIS: false,
       },
+      margenPorcentaje: null,
       exento: false,
       activo: true,
     });

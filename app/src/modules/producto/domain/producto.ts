@@ -39,6 +39,8 @@ export interface Producto {
   /** Presentation unit stored on the row (Libra, Unidad, Caja...); "" if unset. */
   readonly unidadMedida: string;
   readonly precioVenta: Decimal;
+  /** Own margin % (0..999.99, 2 dp) used to suggest a price; null = use the global margin. */
+  readonly margenPorcentaje: Decimal | null;
   readonly itbis: ProductoItbis;
   readonly exento: boolean;
   readonly activo: boolean;
