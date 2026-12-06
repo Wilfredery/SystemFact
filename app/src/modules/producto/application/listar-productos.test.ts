@@ -50,6 +50,7 @@ function makeProducto(id: number, codigo: string, descripcion?: string, tasa = "
       vigenteHasta: null,
       aplicaRetencionITBIS: false,
     },
+    margenPorcentaje: null,
     exento: false,
     activo: true,
   };

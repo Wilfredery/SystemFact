@@ -8,6 +8,7 @@ import {
   CODIGO_PRODUCTO_DUPLICADO,
   TASA_ITBIS_INVALIDA,
   PRECIO_BASE_INVALIDO,
+  MARGEN_PORCENTAJE_INVALIDO,
   VIGENCIA_INVALIDA,
   CATEGORIA_INVALIDA,
   VALIDATION_ERROR,
@@ -41,6 +42,8 @@ export interface ActualizarProductoInput {
   readonly descripcion?: string | null;
   readonly unidadMedida?: string;
   readonly precioVenta?: Prisma.Decimal;
+  /** Own margin %: 0..999.99, max 2 decimals; null clears it, undefined skips it. */
+  readonly margenPorcentaje?: Prisma.Decimal | null;
   /** Plain decimal string; membership is only checked when it differs from the stored rate (S12). */
   readonly itbisTasa?: string;
   readonly itbisVigenteDesde?: Date;
@@ -65,6 +68,17 @@ function esPrecioValido(precio: Decimal): boolean {
     !precio.isNegative() &&
     precio.decimalPlaces() <= 2 &&
     precio.lt(MAGNITUD_MAX_PRECIO)
+  );
+}
+
+// Same bounds as the column CHECK: Decimal(5,2), 0 <= margin <= 999.99.
+const MARGEN_MAX = new Decimal("999.99");
+
+function esMargenValido(margen: Decimal): boolean {
+  return (
+    !margen.isNegative() &&
+    margen.decimalPlaces() <= 2 &&
+    margen.lte(MARGEN_MAX)
   );
 }
 
@@ -97,6 +111,7 @@ const CAMPOS_EDITABLES: readonly (keyof ActualizarProductoInput)[] = [
   "descripcion",
   "unidadMedida",
   "precioVenta",
+  "margenPorcentaje",
   "itbisTasa",
   "itbisVigenteDesde",
   "itbisVigenteHasta",
@@ -136,6 +151,9 @@ interface CampoEdicionProducto {
 const igualesScalar = (a: unknown, b: unknown): boolean => a === b;
 const igualesDecimal = (a: unknown, b: unknown): boolean =>
   (a as Decimal).equals(b as Decimal);
+// Null-safe: a missing margin equals only another missing margin.
+const igualesDecimalNullable = (a: unknown, b: unknown): boolean =>
+  a === null || b === null ? a === b : (a as Decimal).equals(b as Decimal);
 const igualesFecha = (a: unknown, b: unknown): boolean =>
   mismaFecha(a as Date | null, b as Date | null);
 
@@ -150,6 +168,7 @@ const CAMPOS_EDICION_PRODUCTO: readonly CampoEdicionProducto[] = [
   { key: "descripcion", leerInput: (i) => i.descripcion, leerActual: (p) => p.descripcion, iguales: igualesScalar, formatearAuditoria: formatoIdentidad },
   { key: "unidadMedida", leerInput: (i) => i.unidadMedida, leerActual: (p) => p.unidadMedida, iguales: igualesScalar, formatearAuditoria: formatoIdentidad },
   { key: "precioVenta", leerInput: (i) => i.precioVenta, leerActual: (p) => p.precioVenta, iguales: igualesDecimal, formatearAuditoria: formatoDecimal },
+  { key: "margenPorcentaje", leerInput: (i) => i.margenPorcentaje, leerActual: (p) => p.margenPorcentaje, iguales: igualesDecimalNullable, formatearAuditoria: formatoDecimal },
   { key: "tasaItbis", leerInput: (i) => i.itbisTasa, leerActual: (p) => p.itbis.tasa, iguales: igualesScalar, formatearAuditoria: formatoIdentidad },
   { key: "itbisVigenteDesde", leerInput: (i) => i.itbisVigenteDesde, leerActual: (p) => p.itbis.vigenteDesde, iguales: igualesFecha, formatearAuditoria: formatoFecha },
   { key: "itbisVigenteHasta", leerInput: (i) => i.itbisVigenteHasta, leerActual: (p) => p.itbis.vigenteHasta, iguales: igualesFecha, formatearAuditoria: formatoFecha },
@@ -314,6 +333,15 @@ export async function actualizarProducto(
   const fiscalError = validarInvariantsFiscales(actual, input);
   if (fiscalError !== null) {
     return buildError(fiscalError);
+  }
+
+  // Margin range/scale, checked before any read probe or write. undefined skips, null clears.
+  if (
+    input.margenPorcentaje !== undefined &&
+    input.margenPorcentaje !== null &&
+    !esMargenValido(input.margenPorcentaje)
+  ) {
+    return buildError(MARGEN_PORCENTAJE_INVALIDO);
   }
 
   // Uniqueness / category-ownership probes, only when the value actually changes.

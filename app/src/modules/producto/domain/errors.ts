@@ -10,6 +10,7 @@ export const TASA_ITBIS_INVALIDA = "TASA_ITBIS_INVALIDA";
 // purchase paths will use (feature itbis-tasas-config, S15).
 export const TASA_ITBIS_CONFIG_FALTANTE = CODIGO_TASA_ITBIS_CONFIG_FALTANTE;
 export const PRECIO_BASE_INVALIDO = "PRECIO_BASE_INVALIDO";
+export const MARGEN_PORCENTAJE_INVALIDO = "MARGEN_PORCENTAJE_INVALIDO";
 export const VIGENCIA_INVALIDA = "VIGENCIA_INVALIDA";
 export const LIMITE_PAGINACION_INVALIDO = "LIMITE_PAGINACION_INVALIDO";
 export const PAGINA_INVALIDA = "PAGINA_INVALIDA";
@@ -28,6 +29,7 @@ export type ProductoErrorCode =
   | typeof TASA_ITBIS_INVALIDA
   | typeof TASA_ITBIS_CONFIG_FALTANTE
   | typeof PRECIO_BASE_INVALIDO
+  | typeof MARGEN_PORCENTAJE_INVALIDO
   | typeof VIGENCIA_INVALIDA
   | typeof LIMITE_PAGINACION_INVALIDO
   | typeof PAGINA_INVALIDA
@@ -46,6 +48,7 @@ const MESSAGES: Record<ProductoErrorCode, string> = {
   [TASA_ITBIS_INVALIDA]: mensajeTasaItbisInvalida(),
   [TASA_ITBIS_CONFIG_FALTANTE]: MENSAJE_TASA_ITBIS_CONFIG_FALTANTE,
   [PRECIO_BASE_INVALIDO]: "El precio base debe ser un monto mayor o igual a cero con hasta 2 decimales",
+  [MARGEN_PORCENTAJE_INVALIDO]: "El margen debe estar entre 0 y 999.99 con hasta 2 decimales",
   [VIGENCIA_INVALIDA]: "La fecha de vigencia hasta no puede ser menor que la fecha desde",
   [LIMITE_PAGINACION_INVALIDO]: "El límite de paginación debe estar entre 1 y 100",
   [PAGINA_INVALIDA]: "La página debe ser mayor o igual a 1",

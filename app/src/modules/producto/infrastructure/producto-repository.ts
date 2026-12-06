@@ -43,6 +43,7 @@ const productoSelect = {
   descripcion: true,
   unidadMedida: true,
   precioVenta: true,
+  margenPorcentaje: true,
   tasaItbis: true,
   itbisVigenteDesde: true,
   itbisVigenteHasta: true,
@@ -66,6 +67,8 @@ function toDomainProducto(row: ProductoRow): Producto {
     descripcion: row.descripcion,
     unidadMedida: row.unidadMedida,
     precioVenta: row.precioVenta,
+    // Nullable Decimal(5,2): null stays null (no own margin), never coerced to 0.
+    margenPorcentaje: row.margenPorcentaje,
     itbis: {
       tasa: tasaString,
       vigenteDesde: row.itbisVigenteDesde,
@@ -303,6 +306,8 @@ export interface ActualizarProductoData {
   unidadMedida?: string;
   descripcion?: string | null;
   precioVenta?: Prisma.Decimal;
+  /** null clears the own margin; undefined leaves it untouched. */
+  margenPorcentaje?: Prisma.Decimal | null;
   tasaItbis?: string;
   itbisVigenteDesde?: Date;
   itbisVigenteHasta?: Date | null;

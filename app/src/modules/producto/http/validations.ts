@@ -65,6 +65,7 @@ const CAMPOS_EDITABLES = [
   "nombre",
   "descripcion",
   "precioVenta",
+  "margenPorcentaje",
   "itbisTasa",
   "itbisVigenteDesde",
   "itbisVigenteHasta",
@@ -85,6 +86,13 @@ export const zActualizarProductoInput = z
     precioVenta: z
       .string()
       .regex(/^\d{1,10}(\.\d{1,2})?$/, "Monto inválido (máx 10 enteros y 2 decimales)")
+      .optional(),
+    // Margen % propio: 0..999.99 con hasta 2 decimales (Decimal(5,2)); null = limpiar,
+    // undefined = preservar. String, nunca number (S8).
+    margenPorcentaje: z
+      .string()
+      .regex(/^\d{1,3}(\.\d{1,2})?$/, "Margen inválido (0 a 999.99, máx 2 decimales)")
+      .nullable()
       .optional(),
     itbisTasa: zTasaItbis.optional(),
     itbisVigenteDesde: z.coerce.date().optional(),

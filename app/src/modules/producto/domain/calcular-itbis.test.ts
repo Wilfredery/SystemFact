@@ -22,6 +22,7 @@ function producto(
       vigenteHasta: null,
       aplicaRetencionITBIS: false,
     },
+    margenPorcentaje: null,
     exento: tasa === "0",
     activo: true,
   };

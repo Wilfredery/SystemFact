@@ -1,3 +1,9 @@
+## [0.49.2](https://github.com/Wilfredery/SystemFact/compare/v0.49.1...v0.49.2) (2026-12-06)
+
+### Added
+
+* **producto:** a product can now store its own margin percentage (0 to 999.99, up to 2 decimals), editable through the existing product edit action and recorded in the audit log. The database also enforces the range. This is the second step of the margin-based suggested sale price: no screen shows or edits it yet and no price changes, so nothing changes for users.
+
 ## [0.49.1](https://github.com/Wilfredery/SystemFact/compare/v0.49.0...v0.49.1) (2026-12-06)
 
 ### Added

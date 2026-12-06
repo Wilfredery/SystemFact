@@ -49,6 +49,7 @@ function makeProducto(overrides: Partial<Producto> = {}): Producto {
       vigenteHasta: null,
       aplicaRetencionITBIS: false,
     },
+    margenPorcentaje: null,
     exento: false,
     activo: true,
     ...overrides,
