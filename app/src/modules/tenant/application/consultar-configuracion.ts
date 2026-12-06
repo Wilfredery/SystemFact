@@ -14,11 +14,13 @@
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { RetentionRates } from "@/modules/compra/domain/compra";
+import { parsearMargenPorcentaje } from "@/shared/domain/margen-porcentaje";
 import { calcularPorcentajeUsado } from "../domain/administracion";
 import { armarTasasItbisEnUso, type TasaItbisEnUso } from "../domain/itbis-en-uso";
 import {
   leerConfiguracionAdministracionEnTx,
   leerTasaItbisConfigEnTx,
+  leerMargenGlobalConfigEnTx,
   type SecuenciaNcfLeida,
 } from "../infrastructure/administracion-config-repository";
 
@@ -42,6 +44,15 @@ export interface ConfiguracionAdministracion {
     readonly vigenciaInicio: string;
     readonly vigenciaFin: string;
   } | null;
+  /**
+   * The empresa's global margin % (feature pricing-margin T3, S3): `valor` is
+   * null when none is set (or the stored value is malformed); `version` is
+   * the row's optimistic-locking version, null when there is no row.
+   */
+  readonly margenGlobal: {
+    readonly valor: string | null;
+    readonly version: number | null;
+  };
 }
 
 export type ConsultarConfiguracionResult = {
@@ -71,6 +82,8 @@ export async function consultarConfiguracion(
 ): Promise<ConsultarConfiguracionResult> {
   const leida = await leerConfiguracionAdministracionEnTx(tx, empresaId);
   const tasaItbis = await leerTasaItbisConfigEnTx(tx, empresaId, ahora);
+  const margen = await leerMargenGlobalConfigEnTx(tx, empresaId, ahora);
+  const margenParseado = margen === null ? null : parsearMargenPorcentaje(margen.valor);
   return {
     ok: true,
     data: {
@@ -81,6 +94,10 @@ export async function consultarConfiguracion(
         valor: tasaItbis.valor,
         vigenciaInicio: tasaItbis.vigenciaInicio.toISOString(),
         vigenciaFin: tasaItbis.vigenciaFin.toISOString(),
+      },
+      margenGlobal: {
+        valor: margenParseado !== null && margenParseado.ok ? margenParseado.valor : null,
+        version: margen === null ? null : margen.version,
       },
     },
   };

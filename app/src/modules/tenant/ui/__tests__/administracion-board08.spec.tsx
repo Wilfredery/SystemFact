@@ -335,6 +335,7 @@ describe("Board 08 — F0 token retrofit (S7)", () => {
     "GestionUsuarioDialogs.tsx",
     "GestionSucursalDialog.tsx",
     "EditarTasasItbisCard.tsx",
+    "EditarMargenGlobalCard.tsx",
     path.join(RAIZ, "../../../app/(app)/administracion/page.tsx"),
   ];
   const RAW_PALETTE =

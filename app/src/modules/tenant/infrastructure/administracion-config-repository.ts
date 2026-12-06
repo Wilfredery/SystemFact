@@ -22,9 +22,11 @@
  *     the rate stays a string (administracion-itbis S2/S3).
  */
 
+import type { Prisma } from "@/generated/prisma/client";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { RetentionRates } from "@/modules/compra/domain/compra";
 import { CLAVE_TASA_ITBIS } from "@/shared/domain/tasas-itbis";
+import { CLAVE_MARGEN_GLOBAL } from "@/shared/domain/margen-porcentaje";
 import { RETENCION_CLAVES } from "@/modules/compra/domain/calculators";
 import {
   CONFIG_RETENCION_FALTANTE,
@@ -174,4 +176,194 @@ export async function leerTasaItbisConfigEnTx(
       version: true,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// MARGEN_GLOBAL_PCT config row (feature pricing-margin T3, S3): full-row read for
+// the Configuración screen and the set/clear use case (id + optimistic-locking
+// version; the shared seam returns only {clave, valor}). No row = no margin.
+// ---------------------------------------------------------------------------
+
+export type FilaMargenGlobalConfig = Prisma.ConfiguracionEmpresaGetPayload<{
+  select: {
+    id: true;
+    valor: true;
+    vigenciaInicio: true;
+    vigenciaFin: true;
+    version: true;
+  };
+}>;
+
+/** The empresa's current active MARGEN_GLOBAL_PCT row, or `null` when there is none. */
+export async function leerMargenGlobalConfigEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  ahora: Date = new Date(),
+): Promise<FilaMargenGlobalConfig | null> {
+  return tx.configuracionEmpresa.findFirst({
+    where: {
+      empresaId,
+      clave: CLAVE_MARGEN_GLOBAL,
+      activa: true,
+      vigenciaInicio: { lte: ahora },
+      vigenciaFin: { gte: ahora },
+    },
+    orderBy: { vigenciaInicio: "desc" },
+    select: {
+      id: true,
+      valor: true,
+      vigenciaInicio: true,
+      vigenciaFin: true,
+      version: true,
+    },
+  });
+}
+
+/**
+ * Write-path read: the NEWEST active MARGEN_GLOBAL_PCT row of the empresa with
+ * NO validity bound. Called after the advisory lock, so it must see a row that
+ * a writer with a later `ahora` just committed (a read bounded by the
+ * caller's earlier `ahora` would miss it and open a second active row).
+ * A set keeps the closed row `activa`, but a newer row always exists then, so
+ * the newest active row is the one in force.
+ */
+export async function leerMargenGlobalVigenteParaEscrituraEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+): Promise<FilaMargenGlobalConfig | null> {
+  return tx.configuracionEmpresa.findFirst({
+    where: { empresaId, clave: CLAVE_MARGEN_GLOBAL, activa: true },
+    orderBy: { vigenciaInicio: "desc" },
+    select: {
+      id: true,
+      valor: true,
+      vigenciaInicio: true,
+      vigenciaFin: true,
+      version: true,
+    },
+  });
+}
+
+export type ResultadoCierreMargenGlobal = "cerrada" | "no_autorizado" | "conflicto";
+
+/**
+ * Close the active MARGEN_GLOBAL_PCT row's window at `ahora` under the
+ * optimistic lock (`id` + `empresaId` + `version`). `inactivar` also marks it
+ * `activa: false` (clear path) so the shared active-window reader no longer
+ * returns it at the closing instant.
+ *
+ * A zero-row update is either a lost race (the row changed: "conflicto") or an
+ * RLS denial (the row is still there UNCHANGED: "no_autorizado").
+ */
+export async function cerrarVentanaMargenGlobalEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  fila: { readonly id: number; readonly version: number },
+  ahora: Date,
+  inactivar: boolean,
+): Promise<ResultadoCierreMargenGlobal> {
+  const cerrado = await tx.configuracionEmpresa.updateMany({
+    where: { id: fila.id, empresaId, version: fila.version },
+    data: inactivar
+      ? { vigenciaFin: ahora, activa: false, version: { increment: 1 } }
+      : { vigenciaFin: ahora, version: { increment: 1 } },
+  });
+  if (cerrado.count > 0) return "cerrada";
+  const aun = await tx.configuracionEmpresa.findFirst({
+    where: { id: fila.id, empresaId },
+    select: { version: true },
+  });
+  return aun !== null && aun.version === fila.version ? "no_autorizado" : "conflicto";
+}
+
+/**
+ * First `vigenciaInicio` >= `deseado` that no MARGEN_GLOBAL_PCT row of the
+ * empresa occupies (two saves in the same millisecond must not violate the
+ * compound unique). One query: step 1 ms past the latest start at or after
+ * `deseado`.
+ */
+export async function vigenciaInicioLibreMargenGlobalEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  deseado: Date,
+): Promise<Date> {
+  const ultimo = await tx.configuracionEmpresa.findFirst({
+    where: { empresaId, clave: CLAVE_MARGEN_GLOBAL, vigenciaInicio: { gte: deseado } },
+    orderBy: { vigenciaInicio: "desc" },
+    select: { vigenciaInicio: true },
+  });
+  return ultimo === null ? deseado : new Date(ultimo.vigenciaInicio.getTime() + 1);
+}
+
+/**
+ * Serialize concurrent MARGEN_GLOBAL_PCT writers of one empresa for the rest of
+ * the transaction (transaction-scoped advisory lock). The first-save case has
+ * no row to lock, so without this two admins could both see "no margin" and
+ * open two active rows. The loser waits, then re-reads the committed state and
+ * fails the version check.
+ */
+export async function bloquearMargenGlobalEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${empresaId}::int, hashtext(${CLAVE_MARGEN_GLOBAL}))`;
+}
+
+/**
+ * Version for a NEW MARGEN_GLOBAL_PCT row: one past the highest version any
+ * row of the key ever had (closed and inactive rows included). Versions keep
+ * growing across rows, so the version an old screen loaded can never match a
+ * later row (a fresh row at the column default of 1 would let it).
+ */
+export async function siguienteVersionMargenGlobalEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+): Promise<number> {
+  const ultima = await tx.configuracionEmpresa.findFirst({
+    where: { empresaId, clave: CLAVE_MARGEN_GLOBAL },
+    orderBy: { version: "desc" },
+    select: { version: true },
+  });
+  return ultima === null ? 1 : ultima.version + 1;
+}
+
+/** Far-future end the seed uses; the new row is open-ended in practice. */
+const VIGENCIA_FIN_LEJANO = new Date("2099-12-31T23:59:59.000Z");
+
+/**
+ * Open a new active MARGEN_GLOBAL_PCT row from `vigenciaInicio`. A raw unique
+ * violation (P2002) never reaches the caller as a Prisma error: it returns
+ * `"duplicada"`.
+ */
+export async function crearFilaMargenGlobalEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  valor: string,
+  vigenciaInicio: Date,
+  version: number,
+): Promise<{ readonly id: number } | "duplicada"> {
+  try {
+    return await tx.configuracionEmpresa.create({
+      data: {
+        empresaId,
+        clave: CLAVE_MARGEN_GLOBAL,
+        valor,
+        vigenciaInicio,
+        vigenciaFin: VIGENCIA_FIN_LEJANO,
+        activa: true,
+        version,
+      },
+      select: { id: true },
+    });
+  } catch (err) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      (err as { code?: string }).code === "P2002"
+    ) {
+      return "duplicada";
+    }
+    throw err;
+  }
 }
