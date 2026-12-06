@@ -107,6 +107,14 @@ const SENTINEL_ID = "999999999";
  */
 const PAGES: readonly PageCheck[] = [
   {
+    route: "/aceptar-terminos",
+    path: "/aceptar-terminos",
+    heading: "Antes de continuar",
+    // A user who already accepted can still open the page; the smoke only reads it and never
+    // clicks Acepto (a click would write an acceptance row).
+    required: ['button:has-text("Acepto")'],
+  },
+  {
     route: "/administracion",
     path: "/administracion",
     heading: "Administración",
