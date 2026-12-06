@@ -252,6 +252,12 @@ export async function leerClienteParaVentaEnTx(
   empresaId: number,
   clienteId: number,
 ): Promise<{ id: number; activo: boolean; esConsumidorFinal: boolean } | null> {
+  // Ley 172-13: share-lock the CLIENTE row (held to the end of the transaction)
+  // so this sale and an anonymization of the same client serialize.
+  await tx.$queryRaw`
+    SELECT "id" FROM "CLIENTE"
+    WHERE "id" = ${clienteId} AND "empresaId" = ${empresaId}
+    FOR SHARE`;
   const row = await tx.cliente.findFirst({
     where: { id: clienteId, empresaId },
     select: { id: true, activo: true, esConsumidorFinal: true },

@@ -9,11 +9,16 @@ import {
   llevaCamposDeCredito,
 } from "../application/actualizar-cliente";
 import { desactivarCliente } from "../application/desactivar-cliente";
+import {
+  anonimizarCliente,
+  type AnonimizarClienteOutput,
+} from "../application/anonimizar-cliente";
 import { tieneRolPermitidoEnTx } from "../infrastructure/cliente-repository";
 import {
   zCrearClienteInput,
   zActualizarClienteInput,
   zDesactivarClienteInput,
+  zAnonimizarClienteInput,
 } from "./validation";
 import {
   NO_AUTORIZADO,
@@ -160,5 +165,38 @@ export async function desactivarClienteAction(
     const result = await desactivarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok({ id: result.data.id });
+  });
+}
+
+/** Ley 172-13 anonymization. Administrador-only, enforced here inside the
+ *  transaction; CF-protection, fiscal-document rule, idempotency and the
+ *  optimistic version are decided by the use case. */
+export async function anonimizarClienteAction(
+  input: unknown,
+): Promise<ActionResult<AnonimizarClienteOutput>> {
+  const parsed = zAnonimizarClienteInput.safeParse(input);
+  if (!parsed.success) return error(VALIDATION_ERROR, messageFor(VALIDATION_ERROR));
+
+  const supabase = await createClient();
+  const ctx = await getCurrentTenantContext(supabase);
+  if (ctx === null) return error(SESION_INVALIDA, "Sesión no válida");
+
+  return withTenantTransaction(ctx, async (tx) => {
+    const permitido = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_ADMIN_ONLY,
+    );
+    if (!permitido) {
+      return error(
+        NO_AUTORIZADO,
+        "Solo un administrador puede anonimizar clientes",
+      );
+    }
+
+    const result = await anonimizarCliente(tx, ctx, parsed.data);
+    if (!result.ok) return error(result.code, result.message);
+    return ok(result.data);
   });
 }

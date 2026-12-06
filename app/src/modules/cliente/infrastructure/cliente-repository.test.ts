@@ -4,9 +4,16 @@ import {
   crearClienteEnTx,
   actualizarClienteEnTx,
   desactivarClienteEnTx,
+  anonimizarClienteEnTx,
+  tieneDocumentosFiscalesEnTx,
+  bloquearClienteParaAnonimizarEnTx,
   listarClientesEnEmpresa,
   tieneVentasNoCanceladas,
   registrarAuditClienteEnTx,
+  soloNombresDeCampos,
+  clienteParaExportarEnEmpresa,
+  documentosParaExportarEnEmpresa,
+  auditoriaParaExportarEnEmpresa,
 } from "./cliente-repository";
 import { CLIENTE_IDENTIFICACION_DUPLICADA } from "../domain/errors";
 import { Decimal } from "decimal.js";
@@ -60,7 +67,11 @@ function makeTx(overrides: Record<string, unknown> = {}): PrismaTx {
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
     venta: { count: jest.fn().mockResolvedValue(0) },
+    factura: { count: jest.fn().mockResolvedValue(0) },
+    notaCredito: { count: jest.fn().mockResolvedValue(0) },
+    notaDebito: { count: jest.fn().mockResolvedValue(0) },
     movimientoAuditoria: { create: jest.fn().mockResolvedValue({}) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     ...overrides,
   } as unknown as PrismaTx;
 }
@@ -249,6 +260,51 @@ describe("cliente-repository", () => {
     });
   });
 
+  describe("anonimizarClienteEnTx / tieneDocumentosFiscalesEnTx (Ley 172-13)", () => {
+    type Contador = Record<string, { count: jest.Mock }>;
+    it("write is scoped by empresaId, version and non-CF, and bumps version", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      const patch = { telefono: "ANONIMIZADO", direccion: "ANONIMIZADO", activo: false as const };
+      expect(await anonimizarClienteEnTx(tx, 1, 3, 7, patch)).toEqual({ anonimizado: true });
+      expect(tx.cliente.updateMany).toHaveBeenCalledWith({
+        where: { id: 3, empresaId: 1, version: 7, esConsumidorFinal: false },
+        data: { ...patch, version: 8 },
+      });
+    });
+    it("stale version / CF → anonimizado=false", async () => {
+      const tx = makeTx();
+      expect(
+        await anonimizarClienteEnTx(tx, 1, 3, 7, { telefono: "x", direccion: "y", activo: false }),
+      ).toEqual({ anonimizado: false });
+    });
+    it.each(["venta", "factura", "notaCredito", "notaDebito"])(
+      "a %s in any state counts as a fiscal document, filtered by empresaId and clienteId",
+      async (modelo) => {
+        const tx = makeTx();
+        const contador = (tx as unknown as Contador)[modelo].count;
+        contador.mockResolvedValue(1);
+        expect(await tieneDocumentosFiscalesEnTx(tx, 1, 3)).toBe(true);
+        expect(contador).toHaveBeenCalledWith({ where: { clienteId: 3, empresaId: 1 } });
+      },
+    );
+    it("FOR UPDATE lock on the tenant's CLIENTE row; true only when a row exists", async () => {
+      const tx = makeTx();
+      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(false);
+      (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 3 }]);
+      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(true);
+      const [strings, ...values] = (tx.$queryRaw as jest.Mock).mock.calls[0];
+      const sql = (strings as string[]).join("?");
+      expect(sql).toContain('FROM "CLIENTE"');
+      expect(sql).toContain('"empresaId"');
+      expect(sql).toMatch(/FOR UPDATE\s*$/);
+      expect(values).toEqual([3, 1]);
+    });
+    it("no documents anywhere → false", async () => {
+      expect(await tieneDocumentosFiscalesEnTx(makeTx(), 1, 3)).toBe(false);
+    });
+  });
+
   describe("listarClientesEnEmpresa", () => {
     it("CLT-LIST-A: defaults active-only, CF-excluded, deterministic, tenant-scoped", async () => {
       const tx = makeTx();
@@ -345,10 +401,148 @@ describe("cliente-repository", () => {
             accion: "CREAR",
             entidad: "Cliente",
             idEntidad: "9",
-            valorNuevo: JSON.stringify({ id: 9 }),
+            valorNuevo: JSON.stringify({ id: null }),
           }),
         }),
       );
     });
+
+    it("S3: new rows hold field names only, never the personal values", async () => {
+      const tx = makeTx();
+      await registrarAuditClienteEnTx(
+        tx,
+        ctx,
+        "ACTUALIZAR",
+        9,
+        {
+          nombre: "Juan Perez",
+          telefono: "8095551234",
+          direccion: "Calle 1 #2",
+          identificacionFiscal: "131045677",
+        },
+        {
+          nombre: "Maria Gomez",
+          telefono: "8295559999",
+          direccion: "Av. 3",
+          identificacionFiscal: "40212345678",
+        },
+      );
+      const mov = tx.movimientoAuditoria as unknown as { create: jest.Mock };
+      const data = mov.create.mock.calls[0][0].data as {
+        valorAnterior: string;
+        valorNuevo: string;
+      };
+      const campos = {
+        nombre: null,
+        telefono: null,
+        direccion: null,
+        identificacionFiscal: null,
+      };
+      expect(JSON.parse(data.valorAnterior)).toEqual(campos);
+      expect(JSON.parse(data.valorNuevo)).toEqual(campos);
+      const todo = data.valorAnterior + data.valorNuevo;
+      for (const pii of ["Juan", "Perez", "Maria", "Gomez", "8095551234", "8295559999", "Calle", "Av.", "131045677", "40212345678"]) {
+        expect(todo).not.toContain(pii);
+      }
+    });
+
+    it("S3: a null side stays null; the other keeps names only", async () => {
+      expect(soloNombresDeCampos(null)).toBeNull();
+      const tx = makeTx();
+      await registrarAuditClienteEnTx(tx, ctx, "CREAR", 9, null, { id: 9, nombre: "Ana" });
+      const mov = tx.movimientoAuditoria as unknown as { create: jest.Mock };
+      const data = mov.create.mock.calls[0][0].data;
+      expect(data.valorAnterior).toBeNull();
+      expect(data.valorNuevo).toBe('{"id":null,"nombre":null}');
+    });
+  });
+});
+
+describe("export reads (Ley 172-13 access right)", () => {
+  it("clienteParaExportarEnEmpresa filters by id + empresaId with an explicit select", async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const tx = makeTx({ cliente: { findFirst } });
+    expect(await clienteParaExportarEnEmpresa(tx, 4, 9)).toBeNull();
+    const arg = findFirst.mock.calls[0][0];
+    expect(arg.where).toEqual({ id: 9, empresaId: 4 });
+    expect(Object.keys(arg.select).sort()).toEqual(
+      [
+        "activo", "createdAt", "creditoHabilitado", "direccion", "esConsumidorFinal",
+        "id", "identificacionFiscal", "limiteCredito", "nombre", "plazoCreditoDias",
+        "telefono", "tipoCliente", "updatedAt",
+      ].sort(),
+    );
+  });
+
+  it("clienteParaExportarEnEmpresa returns money as a 2-decimal string", async () => {
+    const findFirst = jest.fn().mockResolvedValue({
+      id: 9, nombre: "A", telefono: "t", direccion: "d", identificacionFiscal: null,
+      tipoCliente: "MINORISTA", esConsumidorFinal: false, creditoHabilitado: false,
+      limiteCredito: new Decimal("20000.5"), plazoCreditoDias: 30, activo: true,
+      createdAt: new Date(0), updatedAt: new Date(0),
+    });
+    const r = await clienteParaExportarEnEmpresa(makeTx({ cliente: { findFirst } }), 4, 9);
+    expect(r?.limiteCredito).toBe("20000.50");
+  });
+
+  it("documentosParaExportarEnEmpresa bounds every query, scopes by empresa and selects explicitly", async () => {
+    const mk = () => jest.fn().mockResolvedValue([]);
+    const venta = { findMany: mk() };
+    const factura = { findMany: mk() };
+    const notaCredito = { findMany: mk() };
+    const notaDebito = { findMany: mk() };
+    const tx = makeTx({ venta, factura, notaCredito, notaDebito });
+    await documentosParaExportarEnEmpresa(tx, 4, 9, 11);
+    for (const m of [venta, factura, notaCredito, notaDebito]) {
+      const arg = m.findMany.mock.calls[0][0];
+      expect(arg.where).toEqual({ clienteId: 9, empresaId: 4 });
+      expect(arg.take).toBe(11);
+      expect(arg.select).toBeDefined();
+      expect(arg.include).toBeUndefined();
+      expect(arg.orderBy).toBeDefined();
+    }
+    expect(Object.keys(factura.findMany.mock.calls[0][0].select)).toEqual(
+      expect.arrayContaining(["ncf", "tipoNcf", "estado", "total", "fechaEmision"]),
+    );
+  });
+
+  it("documentosParaExportarEnEmpresa maps Decimals to 2-decimal strings", async () => {
+    const tx = makeTx({
+      venta: { findMany: jest.fn().mockResolvedValue([]) },
+      factura: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 1, ncf: "B0100000001", tipoNcf: "B01", fechaEmision: new Date(0),
+            estado: "VIGENTE", subtotalGravado: new Decimal("100"), subtotalExento: new Decimal("5.5"),
+            descuento: new Decimal("0"), itbis: new Decimal("18"), total: new Decimal("123.5"),
+          },
+        ]),
+      },
+      notaCredito: {
+        findMany: jest.fn().mockResolvedValue([
+          { id: 2, ncf: "B0400000001", fechaEmision: new Date(0), estado: "VIGENTE", monto: new Decimal("10"), itbis: new Decimal("1.8") },
+        ]),
+      },
+      notaDebito: { findMany: jest.fn().mockResolvedValue([]) },
+    });
+    const r = await documentosParaExportarEnEmpresa(tx, 4, 9, 11);
+    expect(r.facturas[0]).toMatchObject({
+      tipo: "FACTURA", subtotal: "105.50", itbis: "18.00", descuento: "0.00", total: "123.50",
+    });
+    expect(r.notasCredito[0]).toMatchObject({
+      tipo: "NOTA_CREDITO", ncf: "B0400000001", total: "10.00", itbis: "1.80", subtotal: null,
+    });
+  });
+
+  it("auditoriaParaExportarEnEmpresa filters entidad Cliente + id + empresa, bounded", async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    const tx = makeTx({ movimientoAuditoria: { findMany } });
+    await auditoriaParaExportarEnEmpresa(tx, 4, 9, 6);
+    const arg = findMany.mock.calls[0][0];
+    expect(arg.where).toEqual({ empresaId: 4, entidad: "Cliente", idEntidad: "9" });
+    expect(arg.take).toBe(6);
+    expect(Object.keys(arg.select).sort()).toEqual(
+      ["accion", "fechaHora", "id", "motivo", "valorAnterior", "valorNuevo"].sort(),
+    );
   });
 });

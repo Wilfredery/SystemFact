@@ -217,6 +217,19 @@ describe("proyectarCambioAuditoria (slice C allowlist)", () => {
     ).toBeNull();
   });
 
+  it("S3: Cliente rows render nothing in both formats (old values and new field names)", () => {
+    const viejo = '{"nombre":"Juan Perez","telefono":"8095551234"}';
+    const nuevo = '{"nombre":null,"telefono":null}';
+    for (const accion of ["CREAR", "ACTUALIZAR", "CANCELAR"] as const) {
+      expect(
+        proyectarCambioAuditoria({ entidad: "Cliente", accion, valorAnterior: viejo, valorNuevo: viejo }),
+      ).toBeNull();
+      expect(
+        proyectarCambioAuditoria({ entidad: "Cliente", accion, valorAnterior: nuevo, valorNuevo: nuevo }),
+      ).toBeNull();
+    }
+  });
+
   it("returns null for malformed or wrongly typed Producto payloads (never raw text)", () => {
     expect(proyectarCambioAuditoria({ ...base, accion: "CREAR", valorNuevo: '{"codigo":"A1","ta' })).toBeNull();
     expect(proyectarCambioAuditoria({ ...base, accion: "CREAR", valorNuevo: '{"codigo":{"x":1},"tasa":18}' })).toBeNull();

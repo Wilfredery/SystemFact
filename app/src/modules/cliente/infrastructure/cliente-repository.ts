@@ -12,6 +12,7 @@ import {
   type Cliente,
   type TipoCliente,
 } from "../domain/cliente";
+import type { PatchAnonimizacion } from "../domain/anonimizacion";
 import {
   CLIENTE_IDENTIFICACION_DUPLICADA,
   ClienteDomainError,
@@ -391,6 +392,22 @@ export async function tieneRolPermitidoEnTx(
 }
 
 /**
+ * Ley 172-13 (data-lifecycle S3): audit payloads record WHICH fields changed,
+ * never their values (nombre, telefono, direccion, identificacionFiscal are
+ * personal data). Shape: `{"<campo>":null,...}`: keys are the field names, every
+ * value is null. Rows written before this change hold real values and are left
+ * as they are (append-only log); nothing reads client payload values.
+ */
+export function soloNombresDeCampos(
+  valores: Record<string, unknown> | null,
+): string | null {
+  if (valores === null) return null;
+  const nombres: Record<string, null> = {};
+  for (const campo of Object.keys(valores)) nombres[campo] = null;
+  return JSON.stringify(nombres);
+}
+
+/**
  * Append-only audit row for a client mutation, run inside the same tenant
  * transaction so a rollback drops it with the write. Entity "Cliente" reuses the
  * frozen AccionAuditoria enum (CREAR / ACTUALIZAR / CANCELAR): no migration.
@@ -408,9 +425,286 @@ export async function registrarAuditClienteEnTx(
     accion,
     entidad: "Cliente",
     idEntidad: String(clienteId),
-    valorAnterior:
-      valoresAnteriores === null ? null : JSON.stringify(valoresAnteriores),
-    valorNuevo: valoresNuevos === null ? null : JSON.stringify(valoresNuevos),
+    valorAnterior: soloNombresDeCampos(valoresAnteriores),
+    valorNuevo: soloNombresDeCampos(valoresNuevos),
     motivo,
+  });
+}
+
+/**
+ * Row lock on the tenant's CLIENTE (`FOR UPDATE`), held to the end of the
+ * transaction. Taken BEFORE the fiscal-document probe so a concurrent sale
+ * (which takes `FOR SHARE` on the same row) serializes with an anonymization.
+ * Returns false when the id is not the tenant's.
+ */
+export async function bloquearClienteParaAnonimizarEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "CLIENTE"
+    WHERE "id" = ${clienteId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
+}
+
+/**
+ * Ley 172-13: does ANY fiscal document reference this client, in any state?
+ * Venta, Factura, NotaCredito and NotaDebito, all filtered by empresaId; no
+ * estado filter on purpose (a cancelled or voided document is still a record).
+ * Sequential with early exit (same transaction client).
+ */
+export async function tieneDocumentosFiscalesEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+): Promise<boolean> {
+  const where = { clienteId, empresaId };
+  if ((await tx.venta.count({ where })) > 0) return true;
+  if ((await tx.factura.count({ where })) > 0) return true;
+  if ((await tx.notaCredito.count({ where })) > 0) return true;
+  return (await tx.notaDebito.count({ where })) > 0;
+}
+
+export type { PatchAnonimizacion };
+
+/**
+ * Optimistic anonymization write: `WHERE id AND empresaId AND version AND
+ * esConsumidorFinal=false`, bumping `version`. Zero rows means a concurrent
+ * change (or the protected CF row) and nothing was written.
+ */
+export async function anonimizarClienteEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  id: number,
+  version: number,
+  patch: PatchAnonimizacion,
+): Promise<{ anonimizado: boolean }> {
+  const result = await tx.cliente.updateMany({
+    where: { id, empresaId, version, esConsumidorFinal: false },
+    data: { ...patch, version: version + 1 },
+  });
+  return { anonimizado: result.count > 0 };
+}
+
+/**
+ * Ley 172-13 export (data-lifecycle S5). Every read below is filtered by
+ * `empresaId`, uses an explicit `select`, and is bounded by a `take` the caller
+ * sets to `cap + 1` so a truncated result can be detected without counting.
+ * Money leaves as a fixed 2-decimal string.
+ */
+export const clienteExportSelect = {
+  id: true,
+  nombre: true,
+  telefono: true,
+  direccion: true,
+  identificacionFiscal: true,
+  tipoCliente: true,
+  esConsumidorFinal: true,
+  creditoHabilitado: true,
+  limiteCredito: true,
+  plazoCreditoDias: true,
+  activo: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.ClienteSelect;
+
+const ventaExportSelect = {
+  id: true,
+  fecha: true,
+  estado: true,
+  subtotal: true,
+  descuento: true,
+  itbis: true,
+  total: true,
+} satisfies Prisma.VentaSelect;
+
+const facturaExportSelect = {
+  id: true,
+  ncf: true,
+  tipoNcf: true,
+  fechaEmision: true,
+  estado: true,
+  subtotalGravado: true,
+  subtotalExento: true,
+  descuento: true,
+  itbis: true,
+  total: true,
+} satisfies Prisma.FacturaSelect;
+
+const notaExportSelect = {
+  id: true,
+  ncf: true,
+  fechaEmision: true,
+  estado: true,
+  monto: true,
+  itbis: true,
+} satisfies Prisma.NotaCreditoSelect;
+
+const auditoriaExportSelect = {
+  id: true,
+  accion: true,
+  fechaHora: true,
+  valorAnterior: true,
+  valorNuevo: true,
+  motivo: true,
+} satisfies Prisma.MovimientoAuditoriaSelect;
+
+function dinero(valor: unknown): string {
+  return new Decimal(String(valor)).toFixed(2);
+}
+
+export interface ClienteParaExportar {
+  readonly id: number;
+  readonly esConsumidorFinal: boolean;
+  readonly nombre: string;
+  readonly telefono: string;
+  readonly direccion: string;
+  readonly identificacionFiscal: string | null;
+  readonly tipoCliente: TipoCliente;
+  readonly creditoHabilitado: boolean;
+  readonly limiteCredito: string;
+  readonly plazoCreditoDias: number;
+  readonly activo: boolean;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface DocumentoParaExportar {
+  readonly tipo: "VENTA" | "FACTURA" | "NOTA_CREDITO" | "NOTA_DEBITO";
+  readonly id: number;
+  readonly ncf: string | null;
+  readonly tipoNcf: string | null;
+  readonly fecha: Date;
+  readonly estado: string;
+  readonly subtotal: string | null;
+  readonly itbis: string;
+  readonly descuento: string | null;
+  readonly total: string;
+}
+
+export interface AuditoriaParaExportar {
+  readonly id: number;
+  readonly accion: string;
+  readonly fechaHora: Date;
+  readonly valorAnterior: string | null;
+  readonly valorNuevo: string | null;
+  readonly motivo: string | null;
+}
+
+export async function clienteParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  id: number,
+): Promise<ClienteParaExportar | null> {
+  const row = await tx.cliente.findFirst({
+    where: { id, empresaId },
+    select: clienteExportSelect,
+  });
+  if (row === null) return null;
+  return { ...row, limiteCredito: dinero(row.limiteCredito) };
+}
+
+function notaADocumento(
+  tipo: "NOTA_CREDITO" | "NOTA_DEBITO",
+  n: Prisma.NotaCreditoGetPayload<{ select: typeof notaExportSelect }>,
+): DocumentoParaExportar {
+  return {
+    tipo,
+    id: n.id,
+    ncf: n.ncf,
+    tipoNcf: null,
+    fecha: n.fechaEmision,
+    estado: n.estado,
+    subtotal: null,
+    itbis: dinero(n.itbis),
+    descuento: null,
+    total: dinero(n.monto),
+  };
+}
+
+/** Newest first, at most `take` rows per kind (caller passes cap + 1). */
+export async function documentosParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+  take: number,
+): Promise<{
+  readonly ventas: DocumentoParaExportar[];
+  readonly facturas: DocumentoParaExportar[];
+  readonly notasCredito: DocumentoParaExportar[];
+  readonly notasDebito: DocumentoParaExportar[];
+}> {
+  const where = { clienteId, empresaId };
+  // Sequential on purpose: one transaction client.
+  const ventas = await tx.venta.findMany({
+    where,
+    select: ventaExportSelect,
+    orderBy: [{ fecha: "desc" }, { id: "desc" }],
+    take,
+  });
+  const facturas = await tx.factura.findMany({
+    where,
+    select: facturaExportSelect,
+    orderBy: [{ fechaEmision: "desc" }, { id: "desc" }],
+    take,
+  });
+  const notasCredito = await tx.notaCredito.findMany({
+    where,
+    select: notaExportSelect,
+    orderBy: [{ fechaEmision: "desc" }, { id: "desc" }],
+    take,
+  });
+  const notasDebito = await tx.notaDebito.findMany({
+    where,
+    select: notaExportSelect,
+    orderBy: [{ fechaEmision: "desc" }, { id: "desc" }],
+    take,
+  });
+  return {
+    ventas: ventas.map((v) => ({
+      tipo: "VENTA" as const,
+      id: v.id,
+      ncf: null,
+      tipoNcf: null,
+      fecha: v.fecha,
+      estado: v.estado,
+      subtotal: dinero(v.subtotal),
+      itbis: dinero(v.itbis),
+      descuento: dinero(v.descuento),
+      total: dinero(v.total),
+    })),
+    facturas: facturas.map((f) => ({
+      tipo: "FACTURA" as const,
+      id: f.id,
+      ncf: f.ncf,
+      tipoNcf: f.tipoNcf,
+      fecha: f.fechaEmision,
+      estado: f.estado,
+      subtotal: new Decimal(String(f.subtotalGravado))
+        .plus(String(f.subtotalExento))
+        .toFixed(2),
+      itbis: dinero(f.itbis),
+      descuento: dinero(f.descuento),
+      total: dinero(f.total),
+    })),
+    notasCredito: notasCredito.map((n) => notaADocumento("NOTA_CREDITO", n)),
+    notasDebito: notasDebito.map((n) => notaADocumento("NOTA_DEBITO", n)),
+  };
+}
+
+/** Audit rows about one client (entidad Cliente), newest first, `take` rows. */
+export async function auditoriaParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  clienteId: number,
+  take: number,
+): Promise<AuditoriaParaExportar[]> {
+  return tx.movimientoAuditoria.findMany({
+    where: { empresaId, entidad: "Cliente", idEntidad: String(clienteId) },
+    select: auditoriaExportSelect,
+    orderBy: [{ fechaHora: "desc" }, { id: "desc" }],
+    take,
   });
 }

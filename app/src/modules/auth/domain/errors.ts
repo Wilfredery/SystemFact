@@ -64,6 +64,15 @@ export const AUTH_CODIGO_EMPRESA_INVALIDO = "AUTH_CODIGO_EMPRESA_INVALIDO";
 export const AUTH_NOMBRE_USUARIO_PREFIJO_INVALIDO = "AUTH_NOMBRE_USUARIO_PREFIJO_INVALIDO";
 export const AUTH_NOMBRE_USUARIO_FORMATO_INVALIDO = "AUTH_NOMBRE_USUARIO_FORMATO_INVALIDO";
 export const AUTH_NOMBRE_USUARIO_LARGO = "AUTH_NOMBRE_USUARIO_LARGO";
+// Terms acceptance after login (data-lifecycle S4). Never returned by the login path itself.
+// DOCUMENTO_INVALIDO: the key is not one of LEGAL_DOCUMENTS. VERSION_DESACTUALIZADA: the user
+// answered for a version that is no longer the current one (the page was open across a
+// publication), so nothing is recorded and the page reloads with the new text.
+// NO_DISPONIBLE: the acceptance log could not be read or written (table missing, database
+// down); the gate reports it instead of silently letting the user through.
+export const AUTH_ACEPTACION_DOCUMENTO_INVALIDO = "AUTH_ACEPTACION_DOCUMENTO_INVALIDO";
+export const AUTH_ACEPTACION_VERSION_DESACTUALIZADA = "AUTH_ACEPTACION_VERSION_DESACTUALIZADA";
+export const AUTH_ACEPTACION_NO_DISPONIBLE = "AUTH_ACEPTACION_NO_DISPONIBLE";
 
 export const AUTH_ERROR_CODES = [
   AUTH_CAMPOS_REQUERIDOS,
@@ -81,6 +90,9 @@ export const AUTH_ERROR_CODES = [
   AUTH_NOMBRE_USUARIO_PREFIJO_INVALIDO,
   AUTH_NOMBRE_USUARIO_FORMATO_INVALIDO,
   AUTH_NOMBRE_USUARIO_LARGO,
+  AUTH_ACEPTACION_DOCUMENTO_INVALIDO,
+  AUTH_ACEPTACION_VERSION_DESACTUALIZADA,
+  AUTH_ACEPTACION_NO_DISPONIBLE,
 ] as const;
 
 export type AuthErrorCode = (typeof AUTH_ERROR_CODES)[number];
@@ -142,6 +154,11 @@ const AUTH_ERROR_MESSAGES: Readonly<Record<AuthErrorCode, string>> = {
   [AUTH_NOMBRE_USUARIO_FORMATO_INVALIDO]:
     "La parte del usuario después del guion debe usar minúsculas, números, punto, guion o guion bajo, y empezar con letra o número.",
   [AUTH_NOMBRE_USUARIO_LARGO]: "El nombre de usuario no puede superar los 64 caracteres.",
+  [AUTH_ACEPTACION_DOCUMENTO_INVALIDO]: "El documento que intentas aceptar no existe.",
+  [AUTH_ACEPTACION_VERSION_DESACTUALIZADA]:
+    "Los documentos se actualizaron mientras leías. Revisa la nueva versión y acepta de nuevo.",
+  [AUTH_ACEPTACION_NO_DISPONIBLE]:
+    "No pudimos verificar la aceptación de los términos en este momento. Intenta de nuevo en unos minutos o contacta al administrador.",
 };
 
 export function messageFor(code: AuthErrorCode): string {

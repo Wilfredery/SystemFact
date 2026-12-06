@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   desactivarClienteAction,
+  anonimizarClienteAction,
   listarClientesAction,
   obtenerClienteAction,
 } from "@/modules/cliente/http/actions";
@@ -35,6 +36,7 @@ import {
 } from "./clientes-filtros";
 import { ClienteFormulario } from "./ClienteFormulario";
 import { ConfirmarDesactivacionCliente } from "./ConfirmarDesactivacionCliente";
+import { ConfirmarAnonimizacionCliente } from "./ConfirmarAnonimizacionCliente";
 
 export type { EstadoCliente, FiltrosClientes } from "./clientes-filtros";
 
@@ -90,6 +92,9 @@ export function ClientesScreen({
   const [porDesactivar, setPorDesactivar] = useState<ClienteDto | null>(null);
   const [desactivando, setDesactivando] = useState(false);
   const [errorDesactivar, setErrorDesactivar] = useState<string | null>(null);
+  const [porAnonimizar, setPorAnonimizar] = useState<ClienteDto | null>(null);
+  const [anonimizando, setAnonimizando] = useState(false);
+  const [errorAnonimizar, setErrorAnonimizar] = useState<string | null>(null);
   const ultimaSolicitud = useRef(0);
 
   // Only the latest request may settle state: a slow earlier answer must not
@@ -173,6 +178,36 @@ export function ClientesScreen({
       setErrorDesactivar(MENSAJE_FALLO_ACCION);
     } finally {
       setDesactivando(false);
+    }
+  }
+
+  function abrirAnonimizacion(cliente: ClienteDto) {
+    setMensaje(null);
+    setErrorAnonimizar(null);
+    setPorAnonimizar(cliente);
+  }
+
+  async function confirmarAnonimizacion() {
+    if (porAnonimizar === null || anonimizando) return;
+    setAnonimizando(true);
+    setErrorAnonimizar(null);
+    try {
+      const r = await anonimizarClienteAction({ id: porAnonimizar.id });
+      if (!r.ok) {
+        setErrorAnonimizar(r.error.message);
+        return;
+      }
+      setPorAnonimizar(null);
+      setMensaje(
+        r.data.modo === "COMPLETA"
+          ? "Cliente anonimizado: se borraron todos sus datos personales."
+          : "Cliente anonimizado: se borraron teléfono y dirección; nombre y RNC/cédula se conservan por sus documentos fiscales.",
+      );
+      await refrescar();
+    } catch {
+      setErrorAnonimizar(MENSAJE_FALLO_ACCION);
+    } finally {
+      setAnonimizando(false);
     }
   }
 
@@ -322,6 +357,22 @@ export function ClientesScreen({
                             Desactivar
                           </button>
                         )}
+                        <button
+                          type="button"
+                          aria-label={`Anonimizar ${c.nombre}`}
+                          onClick={() => abrirAnonimizacion(c)}
+                          className={CLASE_BOTON}
+                        >
+                          Anonimizar
+                        </button>
+                        <a
+                          href={`/clientes/${c.id}/exportar-datos`}
+                          download
+                          aria-label={`Exportar datos de ${c.nombre}`}
+                          className={`${CLASE_BOTON} inline-flex items-center`}
+                        >
+                          Exportar datos
+                        </a>
                       </div>
                     </td>
                   )}
@@ -378,6 +429,16 @@ export function ClientesScreen({
           error={errorDesactivar}
           onConfirmar={() => void confirmarDesactivacion()}
           onCancelar={() => setPorDesactivar(null)}
+        />
+      )}
+
+      {porAnonimizar !== null && (
+        <ConfirmarAnonimizacionCliente
+          cliente={porAnonimizar}
+          enviando={anonimizando}
+          error={errorAnonimizar}
+          onConfirmar={() => void confirmarAnonimizacion()}
+          onCancelar={() => setPorAnonimizar(null)}
         />
       )}
     </div>

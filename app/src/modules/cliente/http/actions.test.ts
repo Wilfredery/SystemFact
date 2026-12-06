@@ -5,6 +5,7 @@ import {
   listarClientesAction,
   actualizarClienteAction,
   desactivarClienteAction,
+  anonimizarClienteAction,
   obtenerPermisosClienteAction,
 } from "./actions";
 import { crearCliente } from "../application/crear-cliente";
@@ -12,6 +13,7 @@ import { obtenerCliente } from "../application/obtener-cliente";
 import { listarClientes } from "../application/listar-clientes";
 import { actualizarCliente } from "../application/actualizar-cliente";
 import { desactivarCliente } from "../application/desactivar-cliente";
+import { anonimizarCliente } from "../application/anonimizar-cliente";
 import { tieneRolPermitidoEnTx } from "../infrastructure/cliente-repository";
 import { messageFor, NO_AUTORIZADO, SESION_INVALIDA, VALIDATION_ERROR } from "../domain/errors";
 
@@ -40,6 +42,9 @@ jest.mock("../application/actualizar-cliente", () => {
 });
 jest.mock("../application/desactivar-cliente", () => ({
   desactivarCliente: jest.fn(),
+}));
+jest.mock("../application/anonimizar-cliente", () => ({
+  anonimizarCliente: jest.fn(),
 }));
 jest.mock("../infrastructure/cliente-repository", () => ({
   tieneRolPermitidoEnTx: jest.fn(),
@@ -269,6 +274,50 @@ describe("desactivarClienteAction", () => {
     const result = await desactivarClienteAction({ id: 9 });
     expect(result.ok === false && result.error.code).toBe(NO_AUTORIZADO);
     expect(desactivarCliente).not.toHaveBeenCalled();
+  });
+});
+
+describe("anonimizarClienteAction (Ley 172-13)", () => {
+  it("S7: requires Administrador (ROLES_ADMIN_ONLY) and returns the use-case data", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (anonimizarCliente as jest.Mock).mockResolvedValue({
+      ok: true, data: { id: 9, modo: "PARCIAL", conservados: ["nombre", "identificacionFiscal"] },
+    });
+    const result = await anonimizarClienteAction({ id: 9 });
+    expect(result.ok === true && result.data.modo).toBe("PARCIAL");
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(expect.anything(), 1, 1, ["Administrador"]);
+    expect(anonimizarCliente).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 9 });
+  });
+  it("non-admin → NO_AUTORIZADO with zero use-case calls", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(false);
+    const result = await anonimizarClienteAction({ id: 9 });
+    expect(result.ok === false && result.error.code).toBe(NO_AUTORIZADO);
+    expect(anonimizarCliente).not.toHaveBeenCalled();
+  });
+  it("no session → SESION_INVALIDA, no transaction", async () => {
+    (getCurrentTenantContext as jest.Mock).mockResolvedValue(null);
+    const result = await anonimizarClienteAction({ id: 9 });
+    expect(result.ok === false && result.error.code).toBe(SESION_INVALIDA);
+    expect(withTenantTransaction).not.toHaveBeenCalled();
+  });
+  it("invalid input fails Zod before session or DB", async () => {
+    const result = await anonimizarClienteAction({ id: -1 });
+    expect(result.ok === false && result.error.code).toBe(VALIDATION_ERROR);
+    expect(createClient).not.toHaveBeenCalled();
+  });
+  it("use-case error code and Spanish message are forwarded", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (anonimizarCliente as jest.Mock).mockResolvedValue({
+      ok: false, code: "CLIENTE_YA_ANONIMIZADO", message: messageFor("CLIENTE_YA_ANONIMIZADO"),
+    });
+    const result = await anonimizarClienteAction({ id: 9 });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "CLIENTE_YA_ANONIMIZADO", message: "Los datos personales del cliente ya fueron anonimizados" },
+    });
   });
 });
 

@@ -3,9 +3,10 @@
  * Mirrors the Proveedor pattern: `const` codes + a union type + a message map,
  * versioned with this domain. Adapters/components must never invent codes.
  *
- * Eleven codes (design "Error catalog"): the ten proveedor-parity codes plus a
+ * Twelve codes (design "Error catalog"): the ten proveedor-parity codes plus a
  * distinct Consumidor-Final-protection code, so reserved-row CRUD violations
- * are separable from ordinary duplicates. Message strings are frozen Spanish
+ * are separable from ordinary duplicates, plus `CLIENTE_YA_ANONIMIZADO` (Ley
+ * 172-13 idempotent anonymization). Message strings are frozen Spanish
  * user copy; `messageFor` is the single source of truth.
  */
 
@@ -24,6 +25,8 @@ export const VALIDATION_ERROR = "VALIDATION_ERROR";
 export const CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO =
   "CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO";
 
+export const CLIENTE_YA_ANONIMIZADO = "CLIENTE_YA_ANONIMIZADO";
+
 export type ClienteErrorCode =
   | typeof CLIENTE_IDENTIFICACION_DUPLICADA
   | typeof IDENTIFICACION_FISCAL_INVALIDA
@@ -35,7 +38,8 @@ export type ClienteErrorCode =
   | typeof NO_AUTORIZADO
   | typeof SESION_INVALIDA
   | typeof VALIDATION_ERROR
-  | typeof CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO;
+  | typeof CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO
+  | typeof CLIENTE_YA_ANONIMIZADO;
 
 const MESSAGES: Record<ClienteErrorCode, string> = {
   [CLIENTE_IDENTIFICACION_DUPLICADA]:
@@ -55,6 +59,7 @@ const MESSAGES: Record<ClienteErrorCode, string> = {
   [VALIDATION_ERROR]: "Datos de entrada inválidos",
   [CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO]:
     "El registro de Consumidor Final es de solo lectura y no puede modificarse ni desactivarse",
+  [CLIENTE_YA_ANONIMIZADO]: "Los datos personales del cliente ya fueron anonimizados",
 };
 
 /**
