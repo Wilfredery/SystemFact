@@ -213,3 +213,7 @@ commit;
 ```
 
 **Secret change at the rollout:** the `prod-smoke` environment secret **`PROD_USER`** must change from `prod-smoke` to `DEMO-prod-smoke` (the parent updates it; `PROD_PASSWORD` stays, the password does not change). Renaming the user without updating the Auth email in the same transaction, or without updating `PROD_USER`, makes the smoke fail at login. Rollback: the same statements with old and new swapped.
+
+## Legal-entity check (2026-12-06)
+
+`pnpm check:legal-entity` (in `app/`) is a pre-deploy check, not part of the CI unit suite: it fails while the legal name and contact email are placeholders. The production smoke now also fails if a placeholder is visible on the live `/privacidad` or `/terminos` pages. The owner decided on 2026-12-06 to deploy v0.49.0 with the placeholders until the real values exist, so those two smoke tests are expected red and issue #307 stays open until then. Both go green once `legal-documents.ts` has the real name and email and that build is deployed.
