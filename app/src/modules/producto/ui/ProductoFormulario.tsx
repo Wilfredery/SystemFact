@@ -151,7 +151,10 @@ export function ProductoFormulario({
         if (!abierto && !enviando) onCancelar();
       }}
     >
-      <DialogContent aria-label={editando ? "Editar producto" : "Nuevo producto"}>
+      <DialogContent
+        aria-label={editando ? "Editar producto" : "Nuevo producto"}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <form onSubmit={(e) => void guardar(e)} noValidate className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{editando ? "Editar producto" : "Nuevo producto"}</DialogTitle>
