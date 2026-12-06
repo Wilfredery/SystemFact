@@ -85,6 +85,7 @@ function salida(): ConsultarProductosOutput {
         itbisAplicaRetencionITBIS: false,
         activo: true,
         version: 4,
+        margenPorcentaje: null,
       },
     ],
     total: 1,

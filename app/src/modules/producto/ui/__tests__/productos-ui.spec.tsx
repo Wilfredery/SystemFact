@@ -57,6 +57,7 @@ const ARROZ: ProductoConsultaItem = {
   itbisAplicaRetencionITBIS: false,
   activo: true,
   version: 4,
+  margenPorcentaje: null,
 };
 
 const ACEITE: ProductoConsultaItem = {
@@ -442,9 +443,99 @@ describe("ProductosScreen — edit dialog (S1, S4)", () => {
       precioVenta: "130.00",
       itbisTasa: "18",
       descripcion: "Arroz selecto",
+      margenPorcentaje: null,
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await screen.findByRole("status")).toHaveTextContent("Producto actualizado.");
+  });
+
+  describe("margin percentage (pricing-margin S2)", () => {
+    async function abrirEdicion(item: ProductoConsultaItem) {
+      montar();
+      mockObtener.mockResolvedValueOnce({ ok: true, data: item });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Editar P-007" }));
+      });
+      return screen.getByRole("dialog");
+    }
+
+    it("is not shown when creating, and the create payload has no margin key", async () => {
+      montar();
+      fireEvent.click(screen.getByRole("button", { name: "+ Nuevo producto" }));
+      const dialogo = screen.getByRole("dialog");
+      expect(within(dialogo).queryByLabelText("Margen de ganancia (%)")).toBeNull();
+    });
+
+    it("is shown when editing, prefilled from the product", async () => {
+      const dialogo = await abrirEdicion({ ...ARROZ, margenPorcentaje: "30.00" });
+      const campo = within(dialogo).getByLabelText("Margen de ganancia (%)");
+      expect(campo).toHaveValue("30.00");
+      expect(campo).toHaveAttribute("inputmode", "decimal");
+    });
+
+    it("is empty with the global-margin placeholder when the product has none", async () => {
+      const dialogo = await abrirEdicion(ARROZ);
+      const campo = within(dialogo).getByLabelText("Margen de ganancia (%)");
+      expect(campo).toHaveValue("");
+      expect(campo).toHaveAttribute("placeholder", "Vacío = usa el margen global");
+    });
+
+    it("sends the trimmed string when set", async () => {
+      mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
+      resolverConsulta(salida());
+      const dialogo = await abrirEdicion(ARROZ);
+      fireEvent.change(within(dialogo).getByLabelText("Margen de ganancia (%)"), {
+        target: { value: " 25.5 " },
+      });
+      await act(async () => {
+        fireEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+      });
+      expect(mockActualizar).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 7, margenPorcentaje: "25.5" }),
+      );
+    });
+
+    it("sends 0 as a real margin, not as a clear", async () => {
+      mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
+      resolverConsulta(salida());
+      const dialogo = await abrirEdicion(ARROZ);
+      fireEvent.change(within(dialogo).getByLabelText("Margen de ganancia (%)"), {
+        target: { value: "0" },
+      });
+      await act(async () => {
+        fireEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+      });
+      expect(mockActualizar).toHaveBeenCalledWith(
+        expect.objectContaining({ margenPorcentaje: "0" }),
+      );
+    });
+
+    it("sends null when the field is emptied (clears the margin)", async () => {
+      mockActualizar.mockResolvedValueOnce({ ok: true, data: { id: 7, version: 5 } });
+      resolverConsulta(salida());
+      const dialogo = await abrirEdicion({ ...ARROZ, margenPorcentaje: "30.00" });
+      fireEvent.change(within(dialogo).getByLabelText("Margen de ganancia (%)"), {
+        target: { value: "" },
+      });
+      await act(async () => {
+        fireEvent.click(within(dialogo).getByRole("button", { name: "Guardar" }));
+      });
+      expect(mockActualizar).toHaveBeenCalledWith(
+        expect.objectContaining({ margenPorcentaje: null }),
+      );
+    });
+
+    it("blocks save and shows the message on an invalid value", async () => {
+      const dialogo = await abrirEdicion(ARROZ);
+      fireEvent.change(within(dialogo).getByLabelText("Margen de ganancia (%)"), {
+        target: { value: "1000" },
+      });
+      expect(
+        within(dialogo).getByText("Margen inválido: de 0 a 999.99 con hasta 2 decimales"),
+      ).toBeInTheDocument();
+      expect(within(dialogo).getByRole("button", { name: "Guardar" })).toBeDisabled();
+      expect(mockActualizar).not.toHaveBeenCalled();
+    });
   });
 
   it("S4: a stale version maps to the fixed conflict message and no silent overwrite", async () => {

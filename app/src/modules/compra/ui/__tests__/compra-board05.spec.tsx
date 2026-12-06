@@ -85,6 +85,7 @@ const PRODUCTO = {
   itbisAplicaRetencionITBIS: true,
   activo: true,
   version: 1,
+  margenPorcentaje: null,
 };
 
 const COMPRA_BORRADOR: CompraDetalleEditable = {
