@@ -12,46 +12,58 @@
 export const LEGAL_DOCUMENTS = {
   privacidad: {
     path: "/privacidad",
-    version: "1.0",
-    vigenteDesde: "2026-11-22",
+    version: "1.1",
+    vigenteDesde: "2026-12-06",
   },
   terminos: {
     path: "/terminos",
-    version: "1.0",
-    vigenteDesde: "2026-11-22",
+    version: "1.1",
+    vigenteDesde: "2026-12-06",
   },
 } as const;
 
 export type LegalDocumentKey = keyof typeof LEGAL_DOCUMENTS;
 
 /**
- * Who publishes the app. Legal name and contact email are required: a privacy notice with no
- * controller name and no address to send rights requests to is worse than none, and a test
- * fails while either still holds a placeholder. `rnc` and `direccion` stay `null` until the
- * business charges for the service (the checklist asks for tax id and physical address then);
- * set them as soon as they exist, and the pages show them automatically.
+ * Who publishes the app. Legal name, cedula/RNC and contact email are required (boss Q2:
+ * "Nombre y cedula"): a privacy notice with no controller identity and no address to send rights
+ * requests to is worse than none, and the deploy guard fails while any of them still holds a
+ * placeholder. `direccion` stays optional (`null`); set it when it exists and the pages show it.
  */
 export interface LegalEntity {
   readonly nombreLegal: string;
   readonly correoContacto: string;
-  readonly rnc: string | null;
+  readonly rnc: string;
   readonly direccion: string | null;
 }
 
 export const LEGAL_ENTITY: LegalEntity = {
   nombreLegal: "NAMEUSERHERE",
   correoContacto: "ADDRESSUSER@EMAIL.COM",
-  rnc: null,
+  rnc: "RNCCEDULAHERE",
   direccion: null,
 };
 
-/** "Nombre (RNC/cédula X), con domicilio en Y": only the parts that are set. */
+/** Known stand-ins: the legacy [PENDIENTE] marker and the values the owner chose for now. */
+const PLACEHOLDER = /PENDIENTE|NAMEUSERHERE|ADDRESSUSER|RNCCEDULAHERE/i;
+
+/**
+ * Identity fields that are still empty or hold a placeholder (empty list = ready to sell).
+ * `direccion` is only checked when it is set.
+ */
+export function camposIdentidadPendientes(entidad: LegalEntity): readonly string[] {
+  const pendiente = (valor: string) => valor.trim() === "" || PLACEHOLDER.test(valor);
+  const pendientes: string[] = [];
+  if (pendiente(entidad.nombreLegal)) pendientes.push("nombreLegal");
+  if (pendiente(entidad.correoContacto)) pendientes.push("correoContacto");
+  if (pendiente(entidad.rnc)) pendientes.push("rnc");
+  if (entidad.direccion !== null && pendiente(entidad.direccion)) pendientes.push("direccion");
+  return pendientes;
+}
+
+/** "Nombre (RNC/cédula X), con domicilio en Y": the address only when it is set. */
 export function describirTitular(entidad: LegalEntity): string {
-  const datos: string[] = [];
-  if (entidad.rnc) datos.push(`RNC/cédula ${entidad.rnc}`);
-  const base = datos.length
-    ? `${entidad.nombreLegal} (${datos.join(", ")})`
-    : entidad.nombreLegal;
+  const base = `${entidad.nombreLegal} (RNC/cédula ${entidad.rnc})`;
   return entidad.direccion
     ? `${base}, con domicilio en ${entidad.direccion}`
     : base;

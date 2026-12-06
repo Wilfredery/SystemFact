@@ -64,6 +64,42 @@ describe("/privacidad", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("shows the cedula/RNC next to the legal name (1.1 S1)", () => {
+    render(<PrivacidadPage />);
+
+    expect(
+      screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+    ).toBeInTheDocument();
+  });
+
+  it("states the 30-day deadline for rights requests (1.1 S2)", () => {
+    render(<PrivacidadPage />);
+
+    expect(
+      screen.getByText(/en un plazo de 30 días/),
+    ).toBeInTheDocument();
+  });
+
+  it("states honest retention: nothing is deleted on a schedule (1.1 S4)", () => {
+    render(<PrivacidadPage />);
+
+    expect(
+      screen.getByText(
+        /Los documentos fiscales nunca se borran\. Los registros de auditoría y de intentos de acceso \(incluida la dirección IP\) se conservan sin plazo de eliminación\. Las personas usuarias y los clientes se desactivan o se anonimizan; no se borran\./,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ya no se necesiten/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/plazo que exige la normativa fiscal/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the unchanged sections (cookies, hosting, security) rendering (1.1 S5)", () => {
+    render(<PrivacidadPage />);
+
+    expect(screen.getByRole("heading", { name: "4. Cookies" })).toBeInTheDocument();
+    expect(screen.getByText(/centros de datos de Estados Unidos/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "8. Seguridad" })).toBeInTheDocument();
+  });
+
   it("links to the terms", () => {
     render(<PrivacidadPage />);
 
@@ -101,6 +137,27 @@ describe("/terminos", () => {
       screen.getByRole("heading", { name: "6. Limitación de responsabilidad" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/leyes de la República Dominicana/)).toBeInTheDocument();
+  });
+
+  it("shows the cedula/RNC next to the legal name (1.1 S1)", () => {
+    render(<TerminosPage />);
+
+    expect(
+      screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+    ).toBeInTheDocument();
+  });
+
+  it("names Santo Domingo, Distrito Nacional as the jurisdiction city (1.1 S3)", () => {
+    render(<TerminosPage />);
+
+    expect(
+      screen.getByText(
+        /tribunales competentes de Santo Domingo, Distrito Nacional, República Dominicana\./,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/tribunales competentes de la República Dominicana/),
+    ).not.toBeInTheDocument();
   });
 
   it("links to the privacy policy", () => {

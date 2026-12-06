@@ -217,3 +217,15 @@ commit;
 ## Legal-entity check (2026-12-06)
 
 `pnpm check:legal-entity` (in `app/`) is a pre-deploy check, not part of the CI unit suite: it fails while the legal name and contact email are placeholders. The production smoke now also fails if a placeholder is visible on the live `/privacidad` or `/terminos` pages. The owner decided on 2026-12-06 to deploy v0.49.0 with the placeholders until the real values exist, so those two smoke tests are expected red and issue #307 stays open until then. Both go green once `legal-documents.ts` has the real name and email and that build is deployed.
+
+## Deploy checklist: legal text version change (2026-12-06)
+
+Every time `LEGAL_DOCUMENTS` changes version (1.1 is the first change since 1.0), the acceptance gate asks every user to accept again. The production smoke user `DEMO-prod-smoke` (usuarioId 6, empresa 5) cannot do that through the UI in the smoke, so right after the deploy it must accept the new version once, by SQL (the owner chose SQL), otherwise the session smoke stops at the terms page. The demo user accepts through the UI. Run once per version, with the owner-approved SQL (the table is append-only; one row per document and version):
+
+```sql
+insert into "USUARIO_ACEPTACION" ("empresaId", "usuarioId", "documento", "version")
+values (5, 6, 'privacidad', '1.1'), (5, 6, 'terminos', '1.1')
+on conflict do nothing;
+```
+
+Then run the production smoke and read the counts.

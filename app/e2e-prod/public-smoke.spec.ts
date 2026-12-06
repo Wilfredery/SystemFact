@@ -36,7 +36,7 @@ test.describe("production public smoke", () => {
       expect(
         await response.text(),
         `${ruta} must not show placeholder legal-entity values (set them in legal-documents.ts)`,
-      ).not.toMatch(/PENDIENTE|NAMEUSERHERE|ADDRESSUSER/i);
+      ).not.toMatch(/PENDIENTE|NAMEUSERHERE|ADDRESSUSER|RNCCEDULAHERE/i);
     });
   }
 

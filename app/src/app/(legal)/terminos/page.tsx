@@ -86,7 +86,7 @@ export default function TerminosPage() {
       <LegalSection titulo="8. Ley aplicable y tribunales">
         <p>
           Estos términos se rigen por las leyes de la República Dominicana. Cualquier disputa se
-          someterá a los tribunales competentes de la República Dominicana.
+          someterá a los tribunales competentes de Santo Domingo, Distrito Nacional, República Dominicana.
         </p>
       </LegalSection>
 
