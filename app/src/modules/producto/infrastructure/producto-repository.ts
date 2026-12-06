@@ -246,6 +246,24 @@ export async function obtenerProductoDetalleEnTx(
 }
 
 /**
+ * Average cost (Decimal(12,2), 0 = no cost yet) of ONE product of the company, for the suggested
+ * sale price. A separate read on purpose: the list projection never selects the cost, and the
+ * caller invokes this only for roles that manage products. Returns null for a missing or
+ * foreign-tenant id.
+ */
+export async function obtenerCostoPromedioEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  id: number,
+): Promise<Prisma.Decimal | null> {
+  const row = await tx.producto.findFirst({
+    where: { id, empresaId },
+    select: { costoPromedio: true },
+  });
+  return row === null ? null : row.costoPromedio;
+}
+
+/**
  * Active categories of the company, for the screen's category selector. Capped at 200 (same value
  * as the inventory category filter): it is a dropdown feed, not a list that must page.
  */

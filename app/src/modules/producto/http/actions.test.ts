@@ -620,19 +620,87 @@ describe("obtenerProductoPorIdAction", () => {
     mockSupabase();
     (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (leerTasasItbisEnTx as jest.Mock).mockResolvedValue(["18", "16", "0"]);
-    (obtenerProductoDetalle as jest.Mock).mockResolvedValue({ ok: true, producto: detalle });
+    (obtenerProductoDetalle as jest.Mock).mockResolvedValue({
+      ok: true,
+      producto: detalle,
+      precioSugerido: null,
+    });
 
     const result = await obtenerProductoPorIdAction({ id: 10 });
 
     expect(result.ok).toBe(true);
-    if (result.ok) expect(result.data).toEqual(detalle);
+    if (result.ok) expect(result.data).toEqual({ ...detalle, precioSugerido: null });
     expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
       expect.anything(),
       1,
       1,
       ROLES_VER_PRODUCTOS,
     );
-    expect(obtenerProductoDetalle).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 10 }, ["18", "16", "0"]);
+    expect(obtenerProductoDetalle).toHaveBeenCalledWith(
+      expect.anything(),
+      mockCtx,
+      { id: 10 },
+      ["18", "16", "0"],
+      true,
+    );
+  });
+
+  describe("suggested price (pricing-margin S4, S5)", () => {
+    const sugerencia = {
+      ok: true as const,
+      margenAplicado: "30.00",
+      origenMargen: "PRODUCTO" as const,
+      precioVentaSugerido: "130.00",
+      itbisUnitario: "23.40",
+      precioConItbis: "153.40",
+    };
+
+    it("a manager gets the suggestion merged into the detail, checked against the manage role group", async () => {
+      mockSupabase();
+      (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+      (leerTasasItbisEnTx as jest.Mock).mockResolvedValue(["18", "16", "0"]);
+      (obtenerProductoDetalle as jest.Mock).mockResolvedValue({
+        ok: true,
+        producto: detalle,
+        precioSugerido: sugerencia,
+      });
+
+      const result = await obtenerProductoPorIdAction({ id: 10 });
+
+      expect(result.ok && result.data).toEqual({ ...detalle, precioSugerido: sugerencia });
+      expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+        expect.anything(),
+        1,
+        1,
+        ROLES_GESTION_PRODUCTOS,
+      );
+    });
+
+    it("a view-only role reads the product but gets precioSugerido null and the use case is told not to compute it", async () => {
+      mockSupabase();
+      (tieneRolPermitidoEnTx as jest.Mock)
+        .mockResolvedValueOnce(true) // ROLES_VER_PRODUCTOS
+        .mockResolvedValueOnce(false); // ROLES_GESTION_PRODUCTOS
+      (leerTasasItbisEnTx as jest.Mock).mockResolvedValue(["18", "16", "0"]);
+      (obtenerProductoDetalle as jest.Mock).mockResolvedValue({
+        ok: true,
+        producto: detalle,
+        precioSugerido: null,
+      });
+
+      const result = await obtenerProductoPorIdAction({ id: 10 });
+
+      expect(result.ok && result.data).toEqual({ ...detalle, precioSugerido: null });
+      expect(obtenerProductoDetalle).toHaveBeenCalledWith(
+        expect.anything(),
+        mockCtx,
+        { id: 10 },
+        ["18", "16", "0"],
+        false,
+      );
+      expect(tieneRolPermitidoEnTx).toHaveBeenNthCalledWith(1, expect.anything(), 1, 1, ROLES_VER_PRODUCTOS);
+      expect(tieneRolPermitidoEnTx).toHaveBeenNthCalledWith(2, expect.anything(), 1, 1, ROLES_GESTION_PRODUCTOS);
+    });
   });
 
   it("S4: a missing product maps PRODUCTO_NO_ENCONTRADO", async () => {
@@ -958,11 +1026,15 @@ describe("read actions: rate list from the database (S4, S15)", () => {
   });
 
   it("detalle passes the list down to the use case", async () => {
-    (obtenerProductoDetalle as jest.Mock).mockResolvedValue({ ok: true, producto: { id: 10 } });
+    (obtenerProductoDetalle as jest.Mock).mockResolvedValue({
+      ok: true,
+      producto: { id: 10 },
+      precioSugerido: null,
+    });
 
     await obtenerProductoPorIdAction({ id: 10 });
 
-    expect(obtenerProductoDetalle).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 10 }, TASAS);
+    expect(obtenerProductoDetalle).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 10 }, TASAS, expect.any(Boolean));
   });
 
   it.each([

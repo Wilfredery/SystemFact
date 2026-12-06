@@ -1,6 +1,10 @@
 import { Decimal } from "decimal.js";
 import { obtenerProductoDetalle } from "./obtener-producto";
-import { obtenerProductoDetalleEnTx } from "../infrastructure/producto-repository";
+import {
+  obtenerCostoPromedioEnTx,
+  obtenerProductoDetalleEnTx,
+} from "../infrastructure/producto-repository";
+import { leerMargenGlobalEnTx } from "@/shared/infrastructure/margen-global-config";
 import {
   PRODUCTO_NO_ENCONTRADO,
   VALIDATION_ERROR,
@@ -10,6 +14,11 @@ import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransac
 
 jest.mock("../infrastructure/producto-repository", () => ({
   obtenerProductoDetalleEnTx: jest.fn(),
+  obtenerCostoPromedioEnTx: jest.fn(),
+}));
+
+jest.mock("@/shared/infrastructure/margen-global-config", () => ({
+  leerMargenGlobalEnTx: jest.fn(),
 }));
 
 const TASAS = ["18", "16", "0"];
@@ -53,7 +62,7 @@ describe("obtenerProductoDetalle", () => {
   it("S1: returns the full detail including the row version for the edit dialog", async () => {
     (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(fila());
 
-    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS);
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, false);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -82,7 +91,7 @@ describe("obtenerProductoDetalle", () => {
   it("S4: a stored rate outside the list is returned, not thrown, with tasaVigente false", async () => {
     (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({ ...fila(), tasaItbis: new Decimal("7") });
 
-    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS);
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, false);
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.producto).toMatchObject({ tasaItbis: "7", tasaVigente: false });
@@ -91,17 +100,135 @@ describe("obtenerProductoDetalle", () => {
   it("S4: a missing or foreign-tenant id is PRODUCTO_NO_ENCONTRADO", async () => {
     (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(null);
 
-    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 99 }, TASAS);
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 99 }, TASAS, true);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe(PRODUCTO_NO_ENCONTRADO);
   });
 
   it("S4: rejects a non-positive id before any database access", async () => {
-    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 0 }, TASAS);
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 0 }, TASAS, true);
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe(VALIDATION_ERROR);
     expect(obtenerProductoDetalleEnTx).not.toHaveBeenCalled();
   });
 });
+describe("obtenerProductoDetalle — suggested price (pricing-margin S1, S4, S5, S6, S7)", () => {
+  function conCostoYMargen(costo: string | null, margenGlobal: string | null) {
+    (obtenerCostoPromedioEnTx as jest.Mock).mockResolvedValue(
+      costo === null ? null : new Decimal(costo),
+    );
+    (leerMargenGlobalEnTx as jest.Mock).mockResolvedValue(margenGlobal);
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it("S1/S2/S7: a manager gets the net suggestion from the average cost and the product's own margin (own wins over global)", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({
+      ...fila(),
+      margenPorcentaje: new Decimal("30.00"),
+    });
+    conCostoYMargen("100.00", "50.00");
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.precioSugerido).toEqual({
+      ok: true,
+      margenAplicado: "30.00",
+      origenMargen: "PRODUCTO",
+      precioVentaSugerido: "130.00",
+      itbisUnitario: "23.40",
+      precioConItbis: "153.40",
+    });
+    // Tenant scoping: both extra reads carry the caller's company.
+    expect(obtenerCostoPromedioEnTx).toHaveBeenCalledWith(expect.anything(), 1, 10);
+    expect(leerMargenGlobalEnTx).toHaveBeenCalledWith(expect.anything(), 1);
+  });
+
+  it("S2/S3: a product with no own margin uses the global margin", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(fila());
+    conCostoYMargen("100.00", "50.00");
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+
+    expect(result.ok && result.precioSugerido).toMatchObject({
+      ok: true,
+      margenAplicado: "50.00",
+      origenMargen: "GLOBAL",
+      precioVentaSugerido: "150.00",
+    });
+  });
+
+  it("S1: an exempt product (rate 0) gets no ITBIS added", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({
+      ...fila(),
+      tasaItbis: new Decimal("0"),
+      margenPorcentaje: new Decimal("10.00"),
+    });
+    conCostoYMargen("200.00", null);
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+
+    expect(result.ok && result.precioSugerido).toMatchObject({
+      ok: true,
+      precioVentaSugerido: "220.00",
+      itbisUnitario: "0.00",
+      precioConItbis: "220.00",
+    });
+  });
+
+  it.each([["0.00"], [null]])("S6: cost %s gives SIN_COSTO", async (costo) => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({
+      ...fila(),
+      margenPorcentaje: new Decimal("30.00"),
+    });
+    conCostoYMargen(costo, "50.00");
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+
+    expect(result.ok && result.precioSugerido).toEqual({ ok: false, motivo: "SIN_COSTO" });
+  });
+
+  it("S6: no own margin and no global margin gives SIN_MARGEN", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(fila());
+    conCostoYMargen("100.00", null);
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+
+    expect(result.ok && result.precioSugerido).toEqual({ ok: false, motivo: "SIN_MARGEN" });
+  });
+
+  it("S5: a non-manager gets null and cost, margin and global readers are never called", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({
+      ...fila(),
+      margenPorcentaje: new Decimal("30.00"),
+    });
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, false);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.precioSugerido).toBeNull();
+    expect(obtenerCostoPromedioEnTx).not.toHaveBeenCalled();
+    expect(leerMargenGlobalEnTx).not.toHaveBeenCalled();
+    // The product DTO is the same list projection: no cost, no suggestion key.
+    expect(Object.keys(result.producto)).not.toContain("costoPromedio");
+    expect(Object.keys(result.producto)).not.toContain("precioSugerido");
+  });
+
+  it("S4: a missing product never reaches the cost or global readers", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(null);
+
+    const result = await obtenerProductoDetalle(makeTx(), ctx, { id: 99 }, TASAS, true);
+
+    expect(result.ok).toBe(false);
+    expect(obtenerCostoPromedioEnTx).not.toHaveBeenCalled();
+    expect(leerMargenGlobalEnTx).not.toHaveBeenCalled();
+  });
+});
+

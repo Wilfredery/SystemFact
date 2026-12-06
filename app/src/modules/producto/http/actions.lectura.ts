@@ -8,7 +8,10 @@ import {
   consultarProductos,
   type ConsultarProductosOutput,
 } from "../application/consultar-productos";
-import { obtenerProductoDetalle } from "../application/obtener-producto";
+import {
+  obtenerProductoDetalle,
+  type ProductoDetalleItem,
+} from "../application/obtener-producto";
 import { tieneRolPermitidoEnTx } from "../infrastructure/producto-repository";
 import { leerTasasPermitidasEnTx } from "./tasas-permitidas";
 import {
@@ -30,7 +33,7 @@ import {
   ROLES_GESTION_PRODUCTOS,
   ROLES_VER_PRODUCTOS,
 } from "./shared";
-import type { ProductoConsultaItem } from "../application/producto-consulta-projection";
+export type { ProductoDetalleItem };
 
 // Same setup as crearProductoAction: the tenant context is resolved from the
 // session before withTenantTransaction can receive it; the listing query and
@@ -144,10 +147,13 @@ export async function consultarProductosAction(
 /**
  * One product with its full projection, including the row `version` the edit
  * dialog submits back for the optimistic lock. Reading is a view capability.
+ * `precioSugerido` (pricing-margin S4, S5) is a manager-only extra: it is computed
+ * only when the caller also holds the manage role group, otherwise it is null and
+ * the cost and margins are never read. The list actions do not carry it.
  */
 export async function obtenerProductoPorIdAction(
   input: unknown,
-): Promise<ActionResult<ProductoConsultaItem>> {
+): Promise<ActionResult<ProductoDetalleItem>> {
   const parseResult = zObtenerProductoPorIdInput.safeParse(input);
   if (!parseResult.success) {
     return error(VALIDATION_ERROR, messageFor(VALIDATION_ERROR));
@@ -175,11 +181,24 @@ export async function obtenerProductoPorIdAction(
       return error(TASA_ITBIS_CONFIG_FALTANTE, messageFor(TASA_ITBIS_CONFIG_FALTANTE));
     }
 
-    const result = await obtenerProductoDetalle(tx, ctx, parseResult.data, tasas);
+    const puedeGestionar = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_PRODUCTOS,
+    );
+
+    const result = await obtenerProductoDetalle(
+      tx,
+      ctx,
+      parseResult.data,
+      tasas,
+      puedeGestionar,
+    );
     if (!result.ok) {
       return error(result.code, result.message);
     }
-    return ok(result.producto);
+    return ok({ ...result.producto, precioSugerido: result.precioSugerido });
   });
 }
 
