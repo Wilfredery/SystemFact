@@ -48,6 +48,7 @@ export function EditarMargenGlobalCard({
   const [valor, setValor] = useState(inicial.valor ?? "");
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [valorInvalido, setValorInvalido] = useState(false);
   const enviandoRef = useRef(false);
   const [enviando, setEnviando] = useState(false);
 
@@ -63,12 +64,14 @@ export function EditarMargenGlobalCard({
     if (enviandoRef.current) return;
     if (nuevo !== null && !parsearMargenPorcentaje(nuevo).ok) {
       setError(MENSAJE_INVALIDO);
+      setValorInvalido(true);
       setMensaje(null);
       return;
     }
     enviandoRef.current = true;
     setEnviando(true);
     setError(null);
+    setValorInvalido(false);
     setMensaje(null);
     try {
       const r = await editarMargenGlobalAction({
@@ -125,10 +128,17 @@ export function EditarMargenGlobalCard({
           className={CLASE_CONTROL}
           inputMode="decimal"
           value={valor}
-          onChange={(e) => setValor(e.target.value)}
+          onChange={(e) => {
+            setValor(e.target.value);
+            setValorInvalido(false);
+          }}
+          aria-invalid={valorInvalido ? true : undefined}
+          aria-describedby={
+            error !== null ? "margen-global-ayuda margen-global-error" : "margen-global-ayuda"
+          }
           disabled={enviando}
         />
-        <p className="text-xs text-ink-muted">
+        <p id="margen-global-ayuda" className="text-xs text-ink-muted">
           Se usará para los productos que no tengan un margen propio. Por ahora no
           modifica ningún precio.
         </p>
@@ -145,13 +155,18 @@ export function EditarMargenGlobalCard({
             type="button"
             className={CLASE_BOTON}
             onClick={() => void enviar(null)}
-            disabled={enviando || fila.valor === null}
+            disabled={enviando || fila.version === null}
           >
             Quitar margen
           </button>
         </div>
         {error !== null && (
-          <p className={CLASE_ALERTA} role="alert" data-testid="margen-global-error">
+          <p
+            id="margen-global-error"
+            className={CLASE_ALERTA}
+            role="alert"
+            data-testid="margen-global-error"
+          >
             {error}
           </p>
         )}

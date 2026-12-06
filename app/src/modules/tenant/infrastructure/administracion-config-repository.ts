@@ -219,6 +219,31 @@ export async function leerMargenGlobalConfigEnTx(
   });
 }
 
+/**
+ * Write-path read: the NEWEST active MARGEN_GLOBAL_PCT row of the empresa with
+ * NO validity bound. Called after the advisory lock, so it must see a row that
+ * a writer with a later `ahora` just committed (a read bounded by the
+ * caller's earlier `ahora` would miss it and open a second active row).
+ * A set keeps the closed row `activa`, but a newer row always exists then, so
+ * the newest active row is the one in force.
+ */
+export async function leerMargenGlobalVigenteParaEscrituraEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+): Promise<FilaMargenGlobalConfig | null> {
+  return tx.configuracionEmpresa.findFirst({
+    where: { empresaId, clave: CLAVE_MARGEN_GLOBAL, activa: true },
+    orderBy: { vigenciaInicio: "desc" },
+    select: {
+      id: true,
+      valor: true,
+      vigenciaInicio: true,
+      vigenciaFin: true,
+      version: true,
+    },
+  });
+}
+
 export type ResultadoCierreMargenGlobal = "cerrada" | "no_autorizado" | "conflicto";
 
 /**

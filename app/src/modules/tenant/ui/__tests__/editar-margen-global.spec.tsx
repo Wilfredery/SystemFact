@@ -42,6 +42,34 @@ describe("EditarMargenGlobalCard", () => {
     expect((screen.getByRole("button", { name: "Quitar margen" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("lets the user clear a stored malformed value (row exists, valor null)", async () => {
+    (editarMargenGlobalAction as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: { valor: null, cambioAplicado: true },
+    });
+    (consultarConfiguracionAction as jest.Mock).mockResolvedValue(dto({ valor: null, version: null }));
+    render(<EditarMargenGlobalCard inicial={{ valor: null, version: 3 }} />);
+    const quitar = screen.getByRole("button", { name: "Quitar margen" }) as HTMLButtonElement;
+    expect(quitar.disabled).toBe(false);
+    fireEvent.click(quitar);
+    await waitFor(() => expect(editarMargenGlobalAction).toHaveBeenCalledWith({ valor: null, versionEsperada: 3 }));
+  });
+
+  it("links the hint to the input and flags an invalid value with aria-invalid and the error", () => {
+    render(<EditarMargenGlobalCard inicial={{ valor: "30", version: 1 }} />);
+    const input = screen.getByLabelText("Margen global (%)");
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+    const ayuda = input.getAttribute("aria-describedby")!;
+    expect(document.getElementById(ayuda.split(" ")[0]!)?.textContent).toMatch(/no\s+modifica ningún precio/);
+    fireEvent.change(input, { target: { value: "abc" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    const ids = (input.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(ids.some((id) => document.getElementById(id) === screen.getByTestId("margen-global-error"))).toBe(true);
+    fireEvent.change(input, { target: { value: "20" } });
+    expect(input.getAttribute("aria-invalid")).not.toBe("true");
+  });
+
   it("saves the typed value and re-reads", async () => {
     (editarMargenGlobalAction as jest.Mock).mockResolvedValue({
       ok: true,

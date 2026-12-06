@@ -41,7 +41,7 @@ import {
   bloquearMargenGlobalEnTx,
   cerrarVentanaMargenGlobalEnTx,
   crearFilaMargenGlobalEnTx,
-  leerMargenGlobalConfigEnTx,
+  leerMargenGlobalVigenteParaEscrituraEnTx,
   siguienteVersionMargenGlobalEnTx,
   vigenciaInicioLibreMargenGlobalEnTx,
 } from "../infrastructure/administracion-config-repository";
@@ -91,7 +91,11 @@ export async function guardarMargenGlobal(
   // Serialize concurrent writers BEFORE reading (the first save has no row to
   // lock); the loser re-reads the committed state and fails the version check.
   await bloquearMargenGlobalEnTx(tx, ctx.empresaId);
-  const actual = await leerMargenGlobalConfigEnTx(tx, ctx.empresaId, ahora);
+  const actual = await leerMargenGlobalVigenteParaEscrituraEnTx(tx, ctx.empresaId);
+  // `ahora` was captured before the lock wait: never close a row before it
+  // started, nor open a new one before it.
+  const cambioEn =
+    actual !== null && actual.vigenciaInicio > ahora ? actual.vigenciaInicio : ahora;
 
   // Optimistic lock against the screen the person saw: absent row only
   // proceeds with `versionEsperada === null`; a present row only with its
@@ -114,7 +118,7 @@ export async function guardarMargenGlobal(
   if (valorNuevo === null) {
     // Idempotent no-op: there is no global margin to clear.
     if (actual === null) return { ok: true, data: { valor: null, cambioAplicado: false } };
-    const cierre = await cerrarVentanaMargenGlobalEnTx(tx, ctx.empresaId, actual, ahora, true);
+    const cierre = await cerrarVentanaMargenGlobalEnTx(tx, ctx.empresaId, actual, cambioEn, true);
     if (cierre !== "cerrada") return rechazoDeCierre(cierre);
     await auditar(actual.id, null);
     return { ok: true, data: { valor: null, cambioAplicado: true } };
@@ -127,12 +131,12 @@ export async function guardarMargenGlobal(
       return { ok: true, data: { valor: valorNuevo, cambioAplicado: false } };
     }
     // 1. Close the current row's window at the change instant.
-    const cierre = await cerrarVentanaMargenGlobalEnTx(tx, ctx.empresaId, actual, ahora, false);
+    const cierre = await cerrarVentanaMargenGlobalEnTx(tx, ctx.empresaId, actual, cambioEn, false);
     if (cierre !== "cerrada") return rechazoDeCierre(cierre);
   }
 
   // 2. Open the new row from the change instant.
-  const vigenciaInicio = await vigenciaInicioLibreMargenGlobalEnTx(tx, ctx.empresaId, ahora);
+  const vigenciaInicio = await vigenciaInicioLibreMargenGlobalEnTx(tx, ctx.empresaId, cambioEn);
   const version = await siguienteVersionMargenGlobalEnTx(tx, ctx.empresaId);
   const creada = await crearFilaMargenGlobalEnTx(
     tx,

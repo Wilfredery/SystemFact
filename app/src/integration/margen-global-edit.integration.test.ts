@@ -195,6 +195,29 @@ describe("guardarMargenGlobal (real DB, RLS on)", () => {
     expect(activas).toHaveLength(1);
   });
 
+  it("parallel first saves where the lock LOSER has the EARLIER ahora: one ok, one active row", async () => {
+    const tarde = new Date(AHORA.getTime() + 500);
+    let perdedor!: ReturnType<typeof guardarMargenGlobal>;
+    // B (later ahora) holds the lock; A (earlier ahora) starts while B is still
+    // open, waits on the advisory lock, and only reads after B has committed.
+    const ganador = await withTenantTransaction(ctxAdmin, async (tx) => {
+      const r = await guardarMargenGlobal(tx, ctxAdmin, "40", null, tarde);
+      perdedor = withTenantTransaction(ctxAdmin, (tx2) =>
+        guardarMargenGlobal(tx2, ctxAdmin, "30", null, AHORA),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return r;
+    });
+    const r2 = await perdedor;
+    expect(ganador.ok).toBe(true);
+    expect(!r2.ok && r2.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
+    const abiertas = (await margenRows(fx.empresaA.id)).filter(
+      (f) => f.activa && f.vigenciaFin.getTime() === new Date("2099-12-31T23:59:59.000Z").getTime(),
+    );
+    expect(abiertas).toHaveLength(1);
+    expect(abiertas[0]!.valor).toBe("40");
+  });
+
   it("expecting no row (null) while one exists is refused with TEN_MARGEN_GLOBAL_CONFLICTO", async () => {
     await withTenantTransaction(ctxAdmin, (tx) => guardarMargenGlobal(tx, ctxAdmin, "30", null, AHORA));
     const r = await withTenantTransaction(ctxAdmin, (tx) =>

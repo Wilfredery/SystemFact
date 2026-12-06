@@ -13,7 +13,7 @@ import {
   bloquearMargenGlobalEnTx,
   cerrarVentanaMargenGlobalEnTx,
   crearFilaMargenGlobalEnTx,
-  leerMargenGlobalConfigEnTx,
+  leerMargenGlobalVigenteParaEscrituraEnTx,
   siguienteVersionMargenGlobalEnTx,
   vigenciaInicioLibreMargenGlobalEnTx,
 } from "../infrastructure/administracion-config-repository";
@@ -21,7 +21,7 @@ import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/au
 
 jest.mock("../infrastructure/administracion-config-repository", () => ({
   bloquearMargenGlobalEnTx: jest.fn(),
-  leerMargenGlobalConfigEnTx: jest.fn(),
+  leerMargenGlobalVigenteParaEscrituraEnTx: jest.fn(),
   cerrarVentanaMargenGlobalEnTx: jest.fn(),
   vigenciaInicioLibreMargenGlobalEnTx: jest.fn(),
   crearFilaMargenGlobalEnTx: jest.fn(),
@@ -45,7 +45,7 @@ const filaActual = (valor = "30", version = 1) => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(null);
+  (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(null);
   (cerrarVentanaMargenGlobalEnTx as jest.Mock).mockResolvedValue("cerrada");
   (vigenciaInicioLibreMargenGlobalEnTx as jest.Mock).mockResolvedValue(AHORA);
   (crearFilaMargenGlobalEnTx as jest.Mock).mockResolvedValue({ id: 99 });
@@ -58,7 +58,7 @@ describe("guardarMargenGlobal — serialization", () => {
     await guardarMargenGlobal(tx, ctx, "30", null, AHORA);
     expect(bloquearMargenGlobalEnTx).toHaveBeenCalledWith(tx, 1);
     expect((bloquearMargenGlobalEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
-      (leerMargenGlobalConfigEnTx as jest.Mock).mock.invocationCallOrder[0],
+      (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mock.invocationCallOrder[0],
     );
   });
 
@@ -95,7 +95,7 @@ describe("guardarMargenGlobal — set", () => {
   });
 
   it("is a no-op (no write, no audit) when the same value is already active", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30"));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30"));
     const r = await guardarMargenGlobal(tx, ctx, "30.00", 1, AHORA);
     expect(r).toEqual({ ok: true, data: { valor: "30", cambioAplicado: false } });
     expect(cerrarVentanaMargenGlobalEnTx).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe("guardarMargenGlobal — set", () => {
   });
 
   it("closes the old window (version-checked, stays active flag), opens a new row and audits old/new", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 4));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 4));
     (crearFilaMargenGlobalEnTx as jest.Mock).mockResolvedValue({ id: 100 });
     const r = await guardarMargenGlobal(tx, ctx, "35", 4, AHORA);
     expect(r).toEqual({ ok: true, data: { valor: "35", cambioAplicado: true } });
@@ -136,7 +136,7 @@ describe("guardarMargenGlobal — set", () => {
       const r = await guardarMargenGlobal(tx, ctx, valor, null, AHORA);
       expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_INVALIDO");
       expect(!r.ok && r.message).toMatch(/margen global/i);
-      expect(leerMargenGlobalConfigEnTx).not.toHaveBeenCalled();
+      expect(leerMargenGlobalVigenteParaEscrituraEnTx).not.toHaveBeenCalled();
       expect(cerrarVentanaMargenGlobalEnTx).not.toHaveBeenCalled();
       expect(crearFilaMargenGlobalEnTx).not.toHaveBeenCalled();
       expect(registrarEventoAuditoriaEnTx).not.toHaveBeenCalled();
@@ -144,7 +144,7 @@ describe("guardarMargenGlobal — set", () => {
   );
 
   it("returns TEN_MARGEN_GLOBAL_CONFLICTO with nothing written when the version is stale", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
     (cerrarVentanaMargenGlobalEnTx as jest.Mock).mockResolvedValue("conflicto");
     const r = await guardarMargenGlobal(tx, ctx, "35", 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
@@ -153,7 +153,7 @@ describe("guardarMargenGlobal — set", () => {
   });
 
   it("maps an authorization denial of the close to TEN_OPS_NO_AUTORIZADO", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
     (cerrarVentanaMargenGlobalEnTx as jest.Mock).mockResolvedValue("no_autorizado");
     const r = await guardarMargenGlobal(tx, ctx, "35", 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_OPS_NO_AUTORIZADO");
@@ -170,7 +170,7 @@ describe("guardarMargenGlobal — set", () => {
 
 describe("guardarMargenGlobal — clear (null)", () => {
   it("only CLOSES the active window (inactivating it), opens nothing, audits once", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
     const r = await guardarMargenGlobal(tx, ctx, null, 2, AHORA);
     expect(r).toEqual({ ok: true, data: { valor: null, cambioAplicado: true } });
     expect(cerrarVentanaMargenGlobalEnTx).toHaveBeenCalledWith(
@@ -204,7 +204,7 @@ describe("guardarMargenGlobal — clear (null)", () => {
   });
 
   it("returns TEN_MARGEN_GLOBAL_CONFLICTO with no audit when the version is stale", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 1));
     (cerrarVentanaMargenGlobalEnTx as jest.Mock).mockResolvedValue("conflicto");
     const r = await guardarMargenGlobal(tx, ctx, null, 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
@@ -221,7 +221,7 @@ describe("guardarMargenGlobal — expected version (S3 optimistic lock)", () => 
   };
 
   it("a stale version (row moved on) is a conflict and writes nothing", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("40", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("40", 2));
     const r = await guardarMargenGlobal(tx, ctx, "35", 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
     expect(!r.ok && r.message).toMatch(/margen global cambió/i);
@@ -229,7 +229,7 @@ describe("guardarMargenGlobal — expected version (S3 optimistic lock)", () => 
   });
 
   it("expecting NO row (null) while a row exists is a conflict and writes nothing", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("40", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("40", 2));
     const r = await guardarMargenGlobal(tx, ctx, "35", null, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
     sinEscrituras();
@@ -242,7 +242,7 @@ describe("guardarMargenGlobal — expected version (S3 optimistic lock)", () => 
   });
 
   it("the version check runs BEFORE the same-value no-op", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
     const r = await guardarMargenGlobal(tx, ctx, "30", 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
     sinEscrituras();
@@ -255,21 +255,21 @@ describe("guardarMargenGlobal — expected version (S3 optimistic lock)", () => 
   });
 
   it("a stale version on CLEAR is a conflict and writes nothing", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
     const r = await guardarMargenGlobal(tx, ctx, null, 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_CONFLICTO");
     sinEscrituras();
   });
 
   it("the matching version proceeds (set over an existing row)", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
     const r = await guardarMargenGlobal(tx, ctx, "35", 2, AHORA);
     expect(r.ok).toBe(true);
     expect(cerrarVentanaMargenGlobalEnTx).toHaveBeenCalledTimes(1);
   });
 
   it("an invalid value is still refused as invalid (not as a conflict) even with a stale version", async () => {
-    (leerMargenGlobalConfigEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
+    (leerMargenGlobalVigenteParaEscrituraEnTx as jest.Mock).mockResolvedValue(filaActual("30", 2));
     const r = await guardarMargenGlobal(tx, ctx, "1000", 1, AHORA);
     expect(!r.ok && r.code).toBe("TEN_MARGEN_GLOBAL_INVALIDO");
   });
