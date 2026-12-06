@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { mapearProductoConsulta } from "./producto-consulta-projection";
 import type { ProductoConsultaFila } from "../infrastructure/producto-repository";
 
-function fila(tasa: string): ProductoConsultaFila {
+function fila(tasa: string, margen: Decimal | null = null): ProductoConsultaFila {
   return {
     id: 7,
     codigo: "P-007",
@@ -18,6 +18,7 @@ function fila(tasa: string): ProductoConsultaFila {
     itbisAplicaRetencionITBIS: false,
     activo: true,
     version: 1,
+    margenPorcentaje: margen,
   };
 }
 
@@ -40,5 +41,14 @@ describe("mapearProductoConsulta", () => {
 
   it("narrowing the list makes the rate not current", () => {
     expect(mapearProductoConsulta(fila("18"), ["16", "0"]).tasaVigente).toBe(false);
+  });
+
+  it("S2: a product with no own margin maps to null (not \"0.00\")", () => {
+    expect(mapearProductoConsulta(fila("18"), lista).margenPorcentaje).toBeNull();
+  });
+
+  it("S2: an own margin maps to a 2-decimal string, and 0 is a real margin", () => {
+    expect(mapearProductoConsulta(fila("18", new Decimal("30")), lista).margenPorcentaje).toBe("30.00");
+    expect(mapearProductoConsulta(fila("18", new Decimal("0")), lista).margenPorcentaje).toBe("0.00");
   });
 });

@@ -34,6 +34,17 @@ export function esPrecioValido(texto: string): boolean {
   return PRECIO_RE.test(texto.trim());
 }
 
+/** Margin % pattern of Decimal(5,2): up to 3 integers and 2 decimals (0..999.99). */
+export const MARGEN_RE = /^\d{1,3}(\.\d{1,2})?$/;
+export const MENSAJE_MARGEN_INVALIDO =
+  "Margen inválido: de 0 a 999.99 con hasta 2 decimales";
+
+/** Empty is valid (it clears the product's own margin); otherwise 0..999.99, max 2 decimals. */
+export function esMargenValido(texto: string): boolean {
+  const limpio = texto.trim();
+  return limpio === "" || MARGEN_RE.test(limpio);
+}
+
 /** The action query for one page, with only the filters actually chosen. */
 export function construirQueryProductos(filtros: FiltrosProductos, page: number) {
   const busqueda = filtros.busqueda.trim();

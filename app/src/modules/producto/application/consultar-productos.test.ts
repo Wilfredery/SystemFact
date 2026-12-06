@@ -46,6 +46,7 @@ function fila(overrides: Record<string, unknown> = {}) {
     itbisAplicaRetencionITBIS: true,
     activo: true,
     version: 4,
+    margenPorcentaje: null as Decimal | null,
     ...overrides,
   };
 }
@@ -101,6 +102,7 @@ describe("consultarProductos", () => {
         itbisAplicaRetencionITBIS: true,
         activo: true,
         version: 4,
+        margenPorcentaje: null,
       },
     ]);
     expect(result.data.total).toBe(1);

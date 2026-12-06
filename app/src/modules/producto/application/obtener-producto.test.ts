@@ -41,6 +41,7 @@ function fila() {
     itbisAplicaRetencionITBIS: false,
     activo: true,
     version: 7,
+    margenPorcentaje: null as Decimal | null,
   };
 }
 
@@ -72,6 +73,7 @@ describe("obtenerProductoDetalle", () => {
       itbisAplicaRetencionITBIS: false,
       activo: true,
       version: 7,
+      margenPorcentaje: null,
     });
     // Tenant scoping: the lookup carries the caller's company, never a bare id.
     expect(obtenerProductoDetalleEnTx).toHaveBeenCalledWith(expect.anything(), 1, 10);

@@ -30,6 +30,8 @@ export interface ProductoConsultaItem {
   readonly activo: boolean;
   /** Row version for the optimistic lock of the edit dialog. */
   readonly version: number;
+  /** The product's own margin % as a 2-decimal string; null = none (uses the global one). */
+  readonly margenPorcentaje: string | null;
 }
 
 export function mapearProductoConsulta(
@@ -55,5 +57,7 @@ export function mapearProductoConsulta(
     itbisAplicaRetencionITBIS: fila.itbisAplicaRetencionITBIS,
     activo: fila.activo,
     version: fila.version,
+    margenPorcentaje:
+      fila.margenPorcentaje === null ? null : fila.margenPorcentaje.toFixed(2),
   };
 }

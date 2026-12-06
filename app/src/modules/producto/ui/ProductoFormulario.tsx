@@ -33,7 +33,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
+  MENSAJE_MARGEN_INVALIDO,
   MENSAJE_PRECIO_INVALIDO,
+  esMargenValido,
   esPrecioValido,
 } from "./productos-filtros";
 
@@ -86,11 +88,14 @@ export function ProductoFormulario({
   const [itbis, setItbis] = useState(producto?.tasaItbis ?? tasas[0] ?? "");
   const opciones = opcionesTasa(tasas, producto?.tasaItbis ?? null);
   const [descripcion, setDescripcion] = useState(producto?.descripcion ?? "");
+  const [margen, setMargen] = useState(producto?.margenPorcentaje ?? "");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const precioInvalido = precio.trim() !== "" && !esPrecioValido(precio);
+  const margenInvalido = editando && !esMargenValido(margen);
   const completo =
+    !margenInvalido &&
     codigo.trim() !== "" &&
     nombre.trim() !== "" &&
     categoriaId !== "" &&
@@ -125,6 +130,7 @@ export function ProductoFormulario({
             precioVenta: precio.trim(),
             itbisTasa: itbis,
             descripcion: detalle === "" ? null : detalle,
+            margenPorcentaje: margen.trim() === "" ? null : margen.trim(),
           });
       if (r.ok) {
         onGuardado();
@@ -145,7 +151,10 @@ export function ProductoFormulario({
         if (!abierto && !enviando) onCancelar();
       }}
     >
-      <DialogContent aria-label={editando ? "Editar producto" : "Nuevo producto"}>
+      <DialogContent
+        aria-label={editando ? "Editar producto" : "Nuevo producto"}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <form onSubmit={(e) => void guardar(e)} noValidate className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{editando ? "Editar producto" : "Nuevo producto"}</DialogTitle>
@@ -246,6 +255,28 @@ export function ProductoFormulario({
               <span className="text-danger">{MENSAJE_PRECIO_INVALIDO}</span>
             )}
           </p>
+
+          {editando && (
+            <>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="producto-margen">Margen de ganancia (%)</Label>
+                <Input
+                  id="producto-margen"
+                  inputMode="decimal"
+                  value={margen}
+                  onChange={(e) => setMargen(e.target.value)}
+                  placeholder="Vacío = usa el margen global"
+                  autoComplete="off"
+                  aria-describedby="producto-margen-detalle"
+                />
+              </div>
+              <p id="producto-margen-detalle" aria-live="polite" className="min-h-5 text-sm">
+                {margenInvalido && (
+                  <span className="text-danger">{MENSAJE_MARGEN_INVALIDO}</span>
+                )}
+              </p>
+            </>
+          )}
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="producto-descripcion">Descripción</Label>

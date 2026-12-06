@@ -139,6 +139,7 @@ export interface ProductoConsultaFila {
   readonly itbisAplicaRetencionITBIS: boolean;
   readonly activo: boolean;
   readonly version: number;
+  readonly margenPorcentaje: Prisma.Decimal | null;
 }
 
 export interface CategoriaOpcion {
@@ -160,6 +161,7 @@ const productoConsultaSelect = {
   itbisAplicaRetencionITBIS: true,
   activo: true,
   version: true,
+  margenPorcentaje: true,
   categoria: { select: { nombre: true } },
 } satisfies Prisma.ProductoSelect;
 
@@ -183,6 +185,7 @@ function toProductoConsultaFila(row: ProductoConsultaRow): ProductoConsultaFila 
     itbisAplicaRetencionITBIS: row.itbisAplicaRetencionITBIS,
     activo: row.activo,
     version: row.version,
+    margenPorcentaje: row.margenPorcentaje,
   };
 }
 

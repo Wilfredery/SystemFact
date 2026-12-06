@@ -1,3 +1,9 @@
+## [0.49.3](https://github.com/Wilfredery/SystemFact/compare/v0.49.2...v0.49.3) (2026-12-05)
+
+### Added
+
+* **producto:** an administrator can set or clear a product's own margin percentage (0 to 999.99, up to 2 decimals) in the product edit dialog. An empty field means the product has no margin of its own. The margin is not used to price anything yet.
+
 ## [0.49.2](https://github.com/Wilfredery/SystemFact/compare/v0.49.1...v0.49.2) (2026-12-06)
 
 ### Added
