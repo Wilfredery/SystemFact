@@ -304,6 +304,10 @@ export function ProductoFormulario({
                     "El precio ya coincide con la sugerencia"
                   : MENSAJES_SIN_SUGERENCIA[precioSugerido.motivo]}
               </p>
+              <p className="text-xs text-ink-muted">
+                Basada en el margen guardado y el costo promedio actual; guarde el margen
+                para recalcular.
+              </p>
               {precioSugerido.ok && (
                 <Button
                   type="button"

@@ -654,6 +654,9 @@ describe("ProductosScreen — suggested price panel (pricing-margin S1, S4, S5, 
     expect(panel).toHaveTextContent("Margen aplicado: 30.00% (margen del producto)");
     expect(panel).toHaveTextContent("RD$ 130.00");
     expect(panel).toHaveTextContent("ITBIS RD$ 23.40 · con ITBIS RD$ 153.40");
+    expect(panel).toHaveTextContent(
+      "Basada en el margen guardado y el costo promedio actual; guarde el margen para recalcular.",
+    );
     expect(within(panel).getByRole("button", { name: "Aplicar precio sugerido" })).toBeEnabled();
   });
 
