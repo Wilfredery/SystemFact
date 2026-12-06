@@ -1,3 +1,18 @@
+## [0.51.0](https://github.com/Wilfredery/SystemFact/compare/v0.50.1...v0.51.0) (2026-12-06)
+
+### Changed
+
+* **legal:** privacy notice and terms are now version 1.1 (effective 2026-12-06), from the boss's answers of 2026-12-05.
+* **legal:** the controller identity now shows the legal name AND the cedula/RNC (required, no longer optional). A new placeholder `RNCCEDULAHERE` stands in for it, so `pnpm check:legal-entity` and the production smoke placeholder check stay red until real values exist.
+* **legal:** the privacy notice states a 30-day deadline for access, rectification, update, suppression and objection requests ("responderemos en un plazo de 30 días").
+* **legal:** the terms name the jurisdiction city: "Santo Domingo, Distrito Nacional, República Dominicana".
+* **legal:** retention wording is now plain: fiscal documents are never deleted; audit rows and login-attempt rows (including the IP address) are kept with no deletion deadline; people and clients are deactivated or anonymized, not deleted.
+* **legal:** the other sections (roles, cookies, hosting in the United States, liability cap, fiscal disclaimer) are unchanged.
+
+### Deploy note
+
+* Every user will be asked to accept the new version once (the acceptance log records version 1.1). The production smoke user `DEMO-prod-smoke` must accept it by SQL after the deploy, or the session smoke stops at the terms page. See `odd/tasks/prod-smoke.md`.
+
 ## [0.50.1](https://github.com/Wilfredery/SystemFact/compare/v0.50.0...v0.50.1) (2026-12-06)
 
 ### Fixed

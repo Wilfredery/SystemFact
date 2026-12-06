@@ -217,3 +217,20 @@ commit;
 ## Legal-entity check (2026-12-06)
 
 `pnpm check:legal-entity` (in `app/`) is a pre-deploy check, not part of the CI unit suite: it fails while the legal name and contact email are placeholders. The production smoke now also fails if a placeholder is visible on the live `/privacidad` or `/terminos` pages. The owner decided on 2026-12-06 to deploy v0.49.0 with the placeholders until the real values exist, so those two smoke tests are expected red and issue #307 stays open until then. Both go green once `legal-documents.ts` has the real name and email and that build is deployed.
+
+## Deploy checklist: legal text version change (2026-12-06)
+
+Every time `LEGAL_DOCUMENTS` changes version (1.1 is the first change since 1.0), the acceptance gate asks every user to accept again. The production smoke user `DEMO-prod-smoke` (usuarioId 6, empresa 5) cannot do that through the UI in the smoke, so right after the deploy it must accept the new version once, by SQL (the owner chose SQL), otherwise the session smoke stops at the terms page. The demo user accepts through the UI. Run once per version, with the owner-approved SQL (the table is append-only; one row per document and version):
+
+```sql
+insert into "USUARIO_ACEPTACION" ("empresaId", "usuarioId", "documento", "version")
+select u."empresaId", u.id, d.documento, '1.1'
+  from "USUARIO" u
+  cross join (values ('privacidad'), ('terminos')) as d(documento)
+ where u.id = 6 and u."empresaId" = 5 and u."nombreUsuario" = 'DEMO-prod-smoke'
+on conflict do nothing;
+```
+
+The `select` form writes nothing unless user 6 really belongs to company 5 and is `DEMO-prod-smoke` (the foreign keys do not tie the user to the company, so a typo in a literal id would otherwise write the rows under the wrong tenant). Read back: `select documento, version, "aceptadoEn" from "USUARIO_ACEPTACION" where "usuarioId" = 6;` must show both documents at 1.1. Run it right after the deploy and before the smoke. The rows record an acceptance that a robot account never clicked; a lawyer reading the acceptance log should know.
+
+Then run the production smoke and read the counts.

@@ -1,6 +1,6 @@
 # legal-lawyer-review — what a Dominican lawyer must check
 
-The app text (`/privacidad`, `/terminos`, v1.0) was drafted by the engineering side, not by a lawyer. This is the list to hand over when a lawyer is available. "Verified" means checked against the code or the provider documents; everything else is a legal judgement call.
+The app text (`/privacidad`, `/terminos`, v1.1 since 2026-12-06) was drafted by the engineering side, not by a lawyer. This is the list to hand over when a lawyer is available. "Verified" means checked against the code or the provider documents; everything else is a legal judgement call.
 
 ## Verified by engineering (do not re-litigate unless the code changes)
 
@@ -10,6 +10,14 @@ The app text (`/privacidad`, `/terminos`, v1.0) was drafted by the engineering s
 - Fiscal documents are never deleted (`CANCELADA`/`ANULADA`); master data is deactivated (`activo=false`). No anonymization code exists yet (slice C).
 - Supabase: its Terms of Service v3 (effective 2026-08-01) incorporate the DPA by reference; no separate signature (source: supabase/supabase PR #48525 and supabase.com/legal/customer-resources/data-processing-addendum).
 - Vercel: its DPA applies to Pro and Enterprise plans only (vercel.com/legal/dpa). The plan in use must be confirmed (see slice B).
+
+## Boss answers (2026-12-05) and what is left for the lawyer
+
+The boss (not a lawyer) answered the 13 questions; the full record is `docs/legal-boss-answers.md`. Text 1.1 applies them.
+
+- **Answered by the boss, applied or confirmed, no lawyer needed unless noted:** Q1 (roles confirmed, no written processor agreement), Q2 (name AND cedula/RNC shown, required in 1.1), Q4 (30 days, written in 1.1; calendar vs business days, a written procedure and a request register are still unanswered), Q6 (anonymize what has no fiscal need, keep fiscal documents), Q9 (cap enforceable; city named as Santo Domingo, Distrito Nacional, owner default), Q10 (fiscal disclaimer fits), Q11 (no cookie banner), Q12 (acceptance log is live).
+- **Lawyer only (the boss answer is ambiguous or incomplete):** Q3 (consent), Q5 (retention: owner decided to keep everything forever, including login-attempt IPs; 1.1 says so plainly; confirm it is acceptable), Q7 (what to tell or obtain for foreign hosting), Q8 (incident deadline and authority), Q9 (confirm the cap and the chosen city), Q13 (refund/cancellation terms, tax-inclusive prices).
+- **Still placeholders until before the first sale:** legal name, cedula/RNC and contact email in `legal-documents.ts` (`pnpm check:legal-entity` stays red until then).
 
 ## Questions for the lawyer
 

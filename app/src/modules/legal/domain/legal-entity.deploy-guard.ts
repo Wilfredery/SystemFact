@@ -1,4 +1,4 @@
-import { LEGAL_ENTITY } from "./legal-documents";
+import { LEGAL_ENTITY, camposIdentidadPendientes } from "./legal-documents";
 
 /**
  * DEPLOY GUARD, not part of the CI unit suite (its name has no `.test`, so `pnpm test` skips it).
@@ -9,30 +9,23 @@ import { LEGAL_ENTITY } from "./legal-documents";
  * The production smoke repeats the check against the live /privacidad and /terminos pages.
  */
 
-// Known stand-ins: the legacy [PENDIENTE] marker and the values the owner chose for now.
-const PLACEHOLDER = /PENDIENTE|NAMEUSERHERE|ADDRESSUSER/i;
-
 describe("legal entity (deploy guard)", () => {
   // The owner replaces the values in legal-documents.ts; this check then goes green.
+  // Placeholders are recognised by camposIdentidadPendientes (NAMEUSERHERE, ADDRESSUSER, RNCCEDULAHERE,
+  // the legacy PENDIENTE marker, or an empty value).
   it.each([
     ["nombreLegal", LEGAL_ENTITY.nombreLegal],
     ["correoContacto", LEGAL_ENTITY.correoContacto],
-  ])("%s is filled in, not a placeholder", (_campo, valor) => {
-    expect(valor.trim()).not.toBe("");
-    expect(valor).not.toMatch(PLACEHOLDER);
+    ["rnc", LEGAL_ENTITY.rnc],
+  ])("%s is filled in, not a placeholder", (campo) => {
+    expect(camposIdentidadPendientes(LEGAL_ENTITY)).not.toContain(campo);
   });
 
   it("the contact email looks like an email address", () => {
     expect(LEGAL_ENTITY.correoContacto).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
   });
 
-  it.each([
-    ["rnc", LEGAL_ENTITY.rnc],
-    ["direccion", LEGAL_ENTITY.direccion],
-  ])("optional %s is either unset or really filled in, not a placeholder", (_campo, valor) => {
-    if (valor !== null) {
-      expect(valor.trim()).not.toBe("");
-      expect(valor).not.toMatch(PLACEHOLDER);
-    }
+  it("optional direccion is either unset or really filled in, not a placeholder", () => {
+    expect(camposIdentidadPendientes(LEGAL_ENTITY)).not.toContain("direccion");
   });
 });

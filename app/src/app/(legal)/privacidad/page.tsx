@@ -88,11 +88,10 @@ export default function PrivacidadPage() {
 
       <LegalSection titulo="6. Cuánto tiempo los conservamos">
         <p>
-          Los documentos fiscales y sus datos asociados se conservan durante el plazo que exige la
-          normativa fiscal aplicable y no pueden borrarse antes. Los datos de personas usuarias y
-          de clientes que ya no se necesiten se desactivan y se conservan solo mientras sean
-          necesarios o la ley lo exija. Los registros de auditoría se conservan para la seguridad y la rendición de
-          cuentas.
+          Los documentos fiscales nunca se borran. Los registros de auditoría y de intentos de
+          acceso (incluida la dirección IP) se conservan sin plazo de eliminación. Las personas
+          usuarias se desactivan y los datos personales de los clientes pueden anonimizarse; no
+          se borran.
         </p>
       </LegalSection>
 
@@ -100,7 +99,8 @@ export default function PrivacidadPage() {
         <p>
           Conforme a la Ley 172-13 sobre Protección Integral de los Datos Personales, puedes pedir
           acceso, rectificación, actualización y supresión de tus datos personales, y oponerte a
-          su tratamiento cuando corresponda. Escríbenos a {LEGAL_ENTITY.correoContacto}.
+          su tratamiento cuando corresponda. Escríbenos a {LEGAL_ENTITY.correoContacto} y
+          responderemos en un plazo de 30 días.
         </p>
         <p>
           Si tus datos los registró una empresa como cliente o proveedor suyo, dirige primero tu
