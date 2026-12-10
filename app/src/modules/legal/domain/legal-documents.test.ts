@@ -10,7 +10,7 @@ import {
 describe("describirTitular", () => {
   const base = { nombreLegal: "Ana Pérez", correoContacto: "a@b.do", rnc: "001-0000000-1", direccion: null };
 
-  it("always shows the name and the cedula/RNC; the address stays optional", () => {
+  it("shows the name and the cedula/RNC when the RNC is set", () => {
     expect(describirTitular(base)).toBe("Ana Pérez (RNC/cédula 001-0000000-1)");
   });
 
@@ -18,6 +18,10 @@ describe("describirTitular", () => {
     expect(describirTitular({ ...base, direccion: "Calle 1, Santo Domingo" })).toBe(
       "Ana Pérez (RNC/cédula 001-0000000-1), con domicilio en Calle 1, Santo Domingo",
     );
+  });
+
+  it("omits the RNC/cédula while it is null (optional since 2026-12-10)", () => {
+    expect(describirTitular({ ...base, rnc: null })).toBe("Ana Pérez");
   });
 });
 
@@ -33,8 +37,13 @@ describe("camposIdentidadPendientes", () => {
     expect(camposIdentidadPendientes(real)).toEqual([]);
   });
 
-  it("requires the cedula/RNC: an empty one is pending", () => {
-    expect(camposIdentidadPendientes({ ...real, rnc: "  " })).toEqual(["rnc"]);
+  it("treats the cedula/RNC as optional: null is NOT pending (owner 2026-12-10)", () => {
+    expect(camposIdentidadPendientes({ ...real, rnc: null })).toEqual([]);
+  });
+
+  it("flags a set-but-bad cedula/RNC (empty or placeholder is worse than unset)", () => {
+    expect(camposIdentidadPendientes({ ...real, rnc: "" })).toEqual(["rnc"]);
+    expect(camposIdentidadPendientes({ ...real, rnc: "RNCCEDULAHERE" })).toEqual(["rnc"]);
   });
 
   it("flags each placeholder on its own, including the cedula/RNC one", () => {
@@ -46,8 +55,14 @@ describe("camposIdentidadPendientes", () => {
     expect(camposIdentidadPendientes({ ...real, direccion: "PENDIENTE" })).toEqual(["direccion"]);
   });
 
-  it("the entity shipped today still carries all three placeholders", () => {
-    expect(camposIdentidadPendientes(LEGAL_ENTITY)).toEqual(["nombreLegal", "correoContacto", "rnc"]);
+  it("the shipped entity is complete: real name and email, rnc and direccion unset", () => {
+    expect(LEGAL_ENTITY).toEqual({
+      nombreLegal: "ShineTechData",
+      correoContacto: "contact@shinetechdata.com",
+      rnc: null,
+      direccion: null,
+    });
+    expect(camposIdentidadPendientes(LEGAL_ENTITY)).toEqual([]);
   });
 });
 
@@ -59,9 +74,9 @@ describe("legal documents", () => {
     }
   });
 
-  it("both documents are version 1.1, effective 2026-12-06", () => {
-    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.1", vigenteDesde: "2026-12-06" });
-    expect(LEGAL_DOCUMENTS.terminos).toMatchObject({ version: "1.1", vigenteDesde: "2026-12-06" });
+  it("both documents are version 1.2, effective 2026-12-10", () => {
+    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.2", vigenteDesde: "2026-12-10" });
+    expect(LEGAL_DOCUMENTS.terminos).toMatchObject({ version: "1.2", vigenteDesde: "2026-12-10" });
   });
 
   it("exposes exactly the privacy and terms paths", () => {

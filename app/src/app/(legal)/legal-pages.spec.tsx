@@ -64,12 +64,17 @@ describe("/privacidad", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("shows the cedula/RNC next to the legal name (1.1 S1)", () => {
+  it("shows the legal name and states the cedula/RNC only when it is set (1.2)", () => {
     render(<PrivacidadPage />);
 
     expect(
-      screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+      screen.getByText(new RegExp(escapar(LEGAL_ENTITY.nombreLegal))),
     ).toBeInTheDocument();
+    if (LEGAL_ENTITY.rnc !== null) {
+      expect(
+        screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+      ).toBeInTheDocument();
+    }
   });
 
   it("states the 30-day deadline for rights requests (1.1 S2)", () => {
@@ -139,12 +144,17 @@ describe("/terminos", () => {
     expect(screen.getByText(/leyes de la República Dominicana/)).toBeInTheDocument();
   });
 
-  it("shows the cedula/RNC next to the legal name (1.1 S1)", () => {
+  it("shows the legal name and states the cedula/RNC only when it is set (1.2)", () => {
     render(<TerminosPage />);
 
     expect(
-      screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+      screen.getByText(new RegExp(escapar(LEGAL_ENTITY.nombreLegal))),
     ).toBeInTheDocument();
+    if (LEGAL_ENTITY.rnc !== null) {
+      expect(
+        screen.getByText(new RegExp("RNC/cédula " + escapar(LEGAL_ENTITY.rnc))),
+      ).toBeInTheDocument();
+    }
   });
 
   it("names Santo Domingo, Distrito Nacional as the jurisdiction city (1.1 S3)", () => {
