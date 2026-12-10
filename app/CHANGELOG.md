@@ -1,3 +1,9 @@
+## [0.54.0](https://github.com/Wilfredery/SystemFact/compare/v0.53.0...v0.54.0) (2026-12-10)
+
+### Features
+
+* **suscripciones:** billing schema for the service itself — SUSCRIPCION append-only ledger, SOLICITUD_CANCELACION (INSERT-only), CONFIGURACION_PLATAFORMA parameters, FERIADO_RD calendar, EVENTO_PADDLE idempotency; every new company starts its trial automatically; SD-timezone trial/business-day domain math. Gate stays dormant until the owner sets FECHA_INICIO_FACTURACION. (billing PR1)
+
 ## [0.53.0](https://github.com/Wilfredery/SystemFact/compare/v0.52.0...v0.53.0) (2026-12-10)
 
 ### Features
