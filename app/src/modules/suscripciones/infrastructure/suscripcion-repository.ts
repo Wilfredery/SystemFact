@@ -7,7 +7,7 @@
  */
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
-import type { Suscripcion } from "@/generated/prisma";
+import type { Suscripcion } from "@/generated/prisma/client";
 
 export type SuscripcionAbierta = Suscripcion;
 
