@@ -1,3 +1,9 @@
+## [0.53.0](https://github.com/Wilfredery/SystemFact/compare/v0.52.0...v0.53.0) (2026-12-10)
+
+### Features
+
+* **legal:** pricing, trial, refund and cancellation wording (US$ 10/100, price includes ITBIS, NCF per charge, 7-day trial, no refunds, 15-day notice, data downloadable 30 business days after cancelling) and the 30-business-day rights deadline; legal text version 1.3 (effective 2026-12-10). Users re-accept once.
+
 ## [0.52.0](https://github.com/Wilfredery/SystemFact/compare/v0.51.0...v0.52.0) (2026-12-10)
 
 ### Features

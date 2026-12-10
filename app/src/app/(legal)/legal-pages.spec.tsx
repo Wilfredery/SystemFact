@@ -81,7 +81,7 @@ describe("/privacidad", () => {
     render(<PrivacidadPage />);
 
     expect(
-      screen.getByText(/en un plazo de 30 días/),
+      screen.getByText(/en un plazo de 30 días hábiles/),
     ).toBeInTheDocument();
   });
 
@@ -139,9 +139,23 @@ describe("/terminos", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/607 y 608/)).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "6. Limitación de responsabilidad" }),
+      screen.getByRole("heading", { name: "7. Limitación de responsabilidad" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/leyes de la República Dominicana/)).toBeInTheDocument();
+  });
+
+  it("states the plans, that the price includes ITBIS, no refunds and the cancellation rules (1.3)", () => {
+    render(<TerminosPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "6. Precio, prueba, cobros y cancelación" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/US\$ 10\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/US\$ 100\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/7 días de prueba sin costo/)).toBeInTheDocument();
+    expect(screen.getByText(/no se reembolsa/)).toBeInTheDocument();
+    expect(screen.getByText(/al menos 15 días de aviso/)).toBeInTheDocument();
+    expect(screen.getByText(/descargar tus datos durante 30 días hábiles/)).toBeInTheDocument();
   });
 
   it("shows the legal name and states the cedula/RNC only when it is set (1.2)", () => {
