@@ -28,14 +28,14 @@ describe("calcularPendientes", () => {
     expect(calcularPendientes(TODOS)).toStrictEqual([]);
   });
 
-  it("treats a stored 1.0 acceptance as NOT accepted under the current version (1.1)", () => {
+  it("treats a stored 1.0 acceptance as NOT accepted under the current version (1.2)", () => {
     const aceptadas1_0 = [
       { documento: "privacidad", version: "1.0" },
       { documento: "terminos", version: "1.0" },
     ] as const;
     expect(calcularPendientes(aceptadas1_0)).toStrictEqual([
-      { documento: "privacidad", version: "1.1" },
-      { documento: "terminos", version: "1.1" },
+      { documento: "privacidad", version: LEGAL_DOCUMENTS.privacidad.version },
+      { documento: "terminos", version: LEGAL_DOCUMENTS.terminos.version },
     ]);
   });
 
