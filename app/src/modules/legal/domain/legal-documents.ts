@@ -12,12 +12,12 @@
 export const LEGAL_DOCUMENTS = {
   privacidad: {
     path: "/privacidad",
-    version: "1.2",
+    version: "1.3",
     vigenteDesde: "2026-12-10",
   },
   terminos: {
     path: "/terminos",
-    version: "1.2",
+    version: "1.3",
     vigenteDesde: "2026-12-10",
   },
 } as const;
