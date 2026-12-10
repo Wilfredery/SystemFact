@@ -27,7 +27,7 @@ Branch: `feature/legal-identity-v1-2` (from `master`, after docs PR #318 merges)
 - [x] T2 (S2) `legal-entity.deploy-guard.ts`: rnc dropped from required rows; optional-when-set check added.
 - [x] T3 (S3) versions 1.2 / 2026-12-10; `legal-pages.spec.tsx` asserts name and RNC-only-when-set.
 - [x] T4 (S5) version bump 0.52.0 + CHANGELOG + AGENTS.md note.
-- [ ] T5 Deploy approval → deploy → smoke-user accepts 1.2 by SQL (odd/tasks/prod-smoke.md) → prod smoke green → close #307 → tag + release v0.52.0. Route: parent, owner approval.
+- [x] T5 Deploy approval (owner pre-authorized the chain 2026-12-10) → deployed `6bf8d4b` as `dpl_3X7tA2R5J1rwtTDhpcwtjfFuRwGC` → smoke user accepted 1.2 by SQL (rows verified) → prod smoke **12 passed / 0 failed / 0 skipped** (run 48635271482) → issue #307 closed → demo lane run 48635684971 green (demo user accepted 1.2 via UI; NCF B01 48, B02 154, B04 241) → tag + release **v0.52.0**. Route: parent, owner approval.
 
 ## Log
 
