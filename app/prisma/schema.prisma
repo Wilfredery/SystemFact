@@ -211,6 +211,9 @@ model Empresa {
   pagos                  Pago[]
   pagosProveedor         PagoProveedor[]
   movimientosAuditoria   MovimientoAuditoria[]
+  suscripciones          Suscripcion[]
+  solicitudesCancelacion SolicitudCancelacion[]
+  eventosPaddle          EventoPaddle[]
   ventas                 Venta[]
   aceptacionesLegales    UsuarioAceptacion[]
 
@@ -866,4 +869,86 @@ model UsuarioAceptacion {
 
   @@unique([empresaId, usuarioId, documento, version], map: "USUARIO_ACEPTACION_empresaId_usuarioId_documento_version_key")
   @@map("USUARIO_ACEPTACION")
+}
+
+// SUSCRIPCION — append-only subscription ledger (20261210230000_suscripcion,
+// odd/tasks/billing-feature.md v4). A state change INSERTs a new row and closes the
+// previous one (closedAt); the append-only trigger refuses UPDATE/DELETE at the DB, so
+// Prisma never mutates rows. Exactly one OPEN row per empresa is a partial unique index
+// in SQL (Prisma cannot express WHERE closedAt IS NULL). Expiry is DERIVED from the open
+// row's dates by the application gate — estado is history, never a trusted flag.
+model Suscripcion {
+  id        Int      @id @default(autoincrement())
+  empresaId Int
+  estado    String   @db.VarChar(24) // 'PRUEBA' | 'ACTIVA' | 'VENCIDA' | 'CANCELADA'
+  plan      String?  @db.VarChar(10) // 'MENSUAL' | 'ANUAL' (null while in trial)
+  inicio    DateTime @default(now()) @db.Timestamptz(6)
+  trialFin  DateTime? @db.Timestamptz(6)
+  fin       DateTime? @db.Timestamptz(6)
+  closedAt  DateTime? @db.Timestamptz(6)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  @@index([empresaId, closedAt])
+  @@map("SUSCRIPCION")
+}
+
+// SOLICITUD_CANCELACION — the ONLY tenant-writable billing surface: Administrador-only
+// INSERT (RLS policy checks the es_admin GUC), UPDATE/DELETE revoked + append-only
+// trigger. efectivoDesde is computed at insert (max(request + notice, paid-period end))
+// and is immutable once written.
+model SolicitudCancelacion {
+  id              Int      @id @default(autoincrement())
+  empresaId       Int
+  fechaSolicitada DateTime @default(now()) @db.Timestamptz(6)
+  efectivoDesde   DateTime @db.Timestamptz(6)
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  @@index([empresaId])
+  @@map("SOLICITUD_CANCELACION")
+}
+
+// CONFIGURACION_PLATAFORMA — platform-level DB parameters (NOT tenant data): plan prices,
+// trial/notice/window days, FECHA_INICIO_FACTURACION (unset = the billing gate is
+// dormant). Tenant sessions may SELECT (the banner); no tenant write path exists
+// (bootstrap writes bypass via the operator context). One open value per clave
+// (partial unique in SQL); history via closed rows.
+model ConfiguracionPlataforma {
+  id            Int      @id @default(autoincrement())
+  clave         String   @db.VarChar(100)
+  valor         String   @db.VarChar(255)
+  tipo          String   @db.VarChar(20) // 'DECIMAL' | 'TEXTO' | 'BOOL' | 'FECHA'
+  vigenciaInicio DateTime @default(now()) @db.Timestamptz(6)
+  vigenciaHasta DateTime? @db.Timestamptz(6)
+
+  @@index([clave, vigenciaHasta])
+  @@map("CONFIGURACION_PLATAFORMA")
+}
+
+// FERIADO_RD — Dominican official holidays for business-day math
+// (America/Santo_Domingo). Seeded EMPTY on purpose: the purge job is fail-closed and
+// refuses to run while the calendar lacks coverage for the window. Bootstrap-writable
+// only (operator CLI); tenant sessions read.
+model FeriadoRd {
+  fecha  DateTime @id @db.Date
+  nombre String   @db.VarChar(255)
+
+  @@map("FERIADO_RD")
+}
+
+// EVENTO_PADDLE — verified Paddle webhook events, recorded for idempotency (unique
+// eventoExterno = process once ever). Only the verified webhook handler (bootstrap
+// context) reads/inserts; tenants never see raw provider events.
+model EventoPaddle {
+  id            Int      @id @default(autoincrement())
+  empresaId     Int?
+  eventoExterno String   @unique @db.VarChar(100)
+  tipo          String   @db.VarChar(100)
+  payload       Json
+  recibidoEn    DateTime @default(now()) @db.Timestamptz(6)
+
+  empresa Empresa? @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+
+  @@map("EVENTO_PADDLE")
 }
