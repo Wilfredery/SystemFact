@@ -91,9 +91,9 @@ export default function PrivacidadPage() {
           Los documentos fiscales nunca se borran. Los registros de auditoría y de intentos de
           acceso (incluida la dirección IP) se conservan sin plazo de eliminación. Las personas
           usuarias se desactivan y los datos personales de los clientes pueden anonimizarse; no
-          se borran. Cuando una empresa cancela el servicio, sus datos permanecen descargables
-          durante 30 días hábiles; después eliminamos o anonimizamos los datos personales que la
-          normativa fiscal no nos obligue a conservar.
+          se borran. Cuando una empresa cancela el servicio o su acceso vence, sus datos
+          permanecen descargables durante 30 días hábiles; después eliminamos o anonimizamos los
+          datos personales que la normativa fiscal no nos obligue a conservar.
         </p>
       </LegalSection>
 

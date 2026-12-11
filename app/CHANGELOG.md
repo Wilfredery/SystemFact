@@ -1,3 +1,9 @@
+## [0.59.0](https://github.com/Wilfredery/SystemFact/compare/v0.58.0...v0.59.0) (2026-12-11)
+
+### Features
+
+* **legal:** text version 1.4 (effective 2026-12-11) — the invoicing clause now says Paddle (our payment partner, as merchant of record) issues the charge and the invoice, with Dominican fiscal receipts coordinated on request (replacing the per-charge NCF promise, per the Paddle rail decision); the retention wording now covers expiry as well as cancellation ("tras cancelar o vencer tu acceso" / "cancela el servicio o su acceso vence"). Users re-accept once. Legal prerequisite for billing PR4's purge behavior reaching production.
+
 ## [0.58.0](https://github.com/Wilfredery/SystemFact/compare/v0.57.0...v0.58.0) (2026-12-11)
 
 ### Features

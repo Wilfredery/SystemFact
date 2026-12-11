@@ -69,7 +69,9 @@ export default function TerminosPage() {
         <p>
           El servicio se ofrece en dos planes por empresa: mensual por US$ 10.00 y anual por
           US$ 100.00. Los precios publicados ya incluyen los impuestos aplicables, incluido el
-          ITBIS, y por cada cobro se emite su comprobante fiscal (NCF).
+          ITBIS. El cobro y la factura los emite Paddle, nuestro socio de pagos, como
+          comerciante registrado; si tu empresa necesita un comprobante fiscal dominicano,
+          escríbenos y lo coordinamos.
         </p>
         <p>
           Toda cuenta nueva comienza con 7 días de prueba sin costo. Vencida la prueba, se cobra
@@ -80,10 +82,10 @@ export default function TerminosPage() {
         <p>
           Puedes cancelar en cualquier momento con al menos 15 días de aviso (aplica igual al
           plan mensual y al anual). La cancelación detiene los cobros futuros al final del
-          período pagado. Tras cancelar, puedes descargar tus datos durante 30 días hábiles;
-          después eliminamos o anonimizamos los datos personales que la normativa fiscal no nos
-          obligue a conservar (los documentos fiscales se rigen por su propio plazo de
-          conservación).
+          período pagado. Tras cancelar o vencer tu acceso, puedes descargar tus datos durante
+          30 días hábiles; después eliminamos o anonimizamos los datos personales que la
+          normativa fiscal no nos obligue a conservar (los documentos fiscales se rigen por su
+          propio plazo de conservación).
         </p>
       </LegalSection>
 
