@@ -112,6 +112,13 @@ test.describe("CSP across the authenticated pages (S5/S7)", () => {
       await page.waitForTimeout(1_000);
 
       expect(new URL(page.url()).pathname, `${pattern} must render, not redirect`).toBe(url);
+      // CONTENT assertion (the /aceptar-terminos black-screen regression): a page
+      // that hydrates into an EMPTY root reports no CSP violations, so "no
+      // violations" alone reads as coverage it does not have. Every `(app)` screen
+      // wraps itself in <main> (the AuthShell has none) — the prod smoke pins the
+      // same invariant on the pages it walks.
+      const mainCount = await page.locator("main").count();
+      expect(mainCount, `${pattern} must render its <main> (an empty hydrated root = black screen)`).toBeGreaterThan(0);
       visited.push(url);
       for (const violation of violations.slice(before)) {
         findings.push(`${url}: ${describeViolation(violation)}`);

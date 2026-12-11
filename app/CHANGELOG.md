@@ -1,3 +1,10 @@
+## [0.59.3](https://github.com/Wilfredery/SystemFact/compare/v0.59.2...v0.59.3) (2026-12-11)
+
+### Bug Fixes
+
+* **auth:** the post-login landing for users who owe legal documents is now a SINGLE redirect decided by the login action — straight to `/aceptar-terminos?next=<destino>` (the acceptance service read rides the login bootstrap window with the same RLS-safe GUC shape as the audit row; a failed read degrades to the plain landing and the `(app)` layout gate still enforces). The old chain (login action → `/dashboard` → layout gate → terms page) raced the Next.js client router into an empty hydrated root — a BLACK `/aceptar-terminos` after login. Pinned by a new E2E journey spec on a dedicated identity and by new unit tests.
+* **ui:** `/aceptar-terminos` and `/selector-empresa-sucursal` now render inside `<main>` like every other `(app)` screen (the AuthShell has none; these were the only two screens without it — invisible until the CSP walker gained a content assertion, which is also new: every visited authenticated page must render its `<main>`, so "renders nothing" can no longer pass silently). The production smoke's `/aceptar-terminos` entry upgraded to the standard `main h1` check.
+
 ## [0.59.2](https://github.com/Wilfredery/SystemFact/compare/v0.59.1...v0.59.2) (2026-12-11)
 
 ### Miscellaneous
