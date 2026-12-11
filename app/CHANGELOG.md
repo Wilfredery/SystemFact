@@ -1,3 +1,9 @@
+## [0.60.0](https://github.com/Wilfredery/SystemFact/compare/v0.59.3...v0.60.0) (2026-12-11)
+
+### Features
+
+* **ui:** sidebar icon rail with hover-expand overlay (fluid-layout step A) — the authenticated navigation collapses to a 64px icon rail at md+ (44px rows, one geometric icon per module); hovering OR keyboard-focusing it expands an absolutely-positioned overlay over the content (zero layout shift, like a hamburger); Escape closes and it stays closed until pointer/focus leaves; labels live in the DOM (clipped while collapsed) so accessible names never depend on hover; below md the full-label stacked sidebar is preserved. Replaces the per-row nav islands with one client island (still zero role knowledge — items arrive server-filtered).
+
 ## [0.59.3](https://github.com/Wilfredery/SystemFact/compare/v0.59.2...v0.59.3) (2026-12-11)
 
 ### Bug Fixes
