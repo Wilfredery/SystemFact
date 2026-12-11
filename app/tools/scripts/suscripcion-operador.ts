@@ -43,6 +43,7 @@ import { derivarFinAccesoParaPurga } from "@/modules/suscripciones/domain/fin-ac
 import { anonimizarCliente } from "@/modules/cliente/application/anonimizar-cliente";
 import { estaAnonimizado } from "@/modules/cliente/domain/anonimizacion";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/infrastructure/registrar-evento.repository";
+import { ACCION_AUDITORIA } from "@/modules/auditoria/domain/auditoria";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 
 const DIRECT_URL = process.env.DIRECT_URL;
@@ -150,17 +151,24 @@ async function principal(): Promise<void> {
 
       const abierta = await tx.suscripcion.findFirst({
         where: { empresaId: empresa.id, closedAt: null },
-        select: { estado: true, fin: true, trialFin: true },
+        select: { estado: true, fin: true, trialFin: true, inicio: true },
       });
       // Latest ledger row of ANY type: a RETIRO (withdrawal) nullifies the pending
-      // request — the same "open request" semantics the gate reads.
+      // request — the same "open request" semantics the gate reads. A request also
+      // governs only within the CURRENT ledger row's lifetime: a renewal supersedes
+      // any request made during the previous row (Judgment Day round-2 NEW-1).
       const ultima = await tx.solicitudCancelacion.findFirst({
         where: { empresaId: empresa.id },
-        select: { tipo: true, efectivoDesde: true },
+        select: { tipo: true, efectivoDesde: true, fechaSolicitada: true },
         orderBy: [{ fechaSolicitada: "desc" }, { id: "desc" }],
       });
       const solicitudPendiente =
-        ultima !== null && ultima.tipo === "SOLICITUD" ? ultima : null;
+        ultima !== null &&
+        ultima.tipo === "SOLICITUD" &&
+        abierta !== null &&
+        ultima.fechaSolicitada.getTime() >= abierta.inicio.getTime()
+          ? ultima
+          : null;
 
       const finAcceso = derivarFinAccesoParaPurga({
         solicitudPendiente,
@@ -282,7 +290,7 @@ async function principal(): Promise<void> {
         tx,
         ctxPurga,
         {
-          accion: "ACTUALIZAR",
+          accion: ACCION_AUDITORIA.ACTUALIZAR,
           entidad: "Empresa",
           idEntidad: empresa.codigo,
           valorAnterior: null,

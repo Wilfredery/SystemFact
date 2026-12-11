@@ -146,6 +146,32 @@ describe("solicitarCancelacionEnTx", () => {
     expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
   });
 
+  it("allows a request again after a RENEWAL supersedes a stale request (round-2 NEW-1)", async () => {
+    (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue(
+      abierta({ fin: new Date("2027-02-10T03:00:00.000Z") }),
+    );
+    // abierta.inicio = 2026-12-01; make the row NEWER: a fresh ACTIVA row started later
+    // than the stale request.
+    (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue({
+      ...abierta({ fin: new Date("2027-02-10T03:00:00.000Z") }),
+      inicio: new Date("2026-12-20T00:00:00.000Z"),
+    });
+    (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue({
+      id: 5,
+      tipo: "SOLICITUD",
+      fechaSolicitada: new Date("2026-12-10T00:00:00.000Z"), // BEFORE the renewal row
+      efectivoDesde: new Date("2026-12-27T04:00:00.000Z"),
+    });
+    const ahora = new Date("2026-12-21T00:00:00.000Z");
+    const r = await solicitarCancelacionEnTx({} as never, ctx, ahora);
+
+    expect(r.ok).toBe(true);
+    expect(registrarSolicitudCancelacionEnTx).toHaveBeenCalledWith(
+      {} as never,
+      expect.objectContaining({ empresaId: 7, tipo: "SOLICITUD" }),
+    );
+  });
+
   it("fails closed without an open ledger row (provisioning invariant)", async () => {
     (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue(null);
     const r = await solicitarCancelacionEnTx({} as never, ctx);

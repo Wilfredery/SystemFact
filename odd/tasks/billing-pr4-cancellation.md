@@ -145,3 +145,12 @@ discloses.
     `hecho` state removed; RETIRO efectivoDesde documented as schema-required but
     inert; ordering tiebreakers ({id desc}); cross-tenant integration case; CLI usage
     line lists purgar; unbounded clientes findMany documented as the unit of work.
+- L6: JD ROUND 2 (scoped re-judgment): Judge B PASS (all 6 verified). Judge A verified
+  all 9 round-1 findings but found NEW-1 (SEVERE-class): a stale SOLICITUD outlives a
+  renewal — the webhook opens a fresh ACTIVA row without touching the cancellation
+  ledger, so the old request kept governing (purgeable live tenant, past-date banner,
+  re-requests refused forever). FIX: a request governs only within the CURRENT ledger
+  row's lifetime (fechaSolicitada >= abierta.inicio) at all three readers
+  (solicitar guard, estado-suscripcion-en-tx merge, purgar derivation) + unit and
+  integration renewal cases; NEW-2: the CLI audit row uses ACCION_AUDITORIA instead
+  of a literal.

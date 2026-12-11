@@ -109,6 +109,49 @@ describe("cancellation flow under real RLS", () => {
     expect(despues.visible ? despues.cancelacionEfectiva : null).toBeNull();
   });
 
+  it("a RENEWAL supersedes a stale request: the renewed tenant can request again (round-2 NEW-1)", async () => {
+    const t1 = new Date("2026-12-11T22:00:00.000Z");
+    await withTenantTransaction(ctxA, (tx) => solicitarCancelacionEnTx(tx, ctxA, t1));
+    const primera = await getHarnessDb().solicitudCancelacion.findFirstOrThrow({
+      where: { empresaId: fixture.empresaA.id },
+      orderBy: { fechaSolicitada: "desc" },
+    });
+    expect(primera.tipo).toBe("SOLICITUD");
+
+    // Renewal: the ledger demands close-then-insert (harness client, owner, RLS-exempt).
+    const abierta = await getHarnessDb().suscripcion.findFirstOrThrow({
+      where: { empresaId: fixture.empresaA.id, closedAt: null },
+    });
+    await getHarnessDb().suscripcion.update({
+      where: { id: abierta.id },
+      data: { closedAt: new Date() },
+    });
+    const inicioRenovacion = new Date("2026-12-15T00:00:00.000Z");
+    await getHarnessDb().suscripcion.create({
+      data: {
+        empresaId: fixture.empresaA.id,
+        estado: "ACTIVA",
+        plan: "MENSUAL",
+        inicio: inicioRenovacion,
+        fin: new Date("2027-01-20T03:00:00.000Z"),
+      },
+    });
+
+    // The stale request no longer governs: a fresh request is possible.
+    const r = await withTenantTransaction(ctxA, (tx) =>
+      solicitarCancelacionEnTx(tx, ctxA, new Date("2026-12-16T00:00:00.000Z")),
+    );
+    expect(r.ok).toBe(true);
+
+    // And the derived state carries the NEW request, not the stale one.
+    const estado = await withTenantTransaction(ctxA, (tx) =>
+      leerEstadoSuscripcionEnTx(tx, ctxA.empresaId, new Date("2026-12-16T00:00:00.000Z")),
+    );
+    expect(estado.visible && estado.cancelacionEfectiva).not.toBe(
+      primera.efectivoDesde.toISOString(),
+    );
+  });
+
   it("company B's ledger is independent (cross-tenant isolation of the flow)", async () => {
     const ctxB: TenantCtx = {
       empresaId: fixture.empresaB.id,

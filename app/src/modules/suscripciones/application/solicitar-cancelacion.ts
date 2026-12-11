@@ -60,10 +60,18 @@ export async function solicitarCancelacionEnTx(
   // again: a re-request after efectivoDesde passed would restart the purge window
   // indefinitely (Judgment Day round-1 SEVERE-2). Future date = still programed; past
   // date = already effective.
+  // A request also governs only within the CURRENT ledger row's lifetime: a renewal
+  // (webhook opens a fresh ACTIVA row) supersedes any request made during the previous
+  // row — otherwise a stale request would keep a renewed tenant locked/purgeable
+  // (Judgment Day round-2 NEW-1).
   const ultima = await leerUltimaSolicitudCancelacionEnTx(tx, ctx.empresaId);
-  if (ultima !== null && ultima.tipo === "SOLICITUD") {
+  const solicitudVigente =
+    ultima !== null &&
+    ultima.tipo === "SOLICITUD" &&
+    ultima.fechaSolicitada.getTime() >= abierta.inicio.getTime();
+  if (solicitudVigente) {
     return buildError(
-      ultima.efectivoDesde.getTime() > ahora.getTime()
+      ultima !== null && ultima.efectivoDesde.getTime() > ahora.getTime()
         ? "CANCELACION_YA_PROGRAMADA"
         : "CANCELACION_YA_FINALIZADA",
     );
