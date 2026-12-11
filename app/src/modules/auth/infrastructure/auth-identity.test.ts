@@ -23,6 +23,7 @@ import {
   registrarAuditoriaSesion,
 } from "@/modules/auth/infrastructure/auth-service";
 import { enlazarAuthSub } from "@/modules/auth/infrastructure/auth-identity";
+import { documentosVigentes } from "@/modules/auth/domain/aceptacion-legal";
 import {
   AUTH_AUTENTICACION_NO_DISPONIBLE,
   AUTH_CREDENCIAL_NO_CONFIRMADA,
@@ -70,7 +71,14 @@ jest.mock("@/lib/prisma", () => {
   const sucursal = { count: jest.fn() };
   // Tenant kill switch: the shared `EMPRESA.activa` primary-key lookup.
   const empresa = { findUnique: jest.fn() };
-  const tx = { usuario, empresa, movimientoAuditoria, sucursal, $executeRaw: jest.fn() };
+  const tx = {
+    usuario,
+    empresa,
+    movimientoAuditoria,
+    sucursal,
+    usuarioAceptacion: { findMany: jest.fn() },
+    $executeRaw: jest.fn(),
+  };
   const prisma = { $transaction: jest.fn() };
   return { prisma, __usuario: usuario, __empresa: empresa, __tx: tx, __sucursal: sucursal };
 });
@@ -80,6 +88,7 @@ interface TxStub {
   empresa: { findUnique: jest.Mock };
   movimientoAuditoria: { create: jest.Mock };
   sucursal: { count: jest.Mock };
+  usuarioAceptacion: { findMany: jest.Mock };
   $executeRaw: jest.Mock;
 }
 
@@ -234,6 +243,11 @@ beforeEach(() => {
   tx.$executeRaw.mockResolvedValue(0);
   tx.movimientoAuditoria.create.mockResolvedValue({ id: 1 });
   sucursalModel.count.mockResolvedValue(1);
+  // Base state: the account has accepted every document at its CURRENT version, so
+  // `pendientes` is empty and every pre-existing flow is unchanged (S4). Derived
+  // from the domain (never hardcoded versions) so a legal bump cannot break the
+  // default here.
+  tx.usuarioAceptacion.findMany.mockResolvedValue(documentosVigentes());
 });
 
 describe("getCurrentUser — resolution by sub, NOT by email", () => {
@@ -497,13 +511,14 @@ describe("loginWithCredenciales — lazy binding of authUserId", () => {
     // second, different value would mean the GUC was widened.
     // Plus the empresa-activa check's own pin (enlazar, audit, and the kill-switch lookup
     // in `empresaEstaActiva`): always the SAME single company, never widened.
-    expect(empresaGucPins(tx.$executeRaw)).toEqual(["7", "7", "7"]);
-    // The login-flow exception is raised on ALL THREE pre-tenant transactions of
+    expect(empresaGucPins(tx.$executeRaw)).toEqual(["7", "7", "7", "7"]);
+    // The login-flow exception is raised on ALL FOUR pre-tenant transactions of
     // this path, in order: `buscarUsuarioPorNombreUsuario`, `enlazarAuthSub`,
-    // `registrarAuditoriaSesion`. The count is what makes this load-bearing —
-    // dropping the flag from ANY of the three leaves two pins here and fails, so
-    // the RLS `usuario_select` exception can no longer be lost in silence.
-    expect(loginFlowPins(tx.$executeRaw)).toEqual(["'true'", "'true'", "'true'"]);
+    // `registrarAuditoriaSesion`, `leerPendientesLogin`. The count is what makes
+    // this load-bearing — dropping the flag from ANY of the four leaves three pins
+    // here and fails, so the RLS `usuario_select` exception can no longer be lost
+    // in silence.
+    expect(loginFlowPins(tx.$executeRaw)).toEqual(["'true'", "'true'", "'true'", "'true'"]);
   });
 
   it("is idempotent when the row is already bound to the SAME sub", async () => {
@@ -912,15 +927,76 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
 
     const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
 
-    expect(res).toEqual({ ok: true, esAdmin: true, activeBranchCount: 2 });
+    expect(res).toEqual({
+      ok: true,
+      esAdmin: true,
+      activeBranchCount: 2,
+      pendientes: [],
+    });
     // The count is scoped to the caller's empresa and ACTIVE rows only.
     expect(sucursalModel.count).toHaveBeenCalledWith({
       where: { empresaId: 7, activa: true },
     });
     // Piggyback invariant: ONE count cheque, ride inside the audit transaction —
-    // no new tx for the count itself. The third pin is the empresa-activa check (S2).
+    // no new tx for the count itself. The third pin is the empresa-activa check (S2);
+    // the FOURTH is the acceptance read (leerPendientesLogin, same GUC shape, own
+    // transaction so the audit one stays single-purpose).
     expect(sucursalModel.count).toHaveBeenCalledTimes(1);
-    expect(empresaGucPins(tx.$executeRaw)).toEqual(["7", "7", "7"]);
+    expect(empresaGucPins(tx.$executeRaw)).toEqual(["7", "7", "7", "7"]);
+  });
+
+  it("success carries the legal documents still owed, computed from the acceptance ledger", async () => {
+    const supabase = supabaseWithUser({
+      id: SUB_A,
+      email: "ana@users.systemfact.internal",
+    });
+    usuario.findUnique
+      .mockResolvedValueOnce(fila)
+      .mockResolvedValueOnce({ authUserId: SUB_A });
+    // One accepted document at its CURRENT version; the rest are owed.
+    tx.usuarioAceptacion.findMany.mockResolvedValue([
+      { documento: "privacidad", version: "1.4" },
+    ]);
+
+    const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+    if (!res.ok) throw new Error("expected a successful login");
+    expect(res.pendientes).toEqual([
+      { documento: "terminos", version: "1.4" },
+    ]);
+    // The read is (empresa, usuario)-scoped and the RLS-safe shape.
+    expect(tx.usuarioAceptacion.findMany).toHaveBeenCalledWith({
+      where: { empresaId: 7, usuarioId: 42 },
+      select: { documento: true, version: true },
+      take: 500,
+    });
+  });
+
+  it("an acceptance-read failure degrades to pendientes null; the login still succeeds (the layout gate enforces)", async () => {
+    const supabase = supabaseWithUser({
+      id: SUB_A,
+      email: "ana@users.systemfact.internal",
+    });
+    usuario.findUnique
+      .mockResolvedValueOnce(fila)
+      .mockResolvedValueOnce({ authUserId: SUB_A });
+    sucursalModel.count.mockResolvedValue(2);
+    tx.usuarioAceptacion.findMany.mockRejectedValue(new Error("RLS denied"));
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+      expect(res).toEqual({
+        ok: true,
+        esAdmin: true,
+        activeBranchCount: 2,
+        pendientes: null,
+      });
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it("a non-admin success carries esAdmin=false (fast path preserved)", async () => {
@@ -934,7 +1010,12 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
 
     const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
 
-    expect(res).toEqual({ ok: true, esAdmin: false, activeBranchCount: 1 });
+    expect(res).toEqual({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+    });
   });
 
   it("rejected logins never run the branch count", async () => {

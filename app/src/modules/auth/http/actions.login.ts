@@ -124,11 +124,23 @@ export async function login(
   // Honest typos must not follow the user into their next session (S6).
   await registrarExitoDeLogin(nombreUsuario, ip, almacenIntentosPrisma);
 
-  redirect(
+  // The landing is decided HERE, in ONE redirect (design D2 + data-lifecycle S4):
+  // when the account owes legal documents the destination is the acceptance page
+  // with the real landing as `next`. Redirecting via the `(app)` layout instead
+  // (action → /dashboard → layout gate → /aceptar-terminos) raced the Next.js
+  // client router into an empty hydrated root — a black /aceptar-terminos — on the
+  // post-login transition. Direct navigations (deep links, reloads) never race,
+  // so the layout gate stays as defense-in-depth for those paths.
+  // `pendientes: null` (the bootstrap read failed) keeps the plain landing: the
+  // layout gate still enforces, exactly as before this fix.
+  const destinoBase =
     result.esAdmin && result.activeBranchCount > 1
       ? "/selector-empresa-sucursal"
-      : "/dashboard",
-  );
+      : "/dashboard";
+  if (result.pendientes !== null && result.pendientes.length > 0) {
+    redirect(`/aceptar-terminos?next=${encodeURIComponent(destinoBase)}`);
+  }
+  redirect(destinoBase);
 }
 
 /**

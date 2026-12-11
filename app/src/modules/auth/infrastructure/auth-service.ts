@@ -29,6 +29,11 @@ import { prisma } from "@/lib/prisma";
 // dependency actually is instead of relying on the re-export.
 import { setLoginFlow } from "@/modules/tenant/infrastructure/login-flow";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
+import { aceptacionesDeUsuarioEnTx } from "@/modules/auth/infrastructure/aceptacion-repository";
+import {
+  calcularPendientes,
+  type DocumentoAceptable,
+} from "@/modules/auth/domain/aceptacion-legal";
 import {
   AUTH_AUTENTICACION_NO_DISPONIBLE,
   AUTH_CREDENCIAL_NO_CONFIRMADA,
@@ -65,6 +70,24 @@ export type AuthResult =
        * `esAdmin && activeBranchCount > 1` → `/selector-empresa-sucursal`.
        */
       activeBranchCount: number;
+      /**
+       * Legal documents the account still owes at their CURRENT version, read in
+       * the login bootstrap window (same RLS shape as the audit row: the empresa GUC
+       * is pinned to exactly this company) so the login Server Action can land
+       * DIRECTLY on /aceptar-terminos when documents are owed.
+       *
+       * Why the action must own this redirect: the `(app)` layout gate redirects
+       * during the FIRST protected render after the login transition, and that
+       * action-redirect → layout-redirect chain raced the Next.js client router
+       * into an empty hydrated root (black screen on /aceptar-terminos) — direct
+       * navigations were never affected. One redirect from the action is the
+       * race-free path; the layout gate stays as defense-in-depth for direct URLs
+       * and stale sessions, where document redirects are safe.
+       *
+       * `null` = the read failed (login bootstrap must never block login):
+       * the caller keeps the plain landing and the layout gate still enforces.
+       */
+      pendientes: readonly DocumentoAceptable[] | null;
     }
   | { ok: false; code: AuthErrorCode; message: string; cuentaComoIntento: boolean };
 
@@ -95,6 +118,42 @@ export type AuthResult =
  * mechanism the login/logout paths use (the Supabase credential round-trip itself
  * is remote and cannot run in an integration test).
  */
+/**
+ * Reads the legal documents the authenticating account still owes, inside the login
+ * bootstrap window (same RLS shape as `registrarAuditoriaSesion`: activate the
+ * `app.is_login_flow` exception and pin `app.current_empresa_id` to the resolved
+ * company — never widened, so the exception reaches exactly this tenant's rows).
+ *
+ * A failure returns `null`, NEVER a throw: login must not fail because the
+ * acceptance read did — the `(app)` layout gate still enforces the documents on the
+ * first protected render, so `null` degrades to the historical behavior, not to a
+ * bypass. (The gate's own read is a different, strictly stronger enforcement point.)
+ */
+export async function leerPendientesLogin(
+  anchor: { readonly empresaId: number; readonly usuarioId: number },
+): Promise<readonly DocumentoAceptable[] | null> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await setLoginFlow(tx);
+      await tx.$executeRaw`SELECT set_config('app.current_empresa_id', ${String(
+        anchor.empresaId,
+      )}, true)`;
+      const aceptadas = await aceptacionesDeUsuarioEnTx(
+        tx,
+        anchor.empresaId,
+        anchor.usuarioId,
+      );
+      return calcularPendientes(aceptadas);
+    });
+  } catch (error) {
+    console.error(
+      "[auth.login] acceptance read unavailable; the layout gate will enforce",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return null;
+  }
+}
+
 export async function registrarAuditoriaSesion(
   accion: "LOGIN" | "LOGOUT",
   anchor: { readonly empresaId: number; readonly usuarioId: number },
@@ -386,7 +445,15 @@ export async function loginWithCredenciales(
 
   const esAdmin = usuario.roles.some((r) => r.rol.nombre === "Administrador");
 
-  return { ok: true, esAdmin, activeBranchCount };
+  // Same bootstrap window (its own transaction, same GUC shape): what the account
+  // still owes so the login action can land DIRECTLY on the acceptance page when
+  // documents are owed (the race-free single redirect; see AuthResult.pendientes).
+  const pendientes = await leerPendientesLogin({
+    empresaId: usuario.empresaId,
+    usuarioId: usuario.id,
+  });
+
+  return { ok: true, esAdmin, activeBranchCount, pendientes };
 }
 
 /**
