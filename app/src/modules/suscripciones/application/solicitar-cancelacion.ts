@@ -25,6 +25,7 @@ import {
 import {
   buscarSuscripcionAbiertaEnTx,
   leerUltimaSolicitudCancelacionEnTx,
+  registrarAuditoriaCancelacionEnTx,
   registrarSolicitudCancelacionEnTx,
 } from "../infrastructure/suscripcion-repository";
 import { leerParametroPlataformaEnTx } from "@/shared/infrastructure/configuracion-plataforma";
@@ -55,13 +56,17 @@ export async function solicitarCancelacionEnTx(
   // request could only re-open a door that closed — refuse it.
   if (abierta.estado === "CANCELADA") return buildError("CANCELACION_YA_FINALIZADA");
 
+  // A SOLICITUD row is closable ONLY by a withdrawal (RETIRO) — never by requesting
+  // again: a re-request after efectivoDesde passed would restart the purge window
+  // indefinitely (Judgment Day round-1 SEVERE-2). Future date = still programed; past
+  // date = already effective.
   const ultima = await leerUltimaSolicitudCancelacionEnTx(tx, ctx.empresaId);
-  if (
-    ultima !== null &&
-    ultima.tipo === "SOLICITUD" &&
-    ultima.efectivoDesde.getTime() > ahora.getTime()
-  ) {
-    return buildError("CANCELACION_YA_PROGRAMADA");
+  if (ultima !== null && ultima.tipo === "SOLICITUD") {
+    return buildError(
+      ultima.efectivoDesde.getTime() > ahora.getTime()
+        ? "CANCELACION_YA_PROGRAMADA"
+        : "CANCELACION_YA_FINALIZADA",
+    );
   }
 
   const avisoValor = await leerParametroPlataformaEnTx(tx, "AVISO_CANCELACION_DIAS");
@@ -81,12 +86,14 @@ export async function solicitarCancelacionEnTx(
     enPrueba,
   });
 
-  await registrarSolicitudCancelacionEnTx(tx, {
+  const solicitudId = await registrarSolicitudCancelacionEnTx(tx, {
     empresaId: ctx.empresaId,
     fechaSolicitada: ahora,
     efectivoDesde,
     tipo: "SOLICITUD",
   });
+  // Who locked the company is recoverable (append-only, atomic with the insert).
+  await registrarAuditoriaCancelacionEnTx(tx, ctx, solicitudId, "SOLICITUD");
 
   return { ok: true, efectivoDesde: efectivoDesde.toISOString() };
 }

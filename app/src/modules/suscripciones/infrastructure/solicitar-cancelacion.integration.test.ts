@@ -13,6 +13,7 @@ import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenan
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { solicitarCancelacionEnTx } from "../application/solicitar-cancelacion";
 import { retirarCancelacionEnTx } from "../application/retirar-cancelacion";
+import { leerEstadoSuscripcionEnTx } from "../application/estado-suscripcion-en-tx";
 import { getHarnessDb, seedTenantFixture, type TenantFixture } from "@/integration/setup/fixtures";
 
 describe("cancellation flow under real RLS", () => {
@@ -23,6 +24,11 @@ describe("cancellation flow under real RLS", () => {
     fixture = await seedTenantFixture();
     await getHarnessDb().configuracionPlataforma.create({
       data: { clave: "AVISO_CANCELACION_DIAS", valor: "15", tipo: "DECIMAL" },
+    });
+    // The gate/banner derivation is DORMANT without FECHA_INICIO_FACTURACION (D4);
+    // seed it so the derived state is live for the estado assertions.
+    await getHarnessDb().configuracionPlataforma.create({
+      data: { clave: "FECHA_INICIO_FACTURACION", valor: "2026-12-01", tipo: "FECHA" },
     });
     ctxA = {
       empresaId: fixture.empresaA.id,
@@ -84,6 +90,47 @@ describe("cancellation flow under real RLS", () => {
     expect(
       await getHarnessDb().solicitudCancelacion.count({ where: { empresaId: fixture.empresaA.id } }),
     ).toBe(1);
+  });
+
+  it("after a withdrawal the derived state shows NO pending cancellation (gate and banner agree with the purge)", async () => {
+    const t1 = new Date("2026-12-11T22:00:00.000Z");
+    const t2 = new Date("2026-12-12T22:00:00.000Z");
+    await withTenantTransaction(ctxA, (tx) => solicitarCancelacionEnTx(tx, ctxA, t1));
+    const antes = await withTenantTransaction(ctxA, (tx) =>
+      leerEstadoSuscripcionEnTx(tx, ctxA.empresaId, t2),
+    );
+    expect(antes.visible && antes.cancelacionEfectiva).toBe("2026-12-27T04:00:00.000Z");
+
+    await withTenantTransaction(ctxA, (tx) => retirarCancelacionEnTx(tx, ctxA, t2));
+    const despues = await withTenantTransaction(ctxA, (tx) =>
+      leerEstadoSuscripcionEnTx(tx, ctxA.empresaId, t2),
+    );
+    // The pending cancellation is gone: no cancelacionEfectiva in ANY derived state.
+    expect(despues.visible ? despues.cancelacionEfectiva : null).toBeNull();
+  });
+
+  it("company B's ledger is independent (cross-tenant isolation of the flow)", async () => {
+    const ctxB: TenantCtx = {
+      empresaId: fixture.empresaB.id,
+      sucursalId: fixture.sucursalB1.id,
+      usuarioId: fixture.usuarios.adminB.id,
+      esAdmin: true,
+      roles: ["Administrador"],
+    } as TenantCtx;
+    const t1 = new Date("2026-12-11T22:00:00.000Z");
+    await withTenantTransaction(ctxA, (tx) => solicitarCancelacionEnTx(tx, ctxA, t1));
+
+    // B can request its own cancellation without seeing A's; its efectivoDesde is its own.
+    const r = await withTenantTransaction(ctxB, (tx) =>
+      solicitarCancelacionEnTx(tx, ctxB, t1),
+    );
+    expect(r.ok).toBe(true);
+
+    const filasB = await getHarnessDb().solicitudCancelacion.findMany({
+      where: { empresaId: fixture.empresaB.id },
+    });
+    expect(filasB).toHaveLength(1);
+    expect(filasB[0].empresaId).toBe(fixture.empresaB.id);
   });
 
   it("withdrawal appends a RETIRO row; a NEW request then becomes possible (append-only ledger)", async () => {

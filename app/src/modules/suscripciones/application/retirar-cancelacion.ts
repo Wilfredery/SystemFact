@@ -13,6 +13,7 @@ import {
 } from "../domain/errores-cancelacion";
 import {
   leerUltimaSolicitudCancelacionEnTx,
+  registrarAuditoriaCancelacionEnTx,
   registrarSolicitudCancelacionEnTx,
 } from "../infrastructure/suscripcion-repository";
 
@@ -41,12 +42,16 @@ export async function retirarCancelacionEnTx(
     return buildError("CANCELACION_VENTANA_CERRADA");
   }
 
-  await registrarSolicitudCancelacionEnTx(tx, {
+  // efectivoDesde on a RETIRO row is schema-required but semantically inert: only the
+  // row's tipo matters (the latest SOLICITUD is the pending request).
+  const solicitudId = await registrarSolicitudCancelacionEnTx(tx, {
     empresaId: ctx.empresaId,
     fechaSolicitada: ahora,
     efectivoDesde: ahora,
     tipo: "RETIRO",
   });
+  // Who unlocked the company is recoverable (append-only, atomic with the insert).
+  await registrarAuditoriaCancelacionEnTx(tx, ctx, solicitudId, "RETIRO");
 
   return { ok: true };
 }

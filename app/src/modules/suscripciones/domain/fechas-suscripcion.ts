@@ -103,6 +103,25 @@ export function calcularFinVentanaDiasHabiles(input: {
 }
 
 /**
+ * Coverage gate for the purge window (S2 "no early purge ever"; billing PR4):
+ * `calcularFinVentanaDiasHabiles` walks the calendar day by day, so a PARTIALLY-SEEDED
+ * FERIADO_RD would silently compute a SHORTER window and purge early. The job may only
+ * compute when the seeded holiday calendar reaches at least through the window's last
+ * SD calendar date (the operator seeds the current + next year with the `feriado`
+ * action; an empty calendar always refuses).
+ */
+export function feriadosCubrenVentana(
+  feriados: readonly Feriado[],
+  finVentana: Date,
+): boolean {
+  if (feriados.length === 0) return false;
+  const ultima = feriados.reduce((mayor, f) => (f.fecha > mayor ? f.fecha : mayor), feriados[0].fecha);
+  // finVentana is the EXCLUSIVE start of the day after the last covered day: the
+  // calendar must reach the last covered day itself.
+  return ultima >= instanteAIsoSd(new Date(finVentana.getTime() - 1));
+}
+
+/**
  * When a cancellation takes effect (D5, billing PR4): stored on the request row so the
  * gate reads a DATE, never a recomputation. A paid plan honors BOTH the notice days and
  * the paid period — efectivoDesde = max(request SD date + avisoDias calendar days, the

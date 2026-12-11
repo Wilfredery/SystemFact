@@ -89,14 +89,21 @@ export function derivarEstadoSuscripcion(input: {
   const ahora = input.ahora;
 
   if (abierta.estado === "ACTIVA" && abierta.fin !== null) {
-    const expirado = Date.parse(abierta.fin) <= Date.parse(new Date(ahora).toISOString());
+    // D5 (billing PR4; Judgment Day round-1): the tenant keeps access through
+    // max(fin, efectivoDesde) — the unsold notice days are honored, never charged.
+    const finGobierno =
+      abierta.efectivoDesde !== null &&
+      Date.parse(abierta.efectivoDesde) > Date.parse(abierta.fin)
+        ? abierta.efectivoDesde
+        : abierta.fin;
+    const expirado = Date.parse(finGobierno) <= Date.parse(new Date(ahora).toISOString());
     if (expirado) {
       return {
         visible: true,
         tipo: "ACTIVA",
         plan: abierta.plan,
         diasRestantes: 0,
-        fin: abierta.fin,
+        fin: finGobierno,
         cancelacionEfectiva: abierta.efectivoDesde,
         bloqueada: true,
       };
@@ -107,7 +114,7 @@ export function derivarEstadoSuscripcion(input: {
         visible: true,
         tipo: "ACTIVA",
         plan: abierta.plan,
-        diasRestantes: diasRestantesCubiertos(ahora, abierta.fin),
+        diasRestantes: diasRestantesCubiertos(ahora, finGobierno),
         fin: abierta.fin,
         cancelacionEfectiva: abierta.efectivoDesde,
         bloqueada: false,
@@ -132,8 +139,17 @@ export function derivarEstadoSuscripcion(input: {
   }
   const trialFin = Date.parse(abierta.trialFin);
   const ahoraMs = Date.parse(new Date(ahora).toISOString());
-  const expirado = trialFin <= ahoraMs;
-  const diasRestantes = expirado ? 0 : diasRestantesCubiertos(ahora, abierta.trialFin);
+  // D5 (billing PR4; Judgment Day round-1): a trial cancellation is effective at
+  // confirmation — "no paid period" means the lock fires AT efectivoDesde (there are no
+  // unsold notice days to honor; the request already decided). Without a request the
+  // trial covers through trialFin as before.
+  const expirado =
+    abierta.efectivoDesde !== null
+      ? Date.parse(abierta.efectivoDesde) <= ahoraMs
+      : trialFin <= ahoraMs;
+  const diasRestantes = expirado
+    ? 0
+    : diasRestantesCubiertos(ahora, abierta.trialFin);
   return {
     visible: true,
     tipo: "PRUEBA",

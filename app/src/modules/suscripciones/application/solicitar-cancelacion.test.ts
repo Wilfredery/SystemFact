@@ -17,6 +17,7 @@ jest.mock("../infrastructure/suscripcion-repository", () => ({
   buscarSuscripcionAbiertaEnTx: jest.fn(),
   leerUltimaSolicitudCancelacionEnTx: jest.fn(),
   registrarSolicitudCancelacionEnTx: jest.fn(),
+  registrarAuditoriaCancelacionEnTx: jest.fn(),
 }));
 jest.mock("@/shared/infrastructure/configuracion-plataforma", () => ({
   leerParametroPlataformaEnTx: jest.fn(),
@@ -43,7 +44,7 @@ beforeEach(() => {
   (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue(abierta());
   (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(null);
   (leerParametroPlataformaEnTx as jest.Mock).mockResolvedValue("15");
-  (registrarSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(undefined);
+  (registrarSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(9);
 });
 
 describe("solicitarCancelacionEnTx", () => {
@@ -64,6 +65,16 @@ describe("solicitarCancelacionEnTx", () => {
         efectivoDesde: new Date("2027-01-10T03:00:00.000Z"),
         tipo: "SOLICITUD",
       },
+    );
+    // The audit row lands atomically with the insert (append-only log).
+    const repo = jest.requireMock(
+      "../infrastructure/suscripcion-repository",
+    ) as Record<string, jest.Mock>;
+    expect(repo.registrarAuditoriaCancelacionEnTx).toHaveBeenCalledWith(
+      {} as never,
+      ctx,
+      9,
+      "SOLICITUD",
     );
   });
 
@@ -101,7 +112,7 @@ describe("solicitarCancelacionEnTx", () => {
     );
   });
 
-  it("refuses a second request while one is pending", async () => {
+  it("refuses a second request while one is pending, and writes the audit row after the insert", async () => {
     (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue({
       id: 5,
       tipo: "SOLICITUD",
@@ -114,6 +125,23 @@ describe("solicitarCancelacionEnTx", () => {
       ok: false,
       code: "CANCELACION_YA_PROGRAMADA",
       message: "Tu cancelación ya está programada.",
+    });
+    expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
+  });
+
+  it("refuses a re-request after efectivoDesde already passed (the purge window cannot restart)", async () => {
+    (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue({
+      id: 5,
+      tipo: "SOLICITUD",
+      fechaSolicitada: new Date("2026-12-01T00:00:00.000Z"),
+      efectivoDesde: new Date("2026-12-02T04:00:00.000Z"),
+    });
+    const r = await solicitarCancelacionEnTx({} as never, ctx);
+
+    expect(r).toMatchObject({
+      ok: false,
+      code: "CANCELACION_YA_FINALIZADA",
+      message: "Tu suscripción ya está cancelada.",
     });
     expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
   });

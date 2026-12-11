@@ -88,6 +88,13 @@ discloses.
   bootstrap GUC + DRY-RUN; integration harness seeds suscripcion/solicitud inline.
 - L3: D-1/D-2/D-3 and S7 narrowing decided as above (agent-owned per ODD; S7 flagged
   to the owner in the PR report).
+- L4: PRE-COMMIT REVIEW (blocking) caught 4 real findings before the feature commit:
+  a CANCELLED open row could re-request (fixed: CANCELACION_YA_FINALIZADA), the
+  AVISO param was unvalidated (fixed: CONFIGURACION_INCOMPLETA typed error), the
+  VENTANA_INFUTURA typo in a shipped error string (fixed: VENTANA_SIN_COBERTURA),
+  and the "one pending request" claim (fixed: comment now states the true
+  latest-row-wins semantics; a DB unique guard is impractical on an append-only
+  ledger where old SOLICITUD rows legitimately persist).
 - L4: BUILT (2026-12-11): migration 20261211030000_solicitud_cancelacion_tipo (own
   commit, CHECK constraint incl.); domain calcularEfectivoDesde (12 RED→GREEN unit
   tests across efectivo-desde/solicitar/retirar) + errores-cancelacion catalog;
@@ -101,3 +108,40 @@ discloses.
   second request refused, RETIRO→re-request, lowered es_admin GUC rejected).
   No production behavior until the owner sets FECHA_INICIO_FACTURACION and a
   cancellation exists.
+- L5: JD ROUND 1 over the PR4 commits (2026-12-11): Judge A FAIL (1 SEVERE + 4
+  MODERATE + 2 MINOR), Judge B FAIL (3 SEVERE + 1 MODERATE + 2 MINOR). Merged real
+  findings, fixed with RED tests first:
+  - SEVERE (A1/B3): the gate/banner locked at fin, ignoring efectivoDesde — a monthly
+    cancellation would lock at period end while the banner/dialog promise access
+    through the notice end; and a trial cancellation never locked early. FIX:
+    derivarEstadoSuscripcion locks at the governing instant per branch (ACTIVA:
+    max(fin, efectivoDesde); PRUEBA: efectivoDesde when a request exists — "no paid
+    period" really means now) + new estado tests (estado-suscripcion-cancelacion).
+  - SEVERE (A2/B1): buscarSolicitudCancelacionAbiertaEnTx filtered tipo SOLICITUD and
+    resurrected WITHDRAWN requests (banner/gate disagreed with the purge). FIX: the
+    open-request reader is latest-row-of-any-type, null on RETIRO, id tiebreakers;
+    integration test pins estado-after-RETIRO.
+  - SEVERE (B2): a re-request after efectivoDesde passed would restart the purge
+    window indefinitely (Paddle coordination is manual under S7). FIX: a SOLICITUD row
+    is closable ONLY by a withdrawal — re-request refuses with CANCELACION_YA_PROGRAMADA
+    (future) / CANCELACION_YA_FINALIZADA (past) + tests.
+  - SEVERE (A3): THE PURGE CODE WAS NEVER COMMITTED (git add app/src missed
+    app/tools/scripts) — message/CHANGELOG claims were ahead of the tree. FIX:
+    committed in this round.
+  - SEVERE (A4): the purge was FAIL-OPEN on a partially-seeded FERIADO_RD (the loop
+    would compute a shorter window and purge early). FIX: feriadosCubrenVentana()
+    requires the seeded calendar to reach the window's last covered day; the purgar
+    action refuses otherwise + tests (cobertura-feriados).
+  - MODERATE (A5): derivarFinAccesoParaPurga ignored estado (a live ACTIVA tenant with
+    fin=null could inherit a stale past trialFin). FIX: estado-aware rules — only PAST
+    governing dates derive; trialFin only for PRUEBA rows + tests.
+  - MODERATE (A6): no audit for request/withdrawal. FIX: append-only audit rows
+    (entidad SolicitudCancelacion, motives cancelacion-suscripcion.solicitud/.retiro)
+    atomic with the insert, attributed to the acting admin.
+  - MODERATE (A7): purge audit borrowed the target admin identity without context.
+    FIX: an Empresa-level audit row per run documents the operator CLI purge
+    (purga-suscripcion.operador).
+  - MINOR: withdrawal dialog copy said the opposite of the action (fixed); dead
+    `hecho` state removed; RETIRO efectivoDesde documented as schema-required but
+    inert; ordering tiebreakers ({id desc}); cross-tenant integration case; CLI usage
+    line lists purgar; unbounded clientes findMany documented as the unit of work.

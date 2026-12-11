@@ -39,7 +39,6 @@ export function CancelarSuscripcionBoton({
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hecho, setHecho] = useState(false);
 
   const retirar = cancelacionEfectiva !== null;
 
@@ -54,7 +53,6 @@ export function CancelarSuscripcionBoton({
       setError(resultado.error.message);
       return;
     }
-    setHecho(true);
     setAbierto(false);
     router.refresh();
   }
@@ -67,7 +65,6 @@ export function CancelarSuscripcionBoton({
         data-testid={retirar ? "suscripcion-retirar" : "suscripcion-cancelar"}
         onClick={() => {
           setError(null);
-          setHecho(false);
           setAbierto(true);
         }}
       >
@@ -94,8 +91,9 @@ export function CancelarSuscripcionBoton({
           <div className="space-y-3 text-sm text-ink">
             {retirar ? (
               <p>
-                El acceso programado para terminar el{" "}
-                <strong>{formatearFechaSd(cancelacionEfectiva)}</strong> se mantiene.
+                El fin de acceso programado para el{" "}
+                <strong>{formatearFechaSd(cancelacionEfectiva)}</strong> queda sin
+                efecto y tu plan sigue activo.
               </p>
             ) : (
               <p>
@@ -107,11 +105,6 @@ export function CancelarSuscripcionBoton({
             {error !== null && (
               <p role="alert" className={CLASE_ERROR}>
                 {error}
-              </p>
-            )}
-            {hecho && (
-              <p role="status" className="text-sm text-ink-muted">
-                Listo. El estado se actualizó.
               </p>
             )}
           </div>

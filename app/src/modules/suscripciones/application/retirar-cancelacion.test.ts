@@ -12,6 +12,7 @@ import {
 jest.mock("../infrastructure/suscripcion-repository", () => ({
   leerUltimaSolicitudCancelacionEnTx: jest.fn(),
   registrarSolicitudCancelacionEnTx: jest.fn(),
+  registrarAuditoriaCancelacionEnTx: jest.fn(),
 }));
 
 const ctx = { empresaId: 7, sucursalId: 3, usuarioId: 11, esAdmin: true };
@@ -19,7 +20,7 @@ const ahora = new Date("2026-12-15T00:00:00.000Z");
 
 beforeEach(() => {
   jest.clearAllMocks();
-  (registrarSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(undefined);
+  (registrarSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(11);
 });
 
 describe("retirarCancelacionEnTx", () => {
@@ -41,6 +42,16 @@ describe("retirarCancelacionEnTx", () => {
         efectivoDesde: ahora,
         tipo: "RETIRO",
       },
+    );
+    // Who unlocked the company is recoverable (append-only, atomic with the insert).
+    const repo = jest.requireMock(
+      "../infrastructure/suscripcion-repository",
+    ) as Record<string, jest.Mock>;
+    expect(repo.registrarAuditoriaCancelacionEnTx).toHaveBeenCalledWith(
+      {} as never,
+      ctx,
+      11,
+      "RETIRO",
     );
   });
 
