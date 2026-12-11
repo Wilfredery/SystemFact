@@ -10,6 +10,9 @@
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/usuario-repository";
 import { ROLES_LEER_SUSCRIPCION } from "./shared";
+import { ROLES_ADMIN_ONLY } from "@/modules/tenant/http/shared";
+import { solicitarCancelacionEnTx } from "@/modules/suscripciones/application/solicitar-cancelacion";
+import { retirarCancelacionEnTx } from "@/modules/suscripciones/application/retirar-cancelacion";
 import {
   SESION_INVALIDA,
   SUSCRIPCION_NO_AUTORIZADO,
@@ -30,6 +33,69 @@ export interface EstadoSuscripcionDto {
     readonly anual: string | null;
   };
   readonly esAdmin: boolean;
+}
+
+/**
+ * Cancellation request (billing PR4, D5): Administrador-only, ALWAYS allowed even for
+ * a locked tenant (D4) — so the gate is OMITIR on purpose. The ledger semantics and the
+ * efectivoDesde derivation live in the use case; this adapter only checks the role and
+ * opens the transaction.
+ */
+export async function solicitarCancelacionAction(): Promise<
+  ActionResult<{ readonly efectivoDesde: string }>
+> {
+  const ctx = await resolverCtx();
+  if (ctx === null) {
+    return error(SESION_INVALIDA, mensajeTransporte(SESION_INVALIDA));
+  }
+
+  return withTenantTransaction(
+    ctx,
+    async (tx) => {
+      const permitido = await tieneRolPermitidoEnTx(
+        tx,
+        ctx.usuarioId,
+        ctx.empresaId,
+        ROLES_ADMIN_ONLY,
+      );
+      if (!permitido) {
+        return error(SUSCRIPCION_NO_AUTORIZADO, mensajeTransporte(SUSCRIPCION_NO_AUTORIZADO));
+      }
+
+      const resultado = await solicitarCancelacionEnTx(tx, ctx);
+      return resultado.ok
+        ? ok({ efectivoDesde: resultado.efectivoDesde })
+        : error(resultado.code, resultado.message);
+    },
+    { suscripcion: "omitir" },
+  );
+}
+
+/** Withdrawal of a pending cancellation (D5: new typed RETIRO ledger row, until efectivoDesde). */
+export async function retirarCancelacionAction(): Promise<ActionResult<null>> {
+  const ctx = await resolverCtx();
+  if (ctx === null) {
+    return error(SESION_INVALIDA, mensajeTransporte(SESION_INVALIDA));
+  }
+
+  return withTenantTransaction(
+    ctx,
+    async (tx) => {
+      const permitido = await tieneRolPermitidoEnTx(
+        tx,
+        ctx.usuarioId,
+        ctx.empresaId,
+        ROLES_ADMIN_ONLY,
+      );
+      if (!permitido) {
+        return error(SUSCRIPCION_NO_AUTORIZADO, mensajeTransporte(SUSCRIPCION_NO_AUTORIZADO));
+      }
+
+      const resultado = await retirarCancelacionEnTx(tx, ctx);
+      return resultado.ok ? ok(null) : error(resultado.code, resultado.message);
+    },
+    { suscripcion: "omitir" },
+  );
 }
 
 /** The company's own subscription state + its configured Paddle checkouts. */

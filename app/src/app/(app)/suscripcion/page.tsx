@@ -13,6 +13,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUserContext } from "@/modules/auth/http/actions";
 import { leerSuscripcionAction } from "@/modules/suscripciones/http/actions";
 import { formatearFechaSd } from "@/modules/suscripciones/ui/formato-suscripcion";
+import { CancelarSuscripcionBoton } from "@/modules/suscripciones/ui/CancelarSuscripcionBoton";
 import type { EstadoSuscripcion } from "@/modules/suscripciones/domain/estado-suscripcion";
 
 const PLANES = [
@@ -92,6 +93,9 @@ export default async function SuscripcionPage() {
         <section className="rounded-md border border-line bg-surface px-4 py-3 text-sm">
           <h2 className="font-medium text-ink">Estado actual</h2>
           <p className="mt-1">{lineaEstado(aviso)}</p>
+          {esAdmin && aviso !== null && aviso.visible ? (
+            <CancelarSuscripcionBoton cancelacionEfectiva={aviso.cancelacionEfectiva} />
+          ) : null}
         </section>
 
         <section>

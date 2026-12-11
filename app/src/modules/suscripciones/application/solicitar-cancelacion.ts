@@ -1,0 +1,92 @@
+/**
+ * Cancellation request use case (billing PR4, billing-feature.md D5). Administrador-only
+ * authorization is the adapter's job (action inside the tx); this use case enforces the
+ * LEDGER semantics: efectivoDesde stored on the row (max of notice and paid-period
+ * end; trial = now), and everything runs with the subscription gate set to OMITIR —
+ * requesting cancellation is always allowed, even locked (D4). The INSERT is the only
+ * write; corrections are new rows (append-only).
+ *
+ * Concurrency note: two simultaneous requests could both append a SOLICITUD row (the
+ * append-only ledger keeps every row and the LATEST one governs, so the outcome is
+ * still coherent — the withdrawal and purge paths read the latest row of any type).
+ * A DB-level unique guard is impractical here: old SOLICITUD rows legitimately persist
+ * after a withdrawal, so "one pending request" cannot be expressed as an immutable
+ * index predicate. The invariant is therefore "the latest SOLICITUD row is the pending
+ * one", which every reader enforces.
+ */
+
+import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { calcularEfectivoDesde } from "../domain/fechas-suscripcion";
+import {
+  mensajeCancelacionPara,
+  type CancelacionErrorCode,
+} from "../domain/errores-cancelacion";
+import {
+  buscarSuscripcionAbiertaEnTx,
+  leerUltimaSolicitudCancelacionEnTx,
+  registrarSolicitudCancelacionEnTx,
+} from "../infrastructure/suscripcion-repository";
+import { leerParametroPlataformaEnTx } from "@/shared/infrastructure/configuracion-plataforma";
+
+export type ResultadoSolicitarCancelacion =
+  | { readonly ok: true; readonly efectivoDesde: string }
+  | {
+      readonly ok: false;
+      readonly code: CancelacionErrorCode;
+      readonly message: string;
+    };
+
+function buildError(code: CancelacionErrorCode) {
+  return { ok: false as const, code, message: mensajeCancelacionPara(code) };
+}
+
+export async function solicitarCancelacionEnTx(
+  tx: PrismaTx,
+  ctx: TenantCtx,
+  ahora: Date = new Date(),
+): Promise<ResultadoSolicitarCancelacion> {
+  const abierta = await buscarSuscripcionAbiertaEnTx(tx, ctx.empresaId);
+  // Invariant, not a business case: every company has an open ledger row since PR1
+  // (provisioning). Fail closed without writing.
+  if (abierta === null) return buildError("SUSCRIPCION_NO_ENCONTRADA");
+
+  // A stored CANCELADA open row means the plan already ended (Paddle webhook): a new
+  // request could only re-open a door that closed — refuse it.
+  if (abierta.estado === "CANCELADA") return buildError("CANCELACION_YA_FINALIZADA");
+
+  const ultima = await leerUltimaSolicitudCancelacionEnTx(tx, ctx.empresaId);
+  if (
+    ultima !== null &&
+    ultima.tipo === "SOLICITUD" &&
+    ultima.efectivoDesde.getTime() > ahora.getTime()
+  ) {
+    return buildError("CANCELACION_YA_PROGRAMADA");
+  }
+
+  const avisoValor = await leerParametroPlataformaEnTx(tx, "AVISO_CANCELACION_DIAS");
+  const avisoDias = Number(avisoValor);
+  // Fail typed, not with a raw INSERT error: a missing or malformed platform
+  // parameter is an operator setup problem (AGENTS parameters rule).
+  if (avisoValor === null || !Number.isInteger(avisoDias) || avisoDias < 1) {
+    return buildError("CONFIGURACION_INCOMPLETA");
+  }
+
+  const enPrueba = abierta.estado === "PRUEBA";
+  const efectivoDesde = calcularEfectivoDesde({
+    fechaSolicitada: ahora,
+    ahora,
+    avisoDias,
+    finPeriodo: abierta.fin,
+    enPrueba,
+  });
+
+  await registrarSolicitudCancelacionEnTx(tx, {
+    empresaId: ctx.empresaId,
+    fechaSolicitada: ahora,
+    efectivoDesde,
+    tipo: "SOLICITUD",
+  });
+
+  return { ok: true, efectivoDesde: efectivoDesde.toISOString() };
+}

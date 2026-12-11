@@ -99,5 +99,28 @@ export function calcularFinVentanaDiasHabiles(input: {
     }
     cursor = sumarDias(cursor, 1);
   }
-  throw new Error("VENTANA_INFUTURA: the holiday calendar never yields enough business days");
+  throw new Error("VENTANA_SIN_COBERTURA: the holiday calendar never yields enough business days");
+}
+
+/**
+ * When a cancellation takes effect (D5, billing PR4): stored on the request row so the
+ * gate reads a DATE, never a recomputation. A paid plan honors BOTH the notice days and
+ * the paid period — efectivoDesde = max(request SD date + avisoDias calendar days, the
+ * open row's fin), using the file's inclusive-end-of-day convention (the tenant keeps
+ * the whole last notice day; unsold notice days are never charged). A trial has no paid
+ * period: effective at confirmation (`ahora`).
+ */
+export function calcularEfectivoDesde(input: {
+  readonly fechaSolicitada: Date;
+  readonly ahora: Date;
+  readonly avisoDias: number;
+  readonly finPeriodo: Date | null;
+  readonly enPrueba: boolean;
+}): Date {
+  if (input.enPrueba) return input.ahora;
+  const finAviso = inicioDelDiaSiguiente(
+    sumarDias(instanteAIsoSd(input.fechaSolicitada), input.avisoDias),
+  );
+  if (input.finPeriodo === null) return finAviso;
+  return finAviso.getTime() >= input.finPeriodo.getTime() ? finAviso : input.finPeriodo;
 }
