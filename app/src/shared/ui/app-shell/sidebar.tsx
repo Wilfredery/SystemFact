@@ -139,10 +139,10 @@ function FilaItem({ label, href, disabled = false }: SidebarItemDef) {
       <span
         aria-disabled="true"
         title="Reservado para fases futuras"
-        className="flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-ink-muted"
+        className="flex h-11 items-center gap-3 rounded-lg px-3 text-sm text-ink-muted md:justify-center md:px-0 md:group-data-[open=true]:justify-start md:group-data-[open=true]:px-3"
       >
         <IconoModulo label={label} />
-        <span className="whitespace-nowrap text-sm">{label}</span>
+        <span className="whitespace-nowrap text-sm md:sr-only md:group-data-[open=true]:not-sr-only">{label}</span>
       </span>
     );
   }
@@ -158,7 +158,7 @@ function FilaEnlace({ label, href }: { readonly label: string; readonly href: st
     <Link
       href={href}
       aria-current={activo ? "page" : undefined}
-      className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 text-sm transition-colors ${
+      className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 text-sm transition-colors md:justify-center md:px-0 md:group-data-[open=true]:justify-start md:group-data-[open=true]:px-3 ${
         activo
           ? "bg-surface-raised font-semibold text-ink"
           : "text-ink-muted hover:bg-surface-raised hover:text-ink"
@@ -167,10 +167,12 @@ function FilaEnlace({ label, href }: { readonly label: string; readonly href: st
       <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5">
         <IconoModulo label={label} />
       </span>
-      {/* In flow (never sr-only): the collapsed rail CLIPS it visually via the
-          nav's md:w-16 md:overflow-hidden — the accessible name survives because
-          clipped text is still exposed to assistive tech. */}
-      <span className="whitespace-nowrap text-sm">{label}</span>
+      {/* sr-only while collapsed (ICON-ONLY rail — clipped text must never peek
+          out: the owner caught the partial-words leak in production), visible on
+          hover/focus (group-data-open). The accessible name survives either way. */}
+      <span className="whitespace-nowrap text-sm md:sr-only md:group-data-[open=true]:not-sr-only">
+        {label}
+      </span>
     </Link>
   );
 }
@@ -221,7 +223,7 @@ export function SidebarNav({ items }: { readonly items: readonly SidebarItemDef[
         aria-label="Navegación principal"
         data-open={abierto}
         {...interaccionOverlay}
-        className="flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:absolute md:inset-y-0 md:left-0 md:z-40 md:w-16 md:overflow-hidden md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
+        className="group flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:absolute md:inset-y-0 md:left-0 md:z-40 md:w-16 md:overflow-hidden md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
       >
         <ul className="flex flex-col gap-2">
           {items.map((item) => (
