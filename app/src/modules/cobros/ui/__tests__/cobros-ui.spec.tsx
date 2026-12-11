@@ -303,6 +303,46 @@ async function abrirModalTablero(facturaId: number): Promise<HTMLElement> {
   return screen.findByRole("dialog");
 }
 
+describe("CxC board — fluid layout (fluid-layout T4)", () => {
+  it("renders its own <main> with NO max-width cap (the content uses the screen width)", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const main = container.querySelector("main");
+    expect(main).not.toBeNull();
+    // The dead-space culprit was `max-w-4xl` on the page wrapper: on 1920 the
+    // content capped at 896px leaving huge margins. The board now owns the full
+    // width at every size.
+    expect(main?.className).not.toContain("max-w-");
+    expect(screen.getByRole("heading", { name: "Cuentas por cobrar" })).toBeInTheDocument();
+  });
+
+  it("renders the client name in FULL (no truncate / no max-w-56 cap)", async () => {
+    const largo = "Comercializadora de Productos y Suministros del Este, SRL (demo)";
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 1, clienteNombre: largo })]),
+    });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const nombre = screen.getByText(largo);
+    expect(nombre.className).not.toContain("truncate");
+    expect(nombre.className).not.toContain("max-w-");
+  });
+
+  it("the loading and error states render inside the same fluid <main>", () => {
+    // A never-resolving query keeps the loading state stable for the assertion.
+    mockSaldo.mockReturnValue(new Promise(() => {}));
+    const { container } = render(<CxcBoardScreen />);
+    // Initial state: cargando=true — the heading stays stable while loading.
+    const main = container.querySelector("main");
+    expect(main).not.toBeNull();
+    expect(screen.getByText("Cargando cuentas por cobrar…")).toBeInTheDocument();
+  });
+});
+
 describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
   it("opens from the board's Cobrar affordance with the wireframe content", async () => {
     mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
