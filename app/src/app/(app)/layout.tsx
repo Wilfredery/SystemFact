@@ -17,6 +17,7 @@ import {
   leerAceptacionPendiente,
 } from "@/modules/auth/http/aceptacion-gate";
 import { AceptacionGate } from "@/modules/auth/ui/AceptacionGate";
+import AvisoSuscripcionMontado from "@/modules/suscripciones/ui/AvisoSuscripcionMontado";
 
 export default async function GroupLayout({
   children,
@@ -50,7 +51,10 @@ export default async function GroupLayout({
       esAdmin={ctx.esAdmin}
     >
       {aceptacion.ok ? (
-        <AceptacionGate pendientes={aceptacion.pendientes}>{children}</AceptacionGate>
+        <AceptacionGate pendientes={aceptacion.pendientes}>
+          <AvisoSuscripcionMontado ctx={ctx} />
+          {children}
+        </AceptacionGate>
       ) : (
         <p role="alert" data-code={aceptacion.code} className="m-6 rounded-md bg-danger/10 px-4 py-3 text-sm text-danger">
           {aceptacion.message}

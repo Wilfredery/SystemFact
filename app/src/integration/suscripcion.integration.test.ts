@@ -22,6 +22,10 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { buscarSuscripcionAbiertaEnTx } from "@/modules/suscripciones/infrastructure/suscripcion-repository";
 import { leerNumeroPlataformaEnTx } from "@/shared/infrastructure/configuracion-plataforma";
 import { getHarnessDb, seedTenantFixture, truncateAll, type TenantFixture } from "./setup/fixtures";
+import {
+  registrarEventoPaddleEnTx,
+} from "@/modules/suscripciones/application/registrar-evento-paddle";
+import { mapearEventoPaddle } from "@/modules/suscripciones/domain/mapeo-paddle";
 
 describe("suscripcion integration (real DB)", () => {
   let fixture: TenantFixture;
@@ -152,5 +156,141 @@ describe("suscripcion integration (real DB)", () => {
         }),
       ),
     ).rejects.toThrow();
+  });
+});
+
+describe("eventos paddle via bootstrap (webhook handler)", () => {
+  let fixture: TenantFixture;
+  let ctxA: TenantCtx;
+
+  beforeEach(async () => {
+    fixture = await seedTenantFixture();
+    ctxA = {
+      empresaId: fixture.empresaA.id,
+      sucursalId: fixture.sucursalA1.id,
+      usuarioId: fixture.usuarios.adminA.id,
+      esAdmin: true,
+      roles: ["Administrador"],
+    } as TenantCtx;
+  });
+
+  function cuerpoEvento(overrides: Record<string, unknown> = {}): object {
+    return {
+      event_type: "subscription_activated",
+      data: {
+        id: "sub_123",
+        status: "active",
+        custom_data: { empresaCodigo: fixture.empresaA.codigo, plan: "MENSUAL" },
+        current_billing_period: {
+          starts_at: "2026-12-11T00:00:00Z",
+          ends_at: "2027-01-11T00:00:00Z",
+        },
+        ...overrides,
+      },
+    };
+  }
+
+  it("records the event and applies the activation transition inside one bootstrap transaction", async () => {
+    const eventoExterno = `evt_${Math.random()}`;
+    const resultado = await withTenantTransaction(ctxA, async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+      return registrarEventoPaddleEnTx(tx, {
+        eventoExterno,
+        tipo: "subscription_activated",
+        payload: cuerpoEvento(),
+        mapeado: mapearEventoPaddle(eventoExterno, cuerpoEvento()),
+        ahora: new Date(),
+      });
+    });
+
+    expect(resultado).toMatchObject({ ok: true, accion: "registrado" });
+
+    const evento = await getHarnessDb().eventoPaddle.findUniqueOrThrow({
+      where: { eventoExterno: eventoExterno },
+    });
+    expect(evento.empresaId).toBe(ctxA.empresaId);
+
+    const abierta = await getHarnessDb().suscripcion.findFirstOrThrow({
+      where: { empresaId: ctxA.empresaId, closedAt: null },
+    });
+    expect(abierta.estado).toBe("ACTIVA");
+    expect(abierta.plan).toBe("MENSUAL");
+    expect(abierta.fin?.toISOString()).toBe("2027-01-11T00:00:00.000Z");
+
+    const cerrada = await getHarnessDb().suscripcion.findFirstOrThrow({
+      where: { empresaId: ctxA.empresaId, closedAt: { not: null } },
+    });
+    expect(cerrada.estado).toBe("PRUEBA");
+  });
+
+  it("a replayed event id is a typed no-op that writes nothing new", async () => {
+    const eventoExterno = `evt_${Math.random()}`;
+    const ejecutar = () =>
+      withTenantTransaction(ctxA, async (tx) => {
+        await tx.$queryRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+        return registrarEventoPaddleEnTx(tx, {
+          eventoExterno,
+          tipo: "subscription_activated",
+          payload: cuerpoEvento(),
+          mapeado: mapearEventoPaddle(eventoExterno, cuerpoEvento()),
+          ahora: new Date(),
+        });
+      });
+
+    const primera = await ejecutar();
+    expect(primera).toMatchObject({ ok: true, accion: "registrado" });
+    const segunda = await ejecutar();
+    expect(segunda).toMatchObject({ ok: true, accion: "duplicado" });
+
+    expect(
+      await getHarnessDb().suscripcion.count({ where: { empresaId: ctxA.empresaId } }),
+    ).toBe(2);
+  });
+
+  it("an event for an UNKNOWN empresa is recorded and ignored (never a retry loop)", async () => {
+    const eventoExterno = `evt_${Math.random()}`;
+    const cuerpo = {
+      event_type: "subscription_activated",
+      data: {
+        id: "sub_404",
+        status: "active",
+        custom_data: { empresaCodigo: "NOEXISTE", plan: "MENSUAL" },
+        current_billing_period: { ends_at: "2027-01-11T00:00:00Z" },
+      },
+    };
+    const resultado = await withTenantTransaction(ctxA, async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+      return registrarEventoPaddleEnTx(tx, {
+        eventoExterno,
+        tipo: "subscription_activated",
+        payload: cuerpo,
+        mapeado: mapearEventoPaddle(eventoExterno, cuerpo),
+        ahora: new Date(),
+      });
+    });
+
+    expect(resultado).toMatchObject({ ok: true, accion: "registrado", empresaId: null });
+    expect(
+      await getHarnessDb().suscripcion.count({ where: { empresaId: ctxA.empresaId, estado: "ACTIVA" } }),
+    ).toBe(0);
+  });
+
+  it("an unmapped event_type is recorded with no empresa and changes nothing", async () => {
+    const eventoExterno = `evt_${Math.random()}`;
+    const resultado = await withTenantTransaction(ctxA, async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+      return registrarEventoPaddleEnTx(tx, {
+        eventoExterno,
+        tipo: "paddle_says_hello",
+        payload: { event_type: "paddle_says_hello" },
+        mapeado: mapearEventoPaddle(eventoExterno, { event_type: "paddle_says_hello" }),
+        ahora: new Date(),
+      });
+    });
+
+    expect(resultado).toMatchObject({ ok: true, accion: "registrado", empresaId: null });
+    expect(
+      await getHarnessDb().suscripcion.count({ where: { empresaId: ctxA.empresaId } }),
+    ).toBe(1);
   });
 });
