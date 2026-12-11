@@ -74,9 +74,9 @@ describe("legal documents", () => {
     }
   });
 
-  it("both documents are version 1.3, effective 2026-12-10", () => {
-    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.3", vigenteDesde: "2026-12-10" });
-    expect(LEGAL_DOCUMENTS.terminos).toMatchObject({ version: "1.3", vigenteDesde: "2026-12-10" });
+  it("both documents are version 1.4, effective 2026-12-11", () => {
+    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.4", vigenteDesde: "2026-12-11" });
+    expect(LEGAL_DOCUMENTS.terminos).toMatchObject({ version: "1.4", vigenteDesde: "2026-12-11" });
   });
 
   it("exposes exactly the privacy and terms paths", () => {
