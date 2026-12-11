@@ -1,3 +1,9 @@
+## [0.59.1](https://github.com/Wilfredery/SystemFact/compare/v0.59.0...v0.59.1) (2026-12-11)
+
+### Bug Fixes
+
+* **suscripciones:** billing follow-ups — `retirar-cancelacion` now applies the same row-lifetime rule as the request path: a cancellation request superseded by a renewal (webhook opened a fresh ACTIVA row) no longer governs, so withdrawing it refuses with `CANCELACION_NO_PROGRAMADA` instead of writing a misleading RETIRO row (parked follow-up from Judgment Day round-2 NEW-1). The `/suscripcion/exportar-datos` 500 catch now logs its cause server-side (`console.error`) while keeping the client response unchanged.
+
 ## [0.59.0](https://github.com/Wilfredery/SystemFact/compare/v0.58.0...v0.59.0) (2026-12-11)
 
 ### Features

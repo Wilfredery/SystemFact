@@ -161,15 +161,23 @@ describe("GET /suscripcion/exportar-datos", () => {
     expect(exportarDatosEmpresa).toHaveBeenCalledWith(expect.anything(), ctx);
   });
 
-  it("answers the stable 500 code when generation fails", async () => {
-    (exportarDatosEmpresa as jest.Mock).mockRejectedValue(
-      new Error("invariante: la empresa de la sesión no existe"),
-    );
-    const res = await llamar();
-    expect(res.status).toBe(500);
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    const cuerpo = await res.json();
-    expect(cuerpo.error.code).toBe("EXPORTACION_FALLIDA");
-    expect(cuerpo.error.message).not.toContain("invariante");
+  it("answers the stable 500 code when generation fails and logs it server-side", async () => {
+    const fallo = new Error("invariante: la empresa de la sesión no existe");
+    (exportarDatosEmpresa as jest.Mock).mockRejectedValue(fallo);
+    // The catch must not swallow the cause silently: server-side observability with
+    // zero internals leaked to the client (AGENTS errors section).
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const res = await llamar();
+      expect(res.status).toBe(500);
+      expect(res.headers.get("cache-control")).toBe("no-store");
+      const cuerpo = await res.json();
+      expect(cuerpo.error.code).toBe("EXPORTACION_FALLIDA");
+      expect(cuerpo.error.message).not.toContain("invariante");
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(error).toHaveBeenCalledWith("[suscripciones] exportación de datos falló:", fallo);
+    } finally {
+      error.mockRestore();
+    }
   });
 });

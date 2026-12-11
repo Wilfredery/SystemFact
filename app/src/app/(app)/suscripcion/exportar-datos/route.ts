@@ -98,9 +98,11 @@ export async function GET(): Promise<Response> {
         "X-Content-Type-Options": "nosniff",
       },
     });
-  } catch {
+  } catch (error) {
     // Generation failure (a provisioning invariant or a DB error): stable boundary
-    // code, no internals leaked to the client (AGENTS errors section).
+    // code, no internals leaked to the client (AGENTS errors section) — but the cause
+    // is logged server-side; a silent catch would make 500s undiagnosable.
+    console.error("[suscripciones] exportación de datos falló:", error);
     return respuestaError(EXPORTACION_FALLIDA, 500);
   }
 }
