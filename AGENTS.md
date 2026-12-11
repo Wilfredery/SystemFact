@@ -104,6 +104,20 @@ These rules derive from the canonical engineering constitution in the project do
   (2) critical integration (sale confirm → inventory + movement; partial payment → Parcial/Pagada; received purchase → avg cost);
   (3) E2E (cash sale, credit sale → collection, return with B04, daily close); (4) UI.
 - Domain tests run with no database (domain is pure).
+- **Coverage asserts content, not just absence** (2026-12-11 black-screen lesson, binding): a lane that only checks
+  "no errors / no CSP violations / URL correct" can pass a page that renders NOTHING — `/aceptar-terminos` shipped black
+  through three green lanes that way. Every page walker (CSP walk, prod smoke) asserts each visited screen renders its
+  `<main>`; "no problems found" is never proof a screen works.
+- **A workaround inside a test/helper is a bug report, not a fix** (same lesson): the login helper masked the
+  double-redirect race with a hard reload for months. When a transition only passes because the test works around it,
+  STOP and fix the app behavior — never inherit the workaround silently.
+- **Any new screen or flow the owner verifies manually gets a journey E2E BEFORE the next feature ships**
+  (owner verify-loop, 2026-12-11): the owner's manual check is acceptance, never the only coverage. Changes touching
+  login, gates or redirects run `e2e/aceptacion-gate.spec.ts` before shipping.
+- **Server Actions decide the post-action landing in ONE redirect** (Next 16, binding): an action redirect followed by
+  a layout/gate redirect inside the same client transition can race the client router into an empty hydrated root —
+  a black page with the correct URL and zero console errors. Gates may redirect on direct document navigations, never
+  as the second hop of an action transition; the login action reads what it needs (acceptance state) and lands directly.
 
 ## Git workflow
 - `master` protected: advances only via reviewed, green PR.
