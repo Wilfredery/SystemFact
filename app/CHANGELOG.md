@@ -1,3 +1,10 @@
+## [0.55.0](https://github.com/Wilfredery/SystemFact/compare/v0.54.0...v0.55.0) (2026-12-11)
+
+### Features
+
+* **suscripciones:** tenant-visible billing (PR2) — subscription banner in the app shell (trial days, scheduled cancellation, vencida warning), /suscripcion screen with plan cards deep-linking the Paddle checkout (operator-configured URLs; unconfigured = explicit "próximamente"), signature-verified idempotent Paddle webhook route (no tenant-visible change until the owner sets FECHA_INICIO_FACTURACION and wires Paddle), operator bootstrap CLI, ledger close amendment (bootstrap may set closedAt only).
+* **db:** migration 20261211010000_suscripcion_cierre — narrow bootstrap UPDATE policy + grant + close-only row trigger + widened cierre check for closed trial rows.
+
 ## [0.54.0](https://github.com/Wilfredery/SystemFact/compare/v0.53.0...v0.54.0) (2026-12-10)
 
 ### Features
