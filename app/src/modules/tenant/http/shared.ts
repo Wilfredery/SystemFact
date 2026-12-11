@@ -163,3 +163,10 @@ export type CambioEstadoSucursalActionResult =
 
 /** Configuración tab payload (S2c) — no invented ITBIS family (see infra doc). */
 export type ConfiguracionAdministracionDto = ConfiguracionAdministracion;
+
+/**
+ * The Administrador-only role group shared across modules (billing PR3b): the ONLY
+ * place this exact role gate is written. The per-client export still reads its own
+ * re-export from cliente/http/shared, which now points here.
+ */
+export const ROLES_ADMIN_ONLY = ["Administrador"];

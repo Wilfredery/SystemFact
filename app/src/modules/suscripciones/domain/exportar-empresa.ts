@@ -10,7 +10,10 @@
  * Design mapping (billing-feature.md D4 vs amendment A3): the design line named the
  * company's own COBRO_SUSCRIPCION list; under the Paddle rail that table does not
  * exist, so the company's own billing records are its SUSCRIPCION ledger rows and its
- * EVENTO_PADDLE events (suscripcion.json).
+ * EVENTO_PADDLE events (suscripcion.json). Known narrowing (Judgment Day round-1):
+ * EVENTO_PADDLE rows whose empresaId is still NULL (webhook events that did not map
+ * to a company) are bootstrap-only and never appear in a tenant export; the tenant
+ * export carries only events attributed to the requesting company.
  */
 
 export const FORMATO_EXPORTACION_EMPRESA = "systemfact.empresa-datos";
@@ -191,9 +194,11 @@ export interface FilaMovimientoExportada {
 }
 
 /**
- * The company's own audit trail. Unlike the per-client export (which names fields
- * without values, protecting third-party personal data), this is the tenant's own
- * append-only log, so the recorded values travel too.
+ * The company's own audit trail, in the same display-safe shape the audit screen
+ * uses: the change columns are the hard-allowlist projection
+ * (`proyectarCambioAuditoria`), never the raw `valorAnterior`/`valorNuevo` —
+ * the auditoria module's invariant that raw values never leave the repository
+ * holds for the export too (Judgment Day round-1, 2026-12-11).
  */
 export interface FilaAuditoriaExportada {
   readonly id: number;
@@ -203,9 +208,44 @@ export interface FilaAuditoriaExportada {
   readonly accion: string;
   readonly entidad: string;
   readonly idEntidad: string;
-  readonly valorAnterior: string | null;
-  readonly valorNuevo: string | null;
+  /** Allowlisted projection of the change; null when the (entidad, accion) pair is not on the allowlist. */
+  readonly cambio: { readonly anterior: string | null; readonly nuevo: string | null } | null;
   readonly motivo: string | null;
+}
+
+export interface FilaDetalleVentaExportada {
+  readonly id: number;
+  readonly ventaId: number;
+  readonly productoId: number;
+  readonly cantidad: string;
+  readonly precioUnitario: string;
+  readonly descuentoLinea: string;
+  readonly descuentoTipo: string;
+  readonly tasaItbis: string;
+  readonly itbisLinea: string;
+  readonly subtotalLinea: string;
+}
+
+export interface FilaNotaExportada {
+  readonly id: number;
+  readonly facturaOriginalId: number;
+  readonly sucursalId: number;
+  readonly clienteId: number;
+  readonly usuarioId: number;
+  readonly ncf: string;
+  readonly estado: string;
+  readonly motivo: string;
+  readonly monto: string;
+  readonly itbis: string;
+  readonly fechaEmision: string;
+}
+
+export interface FilaInventarioExportada {
+  readonly id: number;
+  readonly sucursalId: number;
+  readonly productoId: number;
+  readonly cantidad: string;
+  readonly actualizadoEn: string;
 }
 
 export interface FilaSuscripcionExportada {
@@ -236,7 +276,11 @@ export interface DatasetsExportacionEmpresa {
   readonly productos: readonly FilaProductoExportada[];
   readonly categorias: readonly FilaCategoriaExportada[];
   readonly ventas: readonly FilaVentaExportada[];
+  readonly detallesVenta: readonly FilaDetalleVentaExportada[];
   readonly facturas: readonly FilaFacturaExportada[];
+  readonly notasCredito: readonly FilaNotaExportada[];
+  readonly notasDebito: readonly FilaNotaExportada[];
+  readonly inventario: readonly FilaInventarioExportada[];
   readonly cobros: readonly FilaCobroExportada[];
   readonly compras: readonly FilaCompraExportada[];
   readonly movimientosInventario: readonly FilaMovimientoExportada[];
@@ -257,7 +301,7 @@ export interface ManifestExportacionEmpresa {
   readonly conteos: Record<ClaveTruncadaExportacionEmpresa, number>;
 }
 
-/** Datasets that are capped (empresa and sucursales are not). */
+/** Datasets that are capped (empresa and sucursales are not; see the repository). */
 export type ClaveTruncadaExportacionEmpresa =
   | "usuarios"
   | "clientes"
@@ -265,7 +309,11 @@ export type ClaveTruncadaExportacionEmpresa =
   | "productos"
   | "categorias"
   | "ventas"
+  | "detallesVenta"
   | "facturas"
+  | "notasCredito"
+  | "notasDebito"
+  | "inventario"
   | "cobros"
   | "compras"
   | "movimientosInventario"
