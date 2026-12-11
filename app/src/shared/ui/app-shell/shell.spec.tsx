@@ -8,7 +8,7 @@ import "@testing-library/jest-dom";
 import { render, screen } from "@testing-library/react";
 import { AuthShell } from "./shell";
 
-// SidebarItem is a "use client" island reading usePathname; provide the hook
+// The sidebar nav is a "use client" island reading usePathname; provide the hook
 // so the jsdom render stays framework-free.
 jest.mock("next/navigation", () => ({
   usePathname: jest.fn().mockReturnValue("/dashboard"),
