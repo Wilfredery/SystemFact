@@ -1,3 +1,9 @@
+## [0.57.0](https://github.com/Wilfredery/SystemFact/compare/v0.56.0...v0.57.0) (2026-12-11)
+
+### Features
+
+* **suscripciones:** per-company data export (billing PR3b) — admin-only GET `/suscripcion/exportar-datos` returning a ZIP of the company's own data as capped JSON files (identity/branches/users, clientes, proveedores, productos, categorias, ventas + line details, facturas, notas crédito/débito, inventario, cobros, compras, inventory movements, audit trail via the hard allowlist, subscription ledger + Paddle events) plus a manifest; the "Descargar mis datos" entry on /suscripcion; always allowed even while the tenant is locked (reads never gate); tenant-readable EVENTO_PADDLE select policy (migration 20261211020000) so the billing section is non-empty under RLS; Judgment Day dual review: round-1 findings fixed, both judges PASS; new direct dependency `fflate` 0.8.3 (prod audit clean).
+
 ## [0.56.0](https://github.com/Wilfredery/SystemFact/compare/v0.55.1...v0.56.0) (2026-12-11)
 
 ### Features
