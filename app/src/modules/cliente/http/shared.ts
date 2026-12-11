@@ -23,7 +23,9 @@ export const ROLES_GESTION_CLIENTES = ["Administrador"];
 export const ROLES_GESTION_CREDITO = ["Administrador"];
 
 // Deactivation is a lifecycle decision with fiscal history consequences.
-export const ROLES_ADMIN_ONLY = ["Administrador"];
+// Single source now lives in the tenant module (billing PR3b); re-exported so the
+// per-client export's import stays stable.
+export { ROLES_ADMIN_ONLY } from "@/modules/tenant/http/shared";
 
 export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };

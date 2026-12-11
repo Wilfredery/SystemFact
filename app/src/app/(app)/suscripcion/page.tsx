@@ -95,6 +95,28 @@ export default async function SuscripcionPage() {
         </section>
 
         <section>
+          <h2 className="text-sm font-medium text-ink">Datos de tu empresa</h2>
+          <p className="mt-1 text-xs text-ink-muted">
+            Descarga una copia de los datos de tu empresa (ZIP con archivos JSON).
+            Disponible también con el acceso vencido o cancelado.
+          </p>
+          {esAdmin ? (
+            <a
+              href="/suscripcion/exportar-datos"
+              download
+              data-testid="suscripcion-exportar-datos"
+              className="mt-2 inline-block rounded-md bg-accent px-3 py-2 text-sm font-medium text-accent-fg"
+            >
+              Descargar mis datos
+            </a>
+          ) : (
+            <p className="mt-2 text-xs text-ink-muted">
+              Solo el administrador de la empresa puede descargar los datos.
+            </p>
+          )}
+        </section>
+
+        <section>
           <h2 className="text-sm font-medium text-ink">Planes disponibles</h2>
           <p className="mt-1 text-xs text-ink-muted">
             Los precios publicados están en los{" "}
