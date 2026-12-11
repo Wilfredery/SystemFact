@@ -139,6 +139,16 @@ const PAGES: readonly PageCheck[] = [
     forbidden: ["#caja-cierre-titulo", "#caja-resumen-titulo"],
   },
   {
+    route: "/suscripcion",
+    path: "/suscripcion",
+    heading: "Suscripción",
+    // Billing PR2: every tenant role reads the state + plan cards; the checkout
+    // deep links are admin-only and, with no Paddle account wired, they render
+    // the explicit "próximamente" notice anyway.
+    required: ["text=Estado actual"],
+    forbidden: ['a:has-text("Suscribirme")'],
+  },
+  {
     route: "/clientes",
     path: "/clientes",
     heading: "Clientes",
