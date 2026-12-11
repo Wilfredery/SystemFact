@@ -175,15 +175,26 @@ export function CxcBoardScreen() {
     await consultar(1, aplicada);
   }
 
-  if (cargando) {
-    return <p className="text-sm text-ink-muted">Cargando cuentas por cobrar…</p>;
-  }
-  if (error !== null || servida === null) {
-    // No stack traces / Prisma internals — only the stable catalog surface.
+  // Every state renders inside the SAME fluid <main> (fluid-layout T4): the
+  // screen owns its shell like every other (app) screen, the heading stays
+  // stable while loading, and there is no max-width cap — the content uses the
+  // available width at every resolution (the dead-space fix).
+  if (cargando || error !== null || servida === null) {
     return (
-      <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
-        {error ?? "No hay datos del tablero."}
-      </p>
+      <main className="w-full px-6 py-10 xl:px-10">
+        <h1 className="mb-1 text-2xl font-semibold text-ink">Cuentas por cobrar</h1>
+        <p className="mb-6 text-sm text-ink-muted">
+          Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
+        </p>
+        {cargando ? (
+          <p className="text-sm text-ink-muted">Cargando cuentas por cobrar…</p>
+        ) : (
+          // No stack traces / Prisma internals — only the stable catalog surface.
+          <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
+            {error ?? "No hay datos del tablero."}
+          </p>
+        )}
+      </main>
     );
   }
 
@@ -193,6 +204,11 @@ export function CxcBoardScreen() {
   const enMora = paginar(tablero.enMora, servida);
 
   return (
+    <main className="w-full px-6 py-10 xl:px-10">
+      <h1 className="mb-1 text-2xl font-semibold text-ink">Cuentas por cobrar</h1>
+      <p className="mb-6 text-sm text-ink-muted">
+        Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
+      </p>
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <form
@@ -303,7 +319,8 @@ export function CxcBoardScreen() {
         onCerrar={() => setCobro(null)}
         onCobrado={recargar}
       />
-    </div>
+        </div>
+    </main>
   );
 }
 
@@ -486,7 +503,7 @@ function FilaCobro({
   return (
     <TableRow data-testid={`cxc-fila-${fila.facturaId}`}>
         <TableCell>
-          <p className="max-w-56 truncate font-medium text-ink">
+          <p className="font-medium text-ink">
             {fila.clienteNombre}
           </p>
           <p className="text-xs text-ink-muted">Factura #{fila.facturaId}</p>
