@@ -78,6 +78,7 @@ describe("login — post-login landing branch (design D2)", () => {
       ok: true,
       esAdmin: true,
       activeBranchCount: 2,
+      pendientes: [],
     });
 
     await login({ error: null }, formData("ana", "pw"));
@@ -90,6 +91,7 @@ describe("login — post-login landing branch (design D2)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 3,
+      pendientes: [],
     });
 
     await login({ error: null }, formData("cobrador", "pw"));
@@ -102,6 +104,52 @@ describe("login — post-login landing branch (design D2)", () => {
       ok: true,
       esAdmin: true,
       activeBranchCount: 1,
+      pendientes: [],
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(redirectMock).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("pending legal documents redirect FIRST to /aceptar-terminos with the landing as `next` (single redirect, no layout-gate race)", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [
+        { documento: "privacidad", version: "1.4" },
+      ],
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(redirectMock).toHaveBeenCalledWith(
+      `/aceptar-terminos?next=${encodeURIComponent("/dashboard")}`,
+    );
+  });
+
+  it("pending documents for a multi-branch admin keep the selector as the `next` destination", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: true,
+      activeBranchCount: 2,
+      pendientes: [{ documento: "terminos", version: "1.4" }],
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(redirectMock).toHaveBeenCalledWith(
+      `/aceptar-terminos?next=${encodeURIComponent("/selector-empresa-sucursal")}`,
+    );
+  });
+
+  it("an unknown pending list (read failure, null) falls back to the plain landing — the layout gate still covers it", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: null,
     });
 
     await login({ error: null }, formData("ana", "pw"));
@@ -169,6 +217,7 @@ describe("login — brute-force throttle wiring (docs/22 T3)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 1,
+    pendientes: [],
     });
 
     await login({ error: null }, formData("  Admin ", "buena"));
@@ -191,6 +240,7 @@ describe("login — brute-force throttle wiring (docs/22 T3)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 1,
+    pendientes: [],
     });
 
     await login({ error: null }, formData("admin", "buena"));
@@ -219,6 +269,7 @@ describe("login — brute-force throttle wiring (docs/22 T3)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 1,
+    pendientes: [],
     });
 
     await login({ error: null }, formData("admin", "buena"));
@@ -319,6 +370,7 @@ describe("login — brute-force throttle wiring (docs/22 T3)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 1,
+    pendientes: [],
     });
 
     await login({ error: null }, formData("admin", "buena"));
@@ -339,6 +391,7 @@ describe("login — C4 lenient username normalization (multi-company)", () => {
       ok: true,
       esAdmin: false,
       activeBranchCount: 1,
+    pendientes: [],
     });
   });
 

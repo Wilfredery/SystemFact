@@ -40,6 +40,10 @@
 #   E2E_USER          nombreUsuario of the E2E identity, rol Administrador (default: E2E-automation)
 #   E2E_OPERADOR_USER nombreUsuario of the rol Operador identity (default: E2E-operador)
 #   E2E_DESPACHADOR_USER nombreUsuario of the rol Despachador identity (default: E2E-despachador)
+#   E2E_GESTION_USER  the rol Operador write-target identity of administracion.spec
+#                     (default: E2E-gestion-objetivo). It gets an auth identity so the
+#                     acceptance-gate journey can log in as it, but NO spec logs in as it
+#                     otherwise, so its acceptance state stays clean for that journey.
 #                     All three MUST start with `E2E-`: the fixture company has code E2E and
 #                     the database rejects any other prefix (odd/tasks/multi-company-codigo.md C1/C6).
 #   E2E_PRODUCT       product the POS smoke adds to the cart (default: Arroz)
@@ -64,6 +68,7 @@ SUPABASE_CLI="${SUPABASE_CLI:-npx --yes supabase@3.0.0}"
 E2E_USER="${E2E_USER:-E2E-automation}"
 E2E_OPERADOR_USER="${E2E_OPERADOR_USER:-E2E-operador}"
 E2E_DESPACHADOR_USER="${E2E_DESPACHADOR_USER:-E2E-despachador}"
+E2E_GESTION_USER="${E2E_GESTION_USER:-E2E-gestion-objetivo}"
 E2E_PRODUCT="${E2E_PRODUCT:-Arroz}"
 ENV_FILE="${ENV_FILE:-$APP_DIR/.env.e2e.stack}"
 
@@ -85,7 +90,7 @@ random_hex() {
 }
 
 # The nombreUsuario is interpolated into SQL below; keep it to a safe charset.
-for var in E2E_USER E2E_OPERADOR_USER E2E_DESPACHADOR_USER; do
+for var in E2E_USER E2E_OPERADOR_USER E2E_DESPACHADOR_USER E2E_GESTION_USER; do
   case "${!var}" in
     *[!a-zA-Z0-9._-]*) fail "$var must match [a-zA-Z0-9._-]+ (got: ${!var})" ;;
   esac
@@ -96,8 +101,9 @@ for var in E2E_USER E2E_OPERADOR_USER E2E_DESPACHADOR_USER; do
     fail "$var must look like E2E-<usuario> (prefix E2E upper-case, rest lower-case a-z0-9._-); got: ${!var}"
 done
 [[ "$E2E_USER" != "$E2E_OPERADOR_USER" && "$E2E_USER" != "$E2E_DESPACHADOR_USER" &&
-   "$E2E_OPERADOR_USER" != "$E2E_DESPACHADOR_USER" ]] ||
-  fail "E2E_USER, E2E_OPERADOR_USER and E2E_DESPACHADOR_USER must be three different nombreUsuario."
+   "$E2E_OPERADOR_USER" != "$E2E_DESPACHADOR_USER" && "$E2E_GESTION_USER" != "$E2E_USER" &&
+   "$E2E_GESTION_USER" != "$E2E_OPERADOR_USER" && "$E2E_GESTION_USER" != "$E2E_DESPACHADOR_USER" ]] ||
+  fail "the four E2E identities must be four different nombreUsuario."
 
 [[ -f "$REPO_ROOT/supabase/config.toml" ]] ||
   fail "supabase/config.toml not found — run this from a checkout of the repository."
@@ -194,7 +200,7 @@ log "Running the business seeds"
 # Administrador, Operador and Despachador share E2E_PASSWORD: the stack is local
 # and ephemeral, so the password protects nothing beyond this run.
 log "Creating/updating the E2E auth users through the GoTrue admin API"
-for nombre_usuario in "$E2E_USER" "$E2E_OPERADOR_USER" "$E2E_DESPACHADOR_USER"; do
+for nombre_usuario in "$E2E_USER" "$E2E_OPERADOR_USER" "$E2E_DESPACHADOR_USER" "$E2E_GESTION_USER"; do
   "$PSQL" "$SUPER_URL" -tAc \
     "select count(*) from \"USUARIO\" u where u.\"nombreUsuario\" = '${nombre_usuario}' and u.activo" |
     grep -qx '1' || fail "the fixture did not produce an active USUARIO row for '${nombre_usuario}'."
@@ -223,6 +229,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
 E2E_USER="$E2E_USER"
 E2E_OPERADOR_USER="$E2E_OPERADOR_USER"
 E2E_DESPACHADOR_USER="$E2E_DESPACHADOR_USER"
+E2E_GESTION_USER="$E2E_GESTION_USER"
 E2E_PASSWORD="$E2E_PASSWORD"
 E2E_PRODUCT="$E2E_PRODUCT"
 EOF

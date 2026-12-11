@@ -109,10 +109,10 @@ const PAGES: readonly PageCheck[] = [
   {
     route: "/aceptar-terminos",
     path: "/aceptar-terminos",
-    // The acceptance page renders outside <main>, so it is pinned by page-level markers instead of
-    // the `main h1` heading check. A user who already accepted can still open it; the smoke only
+    // Standard `main h1` check since the page wraps itself in <main> like every other
+    // (app) screen. A user who already accepted can still open it; the smoke only
     // reads it and never clicks Acepto (a click would write an acceptance row).
-    required: ['h1:has-text("Antes de continuar")', 'button:has-text("Acepto")'],
+    heading: "Antes de continuar",
   },
   {
     route: "/administracion",

@@ -35,8 +35,11 @@ export function SelectorEmpresaSucursal({
   sucursalActualId,
   plan,
 }: SelectorEmpresaSucursalProps) {
+  // <main> like every other (app) screen: the AuthShell has none, so the screen
+  // must own it. The prod smoke never saw this gap (its identity is a non-admin,
+  // redirected away server-side); the CSP walker content assertion caught it.
   return (
-    <div className="flex flex-1 flex-col items-center px-4 py-8">
+    <main className="flex flex-1 flex-col items-center px-4 py-8">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>
@@ -76,6 +79,6 @@ export function SelectorEmpresaSucursal({
           )}
         </CardContent>
       </Card>
-    </div>
+    </main>
   );
 }

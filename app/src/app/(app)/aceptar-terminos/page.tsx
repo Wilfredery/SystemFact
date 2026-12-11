@@ -15,8 +15,12 @@ export default async function AceptarTerminosPage({
   const { next } = await searchParams;
   const destino = sanearDestino(Array.isArray(next) ? next[0] : next);
 
+  // <main> here like every other (app) screen: the AuthShell has none, so the page
+  // must own it — this was the one (app) route that rendered without it (the prod
+  // smoke does not walk this page, so the convention gap was invisible until the
+  // CSP walker's content assertion caught it).
   return (
-    <div className="mx-auto flex max-w-lg flex-1 flex-col gap-6 px-4 py-12">
+    <main className="mx-auto flex max-w-lg flex-1 flex-col gap-6 px-4 py-12">
       <h1 className="text-2xl font-bold text-ink">Antes de continuar</h1>
       <p className="text-sm text-ink">
         Para usar SystemFact debes leer y aceptar la{" "}
@@ -30,6 +34,6 @@ export default async function AceptarTerminosPage({
         . Solo te lo pediremos de nuevo si cambian.
       </p>
       <AceptarTerminosForm destino={destino} action={aceptarTerminosAction} />
-    </div>
+    </main>
   );
 }
