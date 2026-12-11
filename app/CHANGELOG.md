@@ -1,3 +1,9 @@
+## [0.60.1](https://github.com/Wilfredery/SystemFact/compare/v0.60.0...v0.60.1) (2026-12-11)
+
+### Bug Fixes
+
+* **ui:** the collapsed sidebar rail leaked clipped label words ("Das…", "Ven…"… caught by the owner in production, v0.60.0) — the rail is now truly ICON-ONLY when collapsed (labels sr-only, icons centered) and labels appear on hover/focus expansion. Red tests pin both states.
+
 ## [0.60.0](https://github.com/Wilfredery/SystemFact/compare/v0.59.3...v0.60.0) (2026-12-11)
 
 ### Features

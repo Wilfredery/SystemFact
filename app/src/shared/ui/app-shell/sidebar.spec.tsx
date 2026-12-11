@@ -43,18 +43,26 @@ function renderRail(pathname = "/dashboard") {
 }
 
 describe("SidebarNav — icon rail", () => {
-  it("renders every item as a real link whose accessible name survives icon-only visuals (label in DOM, clipped by the collapsed rail)", () => {
+  it("collapsed: the label is sr-only — the rail is ICON-ONLY, no clipped words peek out", () => {
     renderRail();
 
     const links = screen.getAllByRole("link", { name: "Venta" });
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "/venta");
-    // The label is in the flow (never sr-only): the collapsed rail CLIPS it
-    // visually (md:w-16 md:overflow-hidden) while assistive tech still reads it.
     expect(links[0].textContent).toBe("Venta");
+    const etiqueta = links[0].querySelector("span:last-child");
+    expect(etiqueta).toHaveClass("md:sr-only");
+  });
+
+  it("expanded: the label becomes visible (hover/focus shows the letters)", () => {
+    renderRail();
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
-    expect(nav.className).toContain("md:overflow-hidden");
-    expect(nav.className).toContain("md:w-16");
+    const etiqueta = screen.getByRole("link", { name: "Venta" }).querySelector("span:last-child");
+
+    expect(etiqueta).toHaveClass("md:sr-only");
+    fireEvent.mouseEnter(nav);
+    // The owner-approved contract: hover shows the letters (group-data-open).
+    expect(etiqueta?.className).toContain("group-data-[open=true]:not-sr-only");
   });
 
   it("aria-current follows the pathname (active row highlight contract preserved)", () => {
@@ -149,5 +157,13 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(nav.className).toContain("md:z-40");
     // The gutter the rail occupies without it (the spacer holds the layout).
     expect(nav.parentElement?.className).toContain("md:w-16");
+  });
+
+  it("collapsed rows center the icon (the artboard's 64px rail look)", () => {
+    renderRail();
+    const link = screen.getByRole("link", { name: "Venta" });
+    expect(link.className).toContain("md:justify-center");
+    // Expanded: icon + label left-aligned (the reading layout).
+    expect(link.className).toContain("md:group-data-[open=true]:justify-start");
   });
 });
