@@ -77,7 +77,7 @@ export default async function ProductosPage({
     : { ok: false, message: resultado.error.message };
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-6 py-10">
+    <main className="w-full px-6 py-10 xl:px-10">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-ink">Productos</h1>
       </div>
