@@ -2,7 +2,7 @@
 # CI — SystemFact
 #
 # Corre en cada PR que apunta a `master` y otra vez sobre `master` después
-# del merge (verificación post-merge + insumo para release-please).
+# del merge (verificación post-merge).
 #
 # Capas (AGENTS.md § Testing):
 #   1. quality     → ESLint, TypeScript estricto (noEmit) y `prisma validate`
@@ -10,7 +10,7 @@
 #   3. integration → Jest contra Postgres 17.6 REAL con RLS forzado (rol
 #                    systemfact_app NOBYPASSRLS), igual que el entorno local
 #   4. build       → `next build` de producción (detecta errores de build-time)
-#   5. commits     → guardián de Conventional Commits (insumo de release-please)
+#   5. commits     → guardián de Conventional Commits
 #   6. e2e         → smoke Playwright sobre un stack Supabase LOCAL y efímero
 #                    (`supabase start`); no necesita ningún secret real
 #                    (issue #138, opción C)
@@ -204,8 +204,9 @@ jobs:
   # ----------------------------------------------------------
   # 5. Guardián de Conventional Commits (solo PRs)
   # ----------------------------------------------------------
-  # release-please deriva la próxima versión y el CHANGELOG de los commits que
-  # entran a master: un asunto no convencional desaparece del changelog.
+  # El versionado es manual (release-please retirado 2026-12-11), pero los asuntos
+  # convencionales mantienen el CHANGELOG legible: un asunto no convencional se pierde
+  # de la historia de versiones.
   commits:
     name: Conventional commits
     if: github.event_name == 'pull_request'
