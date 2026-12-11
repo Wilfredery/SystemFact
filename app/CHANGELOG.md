@@ -1,4 +1,10 @@
-## [0.62.0](https://github.com/Wilfredery/SystemFact/compare/v0.61.0...v0.62.0) (2026-12-11)
+## [0.63.0](https://github.com/Wilfredery/SystemFact/compare/v0.62.0...v0.63.0) (2026-12-11)
+
+### Features
+
+* **ui:** the ten remaining list/table screens go fluid (fluid-layout completion, owner decision "lists fluid, forms capped") — compras, inventario (+ movimientos), productos, proveedores, caja, clientes, administracion, reportes and auditoria drop their max-w-4xl/5xl/6xl caps and use the available width like cobros/venta/dashboard; document and form views (facturas, recibos, ajuste de inventario, aceptar-terminos) keep their intentional reading caps. The CSP walker now ASSERTS full-width on the ten list routes, so a re-introduced cap fails CI. Full audit of all 22 (app) routes measured at 1366x768 and 1920x1080 (screenshots in fixingIssues/audit/).
+
+## [0.62.0](https://github.com/Wilfredery/SystemFact/compare/v0.61.1...v0.62.0) (2026-12-11)
 
 ### Features
 
