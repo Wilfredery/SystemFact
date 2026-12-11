@@ -1,3 +1,9 @@
+## [0.62.0](https://github.com/Wilfredery/SystemFact/compare/v0.61.0...v0.62.0) (2026-12-11)
+
+### Features
+
+* **ui:** the POS (/venta) grid reflow (fluid-layout step C) — the main drops the max-w-6xl cap (fluid at every resolution); at 2xl (≥1536px, e.g. 1920 monitors) the screen becomes THREE grid zones — client/product/discount forms | cart + totals + save | cash keypad/calculator BESIDE the totals — while 1366-class screens keep today's two-column stacked layout unchanged (the keypad sits under the totals at lg). Explicit col/row placement keeps zone order stable.
+
 ## [0.61.0](https://github.com/Wilfredery/SystemFact/compare/v0.60.1...v0.61.0) (2026-12-11)
 
 ### Features
