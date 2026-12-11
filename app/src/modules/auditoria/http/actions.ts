@@ -116,5 +116,5 @@ export async function consultarAuditoriaAction(
     const result = await consultarAuditoriaConOpciones(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }

@@ -1,3 +1,5 @@
+"use server";
+
 /**
  * Server Actions for the suscripciones module (billing PR2) — thin adapters: resolve the
  * session, open the tenant transaction, delegate to the application/domain layer. PR2 has
@@ -8,8 +10,11 @@
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/usuario-repository";
 import { ROLES_LEER_SUSCRIPCION } from "./shared";
-
-const SESION_INVALIDA = "SESION_INVALIDA";
+import {
+  SESION_INVALIDA,
+  SUSCRIPCION_NO_AUTORIZADO,
+  mensajeTransporte,
+} from "./validations";
 import { error, ok, resolverCtx, type ActionResult } from "./shared";
 import { leerAvisoSuscripcionEnTx } from "@/modules/suscripciones/application/leer-aviso-suscripcion";
 import { leerParametroPlataformaEnTx } from "@/shared/infrastructure/configuracion-plataforma";
@@ -31,7 +36,7 @@ export interface EstadoSuscripcionDto {
 export async function leerSuscripcionAction(): Promise<ActionResult<EstadoSuscripcionDto>> {
   const ctx = await resolverCtx();
   if (ctx === null) {
-    return error(SESION_INVALIDA, "Sesión inválida. Inicia sesión de nuevo.");
+    return error(SESION_INVALIDA, mensajeTransporte(SESION_INVALIDA));
   }
 
   return withTenantTransaction(ctx, async (tx) => {
@@ -43,8 +48,8 @@ export async function leerSuscripcionAction(): Promise<ActionResult<EstadoSuscri
     );
     if (!permitido) {
       return error(
-        "SUSCRIPCION_NO_AUTORIZADO",
-        "No tienes permisos para ver la suscripción de la empresa.",
+        SUSCRIPCION_NO_AUTORIZADO,
+        mensajeTransporte(SUSCRIPCION_NO_AUTORIZADO),
       );
     }
 
@@ -57,5 +62,5 @@ export async function leerSuscripcionAction(): Promise<ActionResult<EstadoSuscri
       checkouts: { mensual, anual },
       esAdmin: ctx.esAdmin,
     });
-  });
+  }, { suscripcion: "omitir" });
 }

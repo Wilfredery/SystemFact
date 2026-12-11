@@ -74,5 +74,5 @@ export async function ajustarInventarioAction(
     }
 
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }

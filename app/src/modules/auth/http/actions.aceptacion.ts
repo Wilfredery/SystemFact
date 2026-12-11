@@ -29,8 +29,14 @@ export async function aceptarTerminosAction(
 
   let mensaje: string | null = null;
   try {
-    const resultado = await withTenantTransaction(ctx, (tx) =>
-      aceptarDocumentosPendientes(tx, ctx),
+    const resultado = await withTenantTransaction(
+      ctx,
+      (tx) => aceptarDocumentosPendientes(tx, ctx),
+      // { suscripcion: "omitir" } by design (v4 D4): accepting the legal terms is a
+      // compliance write that MUST work even when the subscription is expired — blocking
+      // it would lock the tenant out of the acceptance flow itself. Verified deliberate,
+      // billing PR3a.
+      { suscripcion: "omitir" },
     );
     mensaje = resultado.ok ? null : resultado.message;
   } catch (error) {

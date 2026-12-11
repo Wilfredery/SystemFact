@@ -11,6 +11,10 @@ const eslintConfig = defineConfig([
     plugins: { systemfact },
     rules: {
       "systemfact/server-action-must-wrap-tenant": "error",
+      // Billing PR3 (odd/tasks/billing-feature.md v4 D4): every `withTenantTransaction` call
+      // in an actions module must state the subscription decision explicitly, so no
+      // money/inventory/NCF write silently escapes the gate.
+      "systemfact/suscripcion-gate-enforcement": "error",
     },
     files: [
       "src/**/actions.ts",

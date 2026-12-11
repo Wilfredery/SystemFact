@@ -85,7 +85,7 @@ export async function listarInventarioAction(
       page: result.data.page,
       limit: result.data.limit,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -123,7 +123,7 @@ export async function consultarInventarioAction(
       return error(result.code, result.message);
     }
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -149,7 +149,7 @@ export async function obtenerPermisosInventarioAction(): Promise<
       ROLES_GESTION_INVENTARIO,
     );
     return ok({ puedeAjustar });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -188,5 +188,5 @@ export async function listarMovimientosInventarioAction(
       return error(result.code, result.message);
     }
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }

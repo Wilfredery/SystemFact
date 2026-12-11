@@ -86,7 +86,7 @@ export async function listarVentasAction(
       page: result.data.page,
       limit: result.data.limit,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /** The DTO shape handed to the client: Prisma/Decimal never cross the boundary. */
@@ -159,7 +159,7 @@ export async function obtenerVentaAction(
     const result = await obtenerVenta(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(toDetalleDto(result.data));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /** The print-view DTO crosses as-is: every field is already a string/primitive. */
@@ -188,5 +188,5 @@ export async function consultarFacturaParaImpresionAction(
     const result = await consultarFacturaParaImpresion(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }

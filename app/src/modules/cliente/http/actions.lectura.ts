@@ -56,7 +56,7 @@ export async function obtenerClienteAction(
     const result = await obtenerCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(toDto(result.data));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 export async function listarClientesAction(
@@ -89,7 +89,7 @@ export async function listarClientesAction(
       total: result.data.total,
       page: result.data.page,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -123,5 +123,5 @@ export async function obtenerPermisosClienteAction(): Promise<
       ROLES_GESTION_CREDITO,
     );
     return ok({ puedeGestionar, puedeVerCredito });
-  });
+  }, { suscripcion: "omitir" });
 }

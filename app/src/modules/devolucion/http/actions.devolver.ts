@@ -25,7 +25,7 @@ export async function devolverVentaAction(
       const result = await crearDevolucion(tx, ctx, parsed.data);
       if (!result.ok) return await fail(result.code, result.message);
       return await ok(result.data, result.warnings);
-    });
+    }, { suscripcion: "verificar" });
   } catch (err) {
     // A VENDIBLE ceiling error is thrown inside the transaction (normally by
     // the locked-snapshot preflight, with repository defense-in-depth). The

@@ -83,8 +83,10 @@ export async function cambiarSucursalActivaAction(
     };
   }
 
-  return withTenantTransaction(ctx, (tx) =>
-    cambiarSucursalActiva(ctx, parsed.data, tx),
+  return withTenantTransaction(
+    ctx,
+    (tx) => cambiarSucursalActiva(ctx, parsed.data, tx),
+    { suscripcion: "verificar" },
   );
 }
 
@@ -117,7 +119,7 @@ export async function crearSucursalAction(
       return error(TEN_OPS_NO_AUTORIZADO, messageFor(TEN_OPS_NO_AUTORIZADO));
     }
     return aActionResult(await crearSucursal(tx, ctx, parsed.data));
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Edit a branch's name, address and phone with optimistic locking (Administrador only). */
@@ -145,7 +147,7 @@ export async function editarSucursalAction(
       return error(TEN_OPS_NO_AUTORIZADO, messageFor(TEN_OPS_NO_AUTORIZADO));
     }
     return aActionResult(await editarSucursal(tx, ctx, parsed.data));
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /**
@@ -187,7 +189,7 @@ async function cambiarEstadoSucursalAction(
         ...(result.detalle === undefined ? {} : { detalle: result.detalle }),
       },
     };
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Deactivate a branch with optimistic locking (Administrador only). */

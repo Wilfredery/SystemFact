@@ -70,7 +70,7 @@ export async function cambiarRolesUsuarioAction(
     return aActionResult(
       await cambiarRolesUsuario(tx, ctx, parsed.data, ROLES_GESTION_USUARIOS),
     );
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Activate / deactivate a user (S5, never a delete). Administrador only. */
@@ -100,7 +100,7 @@ export async function cambiarEstadoUsuarioAction(
     return aActionResult(
       await cambiarEstadoUsuario(tx, ctx, parsed.data, ROLES_GESTION_USUARIOS),
     );
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Move a user to another ACTIVE branch of the empresa. Administrador only. */
@@ -130,5 +130,5 @@ export async function moverUsuarioDeSucursalAction(
     return aActionResult(
       await moverUsuarioDeSucursal(tx, ctx, parsed.data, ROLES_GESTION_USUARIOS),
     );
-  });
+  }, { suscripcion: "verificar" });
 }

@@ -60,7 +60,7 @@ export async function crearCompraAction(
     const result = await crearCompra(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function actualizarCompraAction(
@@ -86,7 +86,7 @@ export async function actualizarCompraAction(
     const result = await actualizarCompra(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function confirmarCompraAction(
@@ -121,7 +121,7 @@ export async function confirmarCompraAction(
     const result = await confirmarCompra(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function cancelarCompraAction(
@@ -147,7 +147,7 @@ export async function cancelarCompraAction(
     const result = await cancelarCompra(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function recibirCompraAction(
@@ -174,7 +174,7 @@ export async function recibirCompraAction(
       const result = await recibirCompra(tx, ctx, parsed.data);
       if (!result.ok) return error(result.code, result.message);
       return ok(result.data);
-    });
+    }, { suscripcion: "verificar" });
   } catch (err) {
     // An inventario entry rejection THROWS after the guarded estado flip so the
     // whole transaction rolls back; here it becomes a stable typed business

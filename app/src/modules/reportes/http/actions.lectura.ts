@@ -98,7 +98,7 @@ export async function consultarDashboardAction(
     const result = await consultarDashboard(tx, ctx, {});
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -146,7 +146,7 @@ async function consultarReporteOperativo<T>(
     const result = await usarCaso(tx, ctx, filtro);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /** OP-1 — Ventas por período (confirmed sales grouped by SD calendar day). */
@@ -249,7 +249,7 @@ async function consultarReporteFiscal<T>(
     const result = await usarCaso(tx, ctx, filtro);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /** FIS-1 — ITBIS summary consult. */

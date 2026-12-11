@@ -98,7 +98,7 @@ export async function consultarCierreCajaAction(
     const result = await consultarCierreDiario(tx, ctx);
     if (!result.ok) return fail(result.code, result.message);
     return ok(aCierreDto(result.data));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -128,7 +128,7 @@ export async function consultarResumenDiaAction(
     const result = await consultarResumenDia(tx, ctx);
     if (!result.ok) return fail(result.code, result.message);
     return ok(aResumenDto(result.data));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -150,5 +150,5 @@ export async function obtenerPermisosCajaAction(): Promise<
       ROLES_VER_CAJA,
     );
     return ok({ puedeVer });
-  });
+  }, { suscripcion: "omitir" });
 }

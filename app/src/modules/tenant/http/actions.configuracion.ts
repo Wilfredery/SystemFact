@@ -57,7 +57,7 @@ export async function editarTasasItbisAction(
     return result.ok
       ? ok(result.data)
       : error(result.code, result.message);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /**
@@ -107,5 +107,5 @@ export async function editarMargenGlobalAction(
     return result.ok
       ? ok(result.data)
       : error(result.code, result.message);
-  });
+  }, { suscripcion: "verificar" });
 }

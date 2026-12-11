@@ -97,7 +97,7 @@ export async function listarUsuariosAction(
       pageSize: result.data.pageSize,
       rolesCatalogo: catalogo.data,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -127,7 +127,7 @@ export async function listarSucursalesDeEmpresaAction(): Promise<
         version: sucursal.version,
       })),
     );
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -157,7 +157,7 @@ export async function listarSucursalesAdministracionAction(): Promise<
         version: sucursal.version,
       })),
     );
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -184,7 +184,7 @@ export async function listarRolesAdministracionAction(): Promise<
 
     const catalogo = await consultarRolesCatalogo(tx);
     return ok(catalogo.data.map((rol) => ({ id: rol.id, nombre: rol.nombre })));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -210,7 +210,7 @@ export async function obtenerPermisosAdministracionAction(): Promise<
       ROLES_VER_ADMINISTRACION,
     );
     return ok({ puedeVer });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /** The read-only Configuración parameters (S2c), from the existing readers. */
@@ -233,5 +233,5 @@ export async function consultarConfiguracionAction(): Promise<
 
     const result = await consultarConfiguracion(tx, ctx.empresaId);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
