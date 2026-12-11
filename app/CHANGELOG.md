@@ -1,3 +1,8 @@
+## [0.62.0](https://github.com/Wilfredery/SystemFact/compare/v0.61.0...v0.62.0) (2026-12-11)
+
+### Features
+
+* **ui:** the POS (/venta) grid reflow (fluid-layout step C) — the main drops the max-w-6xl cap (fluid at every resolution); at 2xl (≥1536px, e.g. 1920 monitors) the screen becomes THREE grid zones — client/product/discount forms | cart + totals + save | cash keypad/calculator BESIDE the totals — while 1366-class screens keep today's two-column stacked layout unchanged (the keypad sits under the totals at lg). Explicit col/row placement keeps zone order stable.
 ## [0.61.1](https://github.com/Wilfredery/SystemFact/compare/v0.61.0...v0.61.1) (2026-12-11)
 
 ### Bug Fixes
@@ -8,7 +13,7 @@
 
 ### Features
 
-* **ui:** the CxC board (/<chess>/cobros) goes fluid (fluid-layout step B) — the screen now owns its <main> with NO max-width cap (the dead-space culprit was max-w-4xl on the page wrapper: 896px on a 1920 monitor), the "En mora" client name renders in full (the max-w-56 truncate cap is gone — Saldo and every column visible at any width), and loading/error states share the same stable fluid shell. Verified at 1366x768 (1287px wide) and 1920x1080 (1856px wide).
+* **ui:** the CxC board (/cobros) goes fluid (fluid-layout step B) — the screen now owns its <main> with NO max-width cap (the dead-space culprit was max-w-4xl on the page wrapper: 896px on a 1920 monitor), the "En mora" client name renders in full (the max-w-56 truncate cap is gone — Saldo and every column visible at any width), and loading/error states share the same stable fluid shell. Verified at 1366x768 (1287px wide) and 1920x1080 (1856px wide).
 
 ## [0.60.1](https://github.com/Wilfredery/SystemFact/compare/v0.60.0...v0.60.1) (2026-12-11)
 

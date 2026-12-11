@@ -403,7 +403,7 @@ export function PosScreen({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:p-6">
+    <main className="flex w-full flex-col gap-4 p-4 md:p-6 xl:px-8">
       <h1 className="text-2xl font-semibold text-ink">
         Punto de venta
       </h1>
@@ -480,8 +480,11 @@ export function PosScreen({
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-4">
+      {/* Grid reflow (fluid-layout T5, artboard 04): two columns at lg (today's
+          look, keypad stacked under totals) and THREE zones at 2xl — forms |
+          cart+totals | cash keypad beside them. */}
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)_minmax(0,360px)]">
+        <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <ClienteSelector
             value={cliente}
             onChange={setCliente}
@@ -490,7 +493,7 @@ export function PosScreen({
           <ProductSearch onAdd={(p) => setLineas((prev) => agregarAlCarrito(prev, p))} />
           {esAdmin && <DiscountPanel descuento={descuento} onChange={setDescuento} />}
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 lg:col-start-2 lg:row-start-1 2xl:col-start-2 2xl:row-start-1">
           <CartTable
             lineas={vista.porLinea}
             puedeDescontar={esAdmin}
@@ -541,10 +544,6 @@ export function PosScreen({
             onDineroRecibidoChange={setDineroRecibido}
             onFocusDineroRecibido={() => setKeypadObjetivo({ campo: "vuelto" })}
           />
-          {/* One keypad instance (D4): target picked by input focus or the
-              visible row affordance inside CartTable; edits recompose the value
-              with the same regexes the domain validates, re-running the preview. */}
-          <NumericKeypad onTecla={aplicarTecla} />
           <div className="flex items-center gap-4">
             <Button
               type="button"
@@ -570,6 +569,15 @@ export function PosScreen({
               </Button>
             )}
           </div>
+        </div>
+        <div
+          data-testid="pos-keypad-zone"
+          className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2 2xl:col-start-3 2xl:row-start-1"
+        >
+          {/* One keypad instance (D4): target picked by input focus or the
+              visible row affordance inside CartTable; edits recompose the value
+              with the same regexes the domain validates, re-running the preview. */}
+          <NumericKeypad onTecla={aplicarTecla} />
         </div>
       </div>
 

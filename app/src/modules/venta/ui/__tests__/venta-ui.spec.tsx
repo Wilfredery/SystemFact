@@ -117,6 +117,35 @@ describe("PosScreen (R-V14)", () => {
 
   afterEach(cleanup);
 
+  it("renders a fluid <main> with NO max-width cap (the dead-space culprit was max-w-6xl)", async () => {
+    const { container } = await renderPos(false);
+    const main = container.querySelector("main");
+    expect(main).not.toBeNull();
+    expect(main?.className).not.toContain("max-w-");
+    expect(screen.getByRole("heading", { name: "Punto de venta" })).toBeInTheDocument();
+  });
+
+  it("the cash keypad zone sits BESIDE cart+totals at 2xl and UNDER the right column at lg (1366 keeps today's look)", async () => {
+    const { container } = await renderPos(false);
+    const keypad = container.querySelector('[data-testid="pos-keypad-zone"]');
+    expect(keypad).not.toBeNull();
+    expect(keypad?.className).toContain("lg:col-start-2");
+    expect(keypad?.className).toContain("lg:row-start-2");
+    expect(keypad?.className).toContain("2xl:col-start-3");
+    expect(keypad?.className).toContain("2xl:row-start-1");
+    const grid = keypad?.parentElement;
+    expect(grid?.className).toContain("lg:grid-cols-2");
+    expect(grid?.className).toContain("2xl:grid-cols-");
+  });
+
+  it("the cart+totals zone spans the middle column and keeps the save row inside it", async () => {
+    const { container } = await renderPos(false);
+    const guardar = screen.getByRole("button", { name: "Save draft" });
+    const zonaCarrito = guardar.closest('div[class*="lg:col-start-2"]');
+    expect(zonaCarrito).not.toBeNull();
+    expect(zonaCarrito?.className).toContain("2xl:col-start-2");
+  });
+
   it("disables 'Save draft' while the cart is empty and enables it after adding", async () => {
     await renderPos(false);
     const guardar = screen.getByRole("button", { name: "Save draft" });
@@ -385,7 +414,8 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
         id: 3,
         estado: ESTADO_VENTA.CONFIRMADA,
         facturaId: 77,
-        ncf: "B0200000101",
+        ncf: "B0200000101",
+
         tipoNcf: "B02",
         correlativoInterno: "FAC-000001",
         total: "118.00",
