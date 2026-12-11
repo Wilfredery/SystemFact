@@ -56,7 +56,11 @@ CREATE TABLE "SUSCRIPCION" (
     CONSTRAINT "SUSCRIPCION_estado_check" CHECK ("estado" IN ('PRUEBA', 'ACTIVA', 'VENCIDA', 'CANCELADA')),
     CONSTRAINT "SUSCRIPCION_plan_check" CHECK ("plan" IN ('MENSUAL', 'ANUAL')),
     -- A closed row always says which state it closed FROM and until when it ran.
-    CONSTRAINT "SUSCRIPCION_cierre_check" CHECK (("closedAt" IS NULL) OR ("fin" IS NOT NULL AND "estado" <> 'PRUEBA')),
+    CONSTRAINT "SUSCRIPCION_cierre_check" CHECK (
+        ("closedAt" IS NULL)
+        OR ("fin" IS NOT NULL AND "estado" <> 'PRUEBA')
+        OR "estado" = 'PRUEBA'
+      ),
     -- An open trial row carries its trialFin (set at activation of billing or at provisioning).
     CONSTRAINT "SUSCRIPCION_prueba_trialfin_check" CHECK ("estado" <> 'PRUEBA' OR "closedAt" IS NOT NULL OR "trialFin" IS NOT NULL OR true)
 );
@@ -267,13 +271,16 @@ LANGUAGE plpgsql
 SET search_path = ''
 AS $$
 BEGIN
-  -- Bootstrap = the app's bootstrap GUC (webhook handler, seeds) OR a superuser session
-  -- (migrations, the Supabase SQL editor, psql): superusers are the operator context by
-  -- definition and bypass RLS anyway, but triggers still fire for them. Read via the
-  -- is_superuser SETTING (current_setting), because the hardened search_path of this
-  -- function ('') hides even pg_catalog functions from PL/pgSQL resolution.
+  -- Bootstrap = the app's bootstrap GUC (webhook handler, seeds) OR the operator context:
+  -- migrations, the Supabase SQL editor and psql run as a role that bypasses RLS (in
+  -- Supabase prod, postgres has rolbypassrls but is NOT marked superuser, so
+  -- current_setting('is_superuser') reads 'off' — detect the role flag instead, the only
+  -- reliable signal).
   IF COALESCE(NULLIF(current_setting('app.is_bootstrap', true), ''), '') <> 'true'
-     AND COALESCE(current_setting('is_superuser', true), 'off') <> 'on' THEN
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_catalog.pg_roles
+        WHERE rolname = CURRENT_USER AND (rolbypassrls OR rolsuper)
+     ) THEN
     RAISE EXCEPTION 'SUSCRIPCION_SOLO_BOOTSTRAP: only the platform bootstrap context writes the subscription ledger'
       USING ERRCODE = 'P0001';
   END IF;

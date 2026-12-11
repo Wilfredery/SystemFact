@@ -19,6 +19,10 @@ const serverSchema = z.object({
   DIRECT_URL: z.string().min(1, "DIRECT_URL is required"),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url("NEXT_PUBLIC_SUPABASE_URL must be a valid URL"),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1, "NEXT_PUBLIC_SUPABASE_ANON_KEY is required"),
+  // Paddle webhook secret (billing PR2): OPTIONAL on purpose — the webhook route fails
+  // closed (503) while it is unset, so the endpoint is inert until the owner wires Paddle.
+  // Never a hard requirement in CI or local lanes.
+  PADDLE_WEBHOOK_SECRET: z.string().min(1).optional(),
 });
 
 /**
