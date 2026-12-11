@@ -91,3 +91,10 @@ owner-approved billing chain; one PR at a time, master at v0.56.0.
   provision-integration-db.sql + re-GRANT TRUNCATE; the new migration was applied to
   systemfact_test by psql with _prisma_migrations bookkeeping (prisma CLI points at
   the dev DB; CI applies migrations itself).
+- L6: SHIPPED 2026-12-11: PR #334 closed (migration commit used `db:`; the guard
+  only allows `migrate`) and recreated cleanly as PR #335 (same tree, verified vs
+  master). CI gate green → squash-merged 406ba12 → master CI green →
+  check:legal-entity 4/4 → prod migration applied+verified via MCP → deployed
+  dpl_VGsJLW7934EQvnvQmBdGsGYp9jUA → prod smoke 12 passed / 0 failed / 0 skipped
+  (run 48712347156) → tag+release v0.57.0. No demo lane (no sales/payments/
+  returns/login changes).

@@ -36,6 +36,16 @@ export async function leerEstadoSuscripcionEnTx(
   );
   const abierta = await buscarSuscripcionAbiertaEnTx(tx, empresaId);
   const solicitud = await buscarSolicitudCancelacionAbiertaEnTx(tx, empresaId);
+  // A request governs only within the CURRENT ledger row's lifetime: a renewal (the
+  // webhook opens a fresh ACTIVA row) supersedes any request made during the previous
+  // row (Judgment Day round-2 NEW-1 — a stale request must not keep a renewed tenant
+  // locked/banner-programmed or purgeable).
+  const solicitudVigente =
+    solicitud !== null &&
+    abierta !== null &&
+    solicitud.fechaSolicitada.getTime() >= abierta.inicio.getTime()
+      ? solicitud
+      : null;
 
   return derivarEstadoSuscripcion({
     fechaInicioFacturacion,
@@ -47,7 +57,8 @@ export async function leerEstadoSuscripcionEnTx(
             plan: abierta.plan,
             trialFin: abierta.trialFin === null ? null : abierta.trialFin.toISOString(),
             fin: abierta.fin === null ? null : abierta.fin.toISOString(),
-            efectivoDesde: solicitud === null ? null : solicitud.efectivoDesde.toISOString(),
+            efectivoDesde:
+              solicitudVigente === null ? null : solicitudVigente.efectivoDesde.toISOString(),
           },
     ahora,
   });

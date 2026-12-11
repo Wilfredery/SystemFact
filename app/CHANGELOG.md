@@ -1,3 +1,9 @@
+## [0.58.0](https://github.com/Wilfredery/SystemFact/compare/v0.57.0...v0.58.0) (2026-12-11)
+
+### Features
+
+* **suscripciones:** cancellation flow + purge job (billing PR4) — admin-only "Cancelar suscripción" / "Retirar la cancelación" on /suscripcion (allowed even while locked); the request stores `efectivoDesde` = max(request + 15 calendar days, paid-period end; trial = now) on the INSERT-only ledger; withdrawal = a new typed RETIRO row (migration 20261211030000 adds `tipo`); the write gate locks automatically when efectivoDesde passes (shared derivation, no new enforcement code). Operator CLI gains `purgar`: derives the access end from ledger dates, adds the 30-business-day export window fail-closed on FERIADO_RD coverage, then anonymizes the company's clients through the existing Ley 172-13 machinery (idempotent, audited; fiscal documents and audit/login rows untouched). Paddle-side scheduling stays an operator step (no API key provisioned; the webhook already writes the CANCELADA ledger row).
+
 ## [0.57.0](https://github.com/Wilfredery/SystemFact/compare/v0.56.0...v0.57.0) (2026-12-11)
 
 ### Features

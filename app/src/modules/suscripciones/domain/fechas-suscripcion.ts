@@ -99,5 +99,47 @@ export function calcularFinVentanaDiasHabiles(input: {
     }
     cursor = sumarDias(cursor, 1);
   }
-  throw new Error("VENTANA_INFUTURA: the holiday calendar never yields enough business days");
+  throw new Error("VENTANA_SIN_COBERTURA: the holiday calendar never yields enough business days");
+}
+
+/**
+ * Coverage gate for the purge window (S2 "no early purge ever"; billing PR4):
+ * `calcularFinVentanaDiasHabiles` walks the calendar day by day, so a PARTIALLY-SEEDED
+ * FERIADO_RD would silently compute a SHORTER window and purge early. The job may only
+ * compute when the seeded holiday calendar reaches at least through the window's last
+ * SD calendar date (the operator seeds the current + next year with the `feriado`
+ * action; an empty calendar always refuses).
+ */
+export function feriadosCubrenVentana(
+  feriados: readonly Feriado[],
+  finVentana: Date,
+): boolean {
+  if (feriados.length === 0) return false;
+  const ultima = feriados.reduce((mayor, f) => (f.fecha > mayor ? f.fecha : mayor), feriados[0].fecha);
+  // finVentana is the EXCLUSIVE start of the day after the last covered day: the
+  // calendar must reach the last covered day itself.
+  return ultima >= instanteAIsoSd(new Date(finVentana.getTime() - 1));
+}
+
+/**
+ * When a cancellation takes effect (D5, billing PR4): stored on the request row so the
+ * gate reads a DATE, never a recomputation. A paid plan honors BOTH the notice days and
+ * the paid period — efectivoDesde = max(request SD date + avisoDias calendar days, the
+ * open row's fin), using the file's inclusive-end-of-day convention (the tenant keeps
+ * the whole last notice day; unsold notice days are never charged). A trial has no paid
+ * period: effective at confirmation (`ahora`).
+ */
+export function calcularEfectivoDesde(input: {
+  readonly fechaSolicitada: Date;
+  readonly ahora: Date;
+  readonly avisoDias: number;
+  readonly finPeriodo: Date | null;
+  readonly enPrueba: boolean;
+}): Date {
+  if (input.enPrueba) return input.ahora;
+  const finAviso = inicioDelDiaSiguiente(
+    sumarDias(instanteAIsoSd(input.fechaSolicitada), input.avisoDias),
+  );
+  if (input.finPeriodo === null) return finAviso;
+  return finAviso.getTime() >= input.finPeriodo.getTime() ? finAviso : input.finPeriodo;
 }
