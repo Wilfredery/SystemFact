@@ -1,0 +1,12 @@
+{
+  "title": "Fluid layout + hover sidebar",
+  "brief": "Dynamic-resolution layout for SystemFact: on 1920x1080 the content uses the full available width (no dead side margins); cobros tables show ALL columns (Saldo was cut to 'Sal'); venta (POS) reflows into three grid zones on wide screens with the cash keypad/calculator BESIDE cart and totals; sidebar becomes a 64px icon rail that expands as a floating overlay panel on hover (no layout shift, no pin mode). 1366x768 keeps the current look (already good), except cobros table columns are never truncated at any width. Grid + breakpoints everywhere; dark registry tokens from design/system.md; accessibility: hover-expand also triggered by keyboard focus, Escape closes, 44px targets, aria-current kept.",
+  "feature": "odd/tasks/fluid-layout.md",
+  "artboards": [
+    { "file": "01-cobros-1366.html", "title": "Cobros — 1366×768", "tradeoff": "Same content order as today; the en-mora table already shows all 6 columns at the laptop width (no truncation at any size)", "width": 1366, "height": 768 },
+    { "file": "02-cobros-1920.html", "title": "Cobros — 1920×1080", "tradeoff": "Full-width fluid table (client names untruncated, all columns with RD$ prefixes); search/KPI strip keeps a readable reading measure while the table breathes", "width": 1920, "height": 1080 },
+    { "file": "03-venta-1366.html", "title": "Venta (POS) — 1366×768", "tradeoff": "Unchanged from today: two columns, keypad stacked under totals — the layout the owner already approves", "width": 1366, "height": 768 },
+    { "file": "04-venta-1920.html", "title": "Venta (POS) — 1920×1080", "tradeoff": "Three grid zones: forms | cart+totals | cash calculator beside them; keypad keys grow to 52px; more cart rows visible", "width": 1920, "height": 1080 },
+    { "file": "05-sidebar-hover-rail.html", "title": "Sidebar — icon rail + hover overlay", "tradeoff": "Rail is always compact (max content width); the overlay floats over content (zero layout shift) and needs focus/Escape support so it never depends on hover alone", "width": 1366, "height": 768 }
+  ]
+}

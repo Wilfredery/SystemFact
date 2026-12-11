@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es" style="color-scheme: dark">
+<head>
+<meta charset="utf-8">
+<title>Cobros — 1920×1080</title>
+<style>
+  :root {
+    --ink:#e8e8e8; --ink-muted:#a3a3a3; --surface:#1a1a1a; --surface-muted:#242424;
+    --surface-raised:#2e2e2e; --line:#3d3d3d; --accent:#66bb6a; --accent-fg:#1a1a1a;
+    --warn:#ffd54f; --warn-bg:#3a3020; --danger:#ff6e6e; --success-bg:#17331d; --success-fg:#a5d6a7;
+    font-family:"Source Sans 3", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--ink); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:10px 20px; border-bottom:1px solid var(--line); font-size:14px; flex:0 0 auto; }
+  header a { color:var(--ink); text-decoration:none; padding:10px; border-radius:6px; }
+  header a:hover { background:var(--surface-muted); }
+  .body { display:flex; flex:1; min-height:0; }
+  nav { width:200px; flex:0 0 auto; border-right:1px solid var(--line); padding:10px; font-size:15px; }
+  nav a { display:block; padding:11px 12px; border-radius:6px; color:var(--ink); text-decoration:none; margin-bottom:2px; }
+  nav a:hover { background:var(--surface-muted); }
+  nav a[aria-current] { background:var(--surface-raised); font-weight:700; }
+  main { flex:1; min-width:0; padding:24px 32px; overflow:auto; }
+  h1 { font-size:26px; margin:0 0 2px; }
+  .lead { color:var(--ink-muted); font-size:14px; margin:0 0 18px; }
+  .searchrow { display:flex; gap:10px; max-width:820px; margin-bottom:16px; }
+  .searchrow input[type=text] { flex:1; background:var(--surface-muted); border:1px solid var(--line); border-radius:6px; min-height:44px; padding:0 14px; color:var(--ink); font-size:14px; }
+  .btn { background:var(--accent); color:var(--accent-fg); border:0; border-radius:6px; min-height:44px; padding:0 20px; font-weight:700; font-size:14px; }
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; max-width:820px; margin-bottom:16px; }
+  .kpi { border:1px solid var(--line); border-radius:8px; padding:12px 16px; }
+  .kpi .k { font-size:13px; color:var(--ink-muted); }
+  .kpi .v { font-size:22px; font-weight:700; margin-top:2px; }
+  .cols { display:grid; grid-template-columns:1fr 340px; gap:16px; align-items:start; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  .panel { border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .panel h2 { font-size:16px; margin:0 0 10px; }
+  .panel h2 small { color:var(--ink-muted); font-weight:400; }
+  th { text-align:left; color:var(--ink-muted); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:11px 10px; border-bottom:1px solid var(--line); }
+  tr:last-child td { border-bottom:0; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .dueno { color:var(--ink-muted); font-size:12px; }
+  .pager { display:flex; justify-content:space-between; align-items:center; font-size:13px; color:var(--ink-muted); margin-bottom:12px; }
+  .pager button { background:var(--surface-muted); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:9px 16px; }
+  .side .item { display:flex; justify-content:space-between; gap:8px; padding:10px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .side .item:last-child { border-bottom:0; }
+  .vencida { background:var(--warn-bg); color:var(--warn); font-size:11px; padding:2px 8px; border-radius:999px; font-weight:700; }
+</style>
+</head>
+<body>
+<header><span>SistemaFact Demo · Sucursal Matriz Central</span><a href="#">Cambiar sucursal</a></header>
+<div class="body">
+  <nav aria-label="Navegación principal">
+    <a href="#">Dashboard</a><a href="#">Venta</a><a href="#" aria-current="page">Cobros</a><a href="#">Inventario</a>
+    <a href="#">Productos</a><a href="#">Clientes</a><a href="#">Proveedores</a><a href="#">Compras</a>
+    <a href="#">Caja</a><a href="#">Reportes</a><a href="#">Administración</a><a href="#">Auditoría</a>
+  </nav>
+  <main>
+    <h1>Cuentas por cobrar</h1>
+    <p class="lead">Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.</p>
+    <div class="searchrow">
+      <input type="text" placeholder="Nombre del cliente o # de factura" aria-label="Buscar cliente o factura">
+      <button class="btn">Buscar</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">Total pendiente</div><div class="v">354.00</div></div>
+      <div class="kpi"><div class="k">Facturas pendientes</div><div class="v">37</div></div>
+      <div class="kpi"><div class="k">En mora</div><div class="v">34 · 354.00</div></div>
+    </div>
+    <div class="pager"><button>Anterior</button><span>Página 1 de 2</span><button>Siguiente</button></div>
+    <div class="cols">
+      <div class="panel">
+        <h2>En mora <small>(22)</small></h2>
+        <table>
+          <thead><tr><th>Cliente</th><th>Días</th><th>Vence</th><th class="num">Total</th><th class="num">Cobrado</th><th class="num">Saldo</th></tr></thead>
+          <tbody>
+            <tr><td>Comercios Clara, SRL (demo)</td><td>19 días</td><td>04/12/2026</td><td class="num">RD$ 47.20</td><td class="num">RD$ 23.60</td><td class="num">RD$ 23.60</td></tr>
+            <tr><td>Ferretería El Progreso</td><td>12 días</td><td>29/11/2026</td><td class="num">RD$ 120.00</td><td class="num">RD$ 0.00</td><td class="num">RD$ 120.00</td></tr>
+            <tr><td>Colmado La Esperanza</td><td>9 días</td><td>02/12/2026</td><td class="num">RD$ 85.40</td><td class="num">RD$ 40.00</td><td class="num">RD$ 45.40</td></tr>
+            <tr><td>Distribuidora Nuñez</td><td>7 días</td><td>04/12/2026</td><td class="num">RD$ 61.00</td><td class="num">RD$ 30.50</td><td class="num">RD$ 30.50</td></tr>
+            <tr><td>Panadería María</td><td>5 días</td><td>06/12/2026</td><td class="num">RD$ 40.40</td><td class="num">RD$ 20.20</td><td class="num">RD$ 20.20</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel side">
+        <h2>Próximas a vencer</h2>
+        <div class="item"><span>Comercios Clara, SRL (demo)<br><span class="dueno">Factura #72 · vence 04/12/2026</span></span><span><b>RD$ 47.20</b><br><span class="vencida">Vencida</span></span></div>
+        <div class="item"><span>Comercios Clara, SRL (demo)<br><span class="dueno">Factura #74 · vence 04/12/2026</span></span><span><b>RD$ 23.60</b><br><span class="vencida">Vencida</span></span></div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
