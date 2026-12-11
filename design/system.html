@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>SystemFact — design system</title>
+<style>
+  :root {
+    --ink: #2b2b2b; --ink-muted: #666666; --surface: #ffffff;
+    --surface-muted: #f2f2f2; --surface-raised: #e8e8e8; --line: #e0e0e0;
+    --accent: #2e7d32; --accent-fg: #ffffff; --warn: #856404; --warn-bg: #fff3cd;
+    --link: #0066cc; --danger: #8b0000; --success-bg: #e8f5e9; --success-fg: #1b5e20;
+    font-family: "Source Sans 3", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-muted); color: var(--ink); padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p.lead { color: var(--ink-muted); margin: 0 0 20px; font-size: 14px; }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted); margin: 0 0 12px; }
+  .swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+  .sw { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; font-size: 11px; }
+  .sw .chip { height: 44px; }
+  .sw .name { padding: 4px 6px; font-family: ui-monospace, monospace; }
+  .type { line-height: 1.9; }
+  .type .t1 { font-size: 24px; font-weight: 700; }
+  .type .t2 { font-size: 16px; }
+  .type .t3 { font-size: 14px; }
+  .type .t4 { font-size: 12px; color: var(--ink-muted); }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn { background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 6px; min-height: 44px; padding: 0 16px; font-size: 14px; font-weight: 600; }
+  .btn.ghost { background: var(--surface-muted); color: var(--ink); border: 1px solid var(--line); }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 180px; }
+  .card .k { font-size: 12px; color: var(--ink-muted); }
+  .card .v { font-size: 20px; font-weight: 700; }
+  .alert { background: var(--warn-bg); color: var(--warn); border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+  .ok { background: var(--success-bg); color: var(--success-fg); border-radius: 6px; padding: 10px 12px; font-size: 13px; display: inline-block; }
+  .danger { color: var(--danger); font-size: 13px; }
+  a { color: var(--link); }
+  .dark-note { font-size: 12px; color: var(--ink-muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>SystemFact — design system</h1>
+  <p class="lead">Tokens sincronizados de <code>app/src/app/globals.css</code> (registro Penpot F0, D1.3). Claro y oscuro comparten valores por variable; el modo oscuro se activa por <code>prefers-color-scheme</code>.</p>
+
+  <section>
+    <h2>Colors — light registry</h2>
+    <div class="swatches">
+      <div class="sw"><div class="chip" style="background:var(--ink)"></div><div class="name">--ink</div></div>
+      <div class="sw"><div class="chip" style="background:var(--ink-muted)"></div><div class="name">--ink-muted</div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface)"></div><div class="name">--surface</div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface-muted)"></div><div class="name">--surface-muted</div></div>
+      <div class="sw"><div class="chip" style="background:var(--surface-raised)"></div><div class="name">--surface-raised</div></div>
+      <div class="sw"><div class="chip" style="background:var(--line)"></div><div class="name">--line</div></div>
+      <div class="sw"><div class="chip" style="background:var(--accent)"></div><div class="name">--accent</div></div>
+      <div class="sw"><div class="chip" style="background:var(--warn)"></div><div class="name">--warn</div></div>
+      <div class="sw"><div class="chip" style="background:var(--warn-bg)"></div><div class="name">--warn-bg</div></div>
+      <div class="sw"><div class="chip" style="background:var(--link)"></div><div class="name">--link</div></div>
+      <div class="sw"><div class="chip" style="background:var(--danger)"></div><div class="name">--danger</div></div>
+      <div class="sw"><div class="chip" style="background:var(--success-bg)"></div><div class="name">--success-bg</div></div>
+      <div class="sw"><div class="chip" style="background:var(--success-fg)"></div><div class="name">--success-fg</div></div>
+      <div class="sw"><div class="chip" style="background:var(--accent-fg)"></div><div class="name">--accent-fg</div></div>
+    </div>
+    <p class="dark-note">Dark: los mismos 14 tokens cambian a la paleta #1a1a1a–#a5d6a7 vía <code>prefers-color-scheme: dark</code> (clase <code>.dark</code> en reserva, valores idénticos).</p>
+  </section>
+
+  <section>
+    <h2>Typography — Source Sans 3</h2>
+    <div class="type">
+      <div class="t1">Título de pantalla — text-2xl bold (24px)</div>
+      <div class="t2">Subtítulo / encabezado de sección — text-base (16px)</div>
+      <div class="t3">Texto de interfaz — text-sm (14px)</div>
+      <div class="t4">Texto secundario — text-xs ink-muted (12px)</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Components</h2>
+    <div class="row">
+      <button class="btn">Acción primaria</button>
+      <button class="btn ghost">Secundaria</button>
+      <span class="ok">Estado exitoso</span>
+      <span class="danger">Error</span>
+    </div>
+    <div class="alert" style="margin-bottom:10px">Alerta única role=alert dentro de &lt;main&gt;</div>
+    <div class="row">
+      <div class="card"><div class="k">Total pendiente</div><div class="v">RD$ 354.00</div></div>
+      <div class="card"><div class="k">Facturas pendientes</div><div class="v">37</div></div>
+      <div class="card"><div class="k">En mora</div><div class="v">34 · 354.00</div></div>
+    </div>
+    <div class="row"><a href="#">Enlace — --link</a></div>
+  </section>
+
+  <section>
+    <h2>Rules</h2>
+    <p style="font-size:13px; margin:0">Solo utilidades semánticas (<code>bg-surface</code>, <code>text-ink</code>, <code>border-line</code>, <code>bg-accent</code>…); nunca hex en el markup. Botones ≥44px de alto (touch). Cada pantalla <code>(app)</code> renderiza su propio <code>&lt;main&gt;</code>. Paneles: tarjeta con <code>border-line</code> sobre <code>bg-surface</code>; sin sombras (los bordes hacen el contraste).</p>
+  </section>
+</body>
+</html>

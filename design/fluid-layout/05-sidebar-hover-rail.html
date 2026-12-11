@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="es" style="color-scheme: dark">
+<head>
+<meta charset="utf-8">
+<title>Sidebar — icon rail + hover overlay</title>
+<style>
+  :root {
+    --ink:#e8e8e8; --ink-muted:#a3a3a3; --surface:#1a1a1a; --surface-muted:#242424;
+    --surface-raised:#2e2e2e; --line:#3d3d3d; --accent:#66bb6a; --accent-fg:#1a1a1a;
+    --warn:#ffd54f; --warn-bg:#3a3020; font-family:"Source Sans 3", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--ink); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:10px 20px; border-bottom:1px solid var(--line); font-size:14px; flex:0 0 auto; }
+  .body { display:flex; flex:1; min-height:0; position:relative; }
+  /* Icon rail: fixed 64px, labels visually hidden, always keyboard-focusable */
+  nav { width:64px; flex:0 0 auto; border-right:1px solid var(--line); padding:8px 6px; }
+  nav ul { list-style:none; margin:0; padding:0; }
+  nav a { display:flex; align-items:center; justify-content:center; width:52px; height:44px; border-radius:8px; color:var(--ink-muted); text-decoration:none; margin-bottom:4px; position:relative; }
+  nav a:hover, nav a:focus-visible { background:var(--surface-muted); color:var(--ink); }
+  nav a[aria-current] { background:var(--surface-raised); color:var(--ink); }
+  nav svg { width:20px; height:20px; }
+  /* Screen-reader label lives in the DOM; visual tooltip only on hover/focus */
+  nav a .lbl { position:absolute; left:52px; white-space:nowrap; font-size:13px; opacity:0; pointer-events:none; }
+  /* The hover/focus overlay: a floating panel NEXT to the rail, OVER the content */
+  .flyout {
+    position:absolute; left:70px; top:10px; width:190px; z-index:30;
+    background:var(--surface-raised); border:1px solid var(--line); border-radius:10px;
+    box-shadow:0 12px 32px rgba(0,0,0,.45); padding:8px;
+    font-size:14px;
+  }
+  .flyout .item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:8px; text-decoration:none; color:var(--ink); }
+  .flyout .item:hover, .flyout .item:focus-visible { background:var(--surface-muted); }
+  .flyout .item[aria-current] { background:var(--surface-muted); font-weight:700; }
+  .flyout svg { width:18px; height:18px; color:var(--ink-muted); }
+  main { flex:1; min-width:0; padding:24px 32px; overflow:auto; opacity:.55; }
+  h1 { font-size:26px; margin:0 0 8px; }
+  .note { position:absolute; right:24px; bottom:20px; width:320px; font-size:12px; color:var(--ink-muted); border:1px dashed var(--line); border-radius:8px; padding:10px 12px; background:var(--surface); z-index:40; }
+</style>
+</head>
+<body>
+<header><span>SistemaFact Demo · Sucursal Matriz Central</span><span>Cambiar sucursal</span></header>
+<div class="body">
+  <nav aria-label="Navegación principal">
+    <ul>
+      <li><a href="#" aria-current="page" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></a></li>
+      <li><a href="#" title="Venta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M2 3h3l3 13h11l2-8H6"/></svg></a></li>
+      <li><a href="#" title="Cobros"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg></a></li>
+      <li><a href="#" title="Inventario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/></svg></a></li>
+      <li><a href="#" title="Productos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4L11 3.8a2 2 0 00-1.4-.6H4v5.6a2 2 0 00.6 1.4l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg></a></li>
+      <li><a href="#" title="Clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 21a6.5 6.5 0 0113 0"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M15.5 21a5.6 5.6 0 016-5"/></svg></a></li>
+      <li><a href="#" title="Proveedores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 6h14v11h-14z"/><path d="M15.5 10h4l3 3v4h-7"/><circle cx="6" cy="19" r="1.8"/><circle cx="18" cy="19" r="1.8"/></svg></a></li>
+      <li><a href="#" title="Compras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg></a></li>
+      <li><a href="#" title="Caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M2 11h20"/><path d="M6 15h4"/></svg></a></li>
+      <li><a href="#" title="Reportes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></a></li>
+      <li><a href="#" title="Administración"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h.1a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></a></li>
+      <li><a href="#" title="Auditoría"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg></a></li>
+    </ul>
+  </nav>
+
+  <!-- The hover/focus overlay: floats OVER the content, never shifts it -->
+  <div class="flyout" role="group" aria-label="Navegación expandida (vista previa del hover)">
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Dashboard</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M2 3h3l3 13h11l2-8H6"/></svg>Venta</a>
+    <a class="item" href="#" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>Cobros</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/></svg>Inventario</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.6 13.4L11 3.8a2 2 0 00-1.4-.6H4v5.6a2 2 0 00.6 1.4l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>Productos</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 21a6.5 6.5 0 0113 0"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M15.5 21a5.6 5.6 0 016-5"/></svg>Clientes</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 6h14v11h-14z"/><path d="M15.5 10h4l3 3v4h-7"/><circle cx="6" cy="19" r="1.8"/><circle cx="18" cy="19" r="1.8"/></svg>Proveedores</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg>Compras</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M2 11h20"/><path d="M6 15h4"/></svg>Caja</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>Reportes</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h.1a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>Administración</a>
+    <a class="item" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>Auditoría</a>
+  </div>
+
+  <main>
+    <h1>Dashboard</h1>
+    <p style="color:var(--ink-muted); font-size:14px; max-width:520px">
+      El contenido de la página NO se mueve: el panel flotante de navegación aparece encima
+      (z-index + sombra) y desaparece al salir. El ancho del contenido no cambia nunca.
+    </p>
+  </main>
+
+  <div class="note">
+    <b>Comportamiento acordado (hover-expand only):</b> el rail siempre muestra solo íconos (64px,
+    targets 44px). Hover (o foco de teclado <code>Tab</code>, o <code>Escape</code> para cerrar) abre este
+    panel flotante sobre el contenido. Sin modo fijado. La accesibilidad no depende del hover: el foco
+    también lo expande y cada ítem tiene nombre accesible.
+  </div>
+</div>
+</body>
+</html>

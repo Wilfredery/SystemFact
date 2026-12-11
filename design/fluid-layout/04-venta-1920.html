@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es" style="color-scheme: dark">
+<head>
+<meta charset="utf-8">
+<title>Venta (POS) — 1920×1080</title>
+<style>
+  :root {
+    --ink:#e8e8e8; --ink-muted:#a3a3a3; --surface:#1a1a1a; --surface-muted:#242424;
+    --surface-raised:#2e2e2e; --line:#3d3d3d; --accent:#66bb6a; --accent-fg:#1a1a1a;
+    --warn:#ffd54f; --warn-bg:#3a3020; --danger:#ff6e6e; --success-bg:#17331d; --success-fg:#a5d6a7;
+    font-family:"Source Sans 3", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--surface); color:var(--ink); height:100vh; overflow:hidden; display:flex; flex-direction:column; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:10px 20px; border-bottom:1px solid var(--line); font-size:14px; flex:0 0 auto; }
+  header a { color:var(--ink); text-decoration:none; padding:10px; border-radius:6px; }
+  .body { display:flex; flex:1; min-height:0; }
+  nav { width:200px; flex:0 0 auto; border-right:1px solid var(--line); padding:10px; font-size:15px; }
+  nav a { display:block; padding:11px 12px; border-radius:6px; color:var(--ink); text-decoration:none; margin-bottom:2px; }
+  nav a:hover { background:var(--surface-muted); }
+  nav a[aria-current] { background:var(--surface-raised); font-weight:700; }
+  main { flex:1; min-width:0; padding:24px 32px; overflow:auto; }
+  h1 { font-size:26px; margin:0 0 2px; }
+  .lead { color:var(--ink-muted); font-size:14px; margin:0 0 18px; }
+  /* Grid reflow: three zones on wide screens — forms | cart+totals | keypad */
+  .grid { display:grid; grid-template-columns:400px 1fr 360px; gap:16px; align-items:start; }
+  .panel { border:1px solid var(--line); border-radius:8px; padding:14px; }
+  .panel h2 { font-size:15px; margin:0 0 10px; }
+  label { font-size:13px; display:block; margin-bottom:4px; }
+  select, input[type=text] { width:100%; background:var(--surface-muted); border:1px solid var(--line); border-radius:6px; min-height:44px; padding:0 10px; color:var(--ink); font-size:14px; }
+  .row { display:flex; gap:8px; }
+  .btn { background:var(--accent); color:var(--accent-fg); border:0; border-radius:6px; min-height:44px; padding:0 16px; font-weight:700; font-size:14px; }
+  .btn.ghost { background:var(--surface-muted); color:var(--ink); border:1px solid var(--line); font-weight:400; }
+  .totals div { display:flex; justify-content:space-between; padding:6px 0; font-size:15px; }
+  .totals .t { font-size:20px; font-weight:700; border-top:1px solid var(--line); margin-top:6px; padding-top:10px; }
+  .keypad { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .keypad button { background:var(--surface-muted); border:1px solid var(--line); color:var(--ink); border-radius:6px; min-height:52px; font-size:17px; }
+  .cash { width:100%; background:var(--surface-muted); border:1px solid var(--line); border-radius:6px; min-height:44px; text-align:right; padding:0 10px; color:var(--ink); font-size:15px; margin:0 0 8px; }
+  .quick { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:0 0 10px; }
+  .quick button { background:var(--surface-muted); border:1px solid var(--line); color:var(--ink); border-radius:6px; padding:8px 10px; font-size:12px; }
+  .hint { font-size:12px; color:var(--ink-muted); margin-top:8px; }
+  .badge { display:inline-block; background:var(--surface-muted); border:1px solid var(--line); border-radius:999px; font-size:12px; padding:3px 10px; margin-bottom:10px; color:var(--ink-muted); }
+</style>
+</head>
+<body>
+<header><span>SistemaFact Demo · Sucursal Matriz Central</span><a href="#">Cambiar sucursal</a></header>
+<div class="body">
+  <nav aria-label="Navegación principal">
+    <a href="#">Dashboard</a><a href="#" aria-current="page">Venta</a><a href="#">Cobros</a><a href="#">Inventario</a>
+    <a href="#">Productos</a><a href="#">Clientes</a><a href="#">Proveedores</a><a href="#">Compras</a>
+    <a href="#">Caja</a><a href="#">Reportes</a><a href="#">Administración</a><a href="#">Auditoría</a>
+  </nav>
+  <main>
+    <h1>Punto de venta</h1>
+    <p class="lead">Build a cart and save it as a draft, then confirm it to emit its fiscal invoice (NCF). Payments arrive in a later phase.</p>
+    <div class="grid">
+      <!-- Zone 1: forms -->
+      <div>
+        <div class="panel" style="margin-bottom:14px">
+          <h2>Client</h2>
+          <div class="row">
+            <select aria-label="Cliente"><option>Consumidor Final (default)</option><option>Comercios Clara, SRL</option></select>
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn ghost" style="flex:1">New client</button></div>
+        </div>
+        <div class="panel" style="margin-bottom:14px">
+          <h2>Find product</h2>
+          <div class="row">
+            <input type="text" placeholder="Name or code" aria-label="Buscar producto">
+          </div>
+          <div class="row" style="margin-top:8px"><button class="btn" style="flex:1">Search</button></div>
+        </div>
+        <div class="panel">
+          <h2>Header discount (admin)</h2>
+          <div class="row" style="align-items:center">
+            <div><label>Type</label><select aria-label="Tipo"><option>Percentage</option><option>Amount</option></select></div>
+            <div style="flex:1"><label>Value</label><input type="text" value="0.00" aria-label="Valor"></div>
+          </div>
+          <p class="hint">Percent of the gross subtotal; capped by the DESC_MAX parameter server-side.</p>
+        </div>
+      </div>
+      <!-- Zone 2: cart + totals -->
+      <div>
+        <div class="panel" style="margin-bottom:14px">
+          <h2>Cart</h2>
+          <table style="width:100%; font-size:14px; border-collapse:collapse">
+            <thead><tr><th style="text-align:left; color:var(--ink-muted); padding:6px 4px; border-bottom:1px solid var(--line)">Producto</th><th style="text-align:right; color:var(--ink-muted); padding:6px 4px; border-bottom:1px solid var(--line)">Cant.</th><th style="text-align:right; color:var(--ink-muted); padding:6px 4px; border-bottom:1px solid var(--line)">Precio</th><th style="text-align:right; color:var(--ink-muted); padding:6px 4px; border-bottom:1px solid var(--line)">Importe</th></tr></thead>
+            <tbody>
+              <tr><td style="padding:9px 4px; border-bottom:1px solid var(--line)">Arroz (libra)</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">4</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">RD$ 45.00</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">RD$ 180.00</td></tr>
+              <tr><td style="padding:9px 4px; border-bottom:1px solid var(--line)">Aceite (botella)</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">1</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">RD$ 160.00</td><td style="text-align:right; padding:9px 4px; border-bottom:1px solid var(--line)">RD$ 160.00</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Totals</h2>
+          <div class="totals">
+            <div><span>Subtotal</span><span>RD$ 340.00</span></div>
+            <div><span>Discount</span><span>RD$ 0.00</span></div>
+            <div><span>Gravado</span><span>RD$ 288.14</span></div>
+            <div><span>Exento</span><span>RD$ 51.86</span></div>
+            <div><span>ITBIS</span><span>RD$ 51.86</span></div>
+            <div class="t"><span>Total</span><span>RD$ 340.00</span></div>
+          </div>
+          <p class="hint">The sale records the full invoice total. Not a payment.</p>
+        </div>
+      </div>
+      <!-- Zone 3: calculator (cash + keypad), beside totals on wide screens -->
+      <div class="panel">
+        <h2>Cobro en efectivo</h2>
+        <span class="badge">Cash (Consumidor Final)</span>
+        <input class="cash" value="0.00" aria-label="Efectivo recibido">
+        <div class="quick">
+          <button>Efect</button><button>RD$100</button><button>RD$200</button><button>RD$500</button><button>RD$1,000</button><button>RD$2,000</button><button>RD$5,000</button>
+        </div>
+        <div class="keypad">
+          <button>7</button><button>8</button><button>9</button><button>4</button><button>5</button><button>6</button>
+          <button>1</button><button>2</button><button>3</button><button>0</button><button>.</button><button>⌫</button>
+        </div>
+        <p class="hint">Cambio: RD$ 0.00</p>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
