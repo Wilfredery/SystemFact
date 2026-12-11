@@ -72,7 +72,7 @@ export default async function ReportesPage({ searchParams }: PageProps) {
   const seleccion = seleccionDesdeSearchParams(await searchParams);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-10">
+    <main className="w-full px-6 py-10 xl:px-10">
       <h1 className="mb-1 text-2xl font-semibold text-ink">
         Reportes
       </h1>

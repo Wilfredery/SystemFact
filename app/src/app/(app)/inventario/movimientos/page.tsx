@@ -65,7 +65,7 @@ export default async function InventarioMovimientosPage({
 
   if (!(await puedeVerHistorial())) {
     return (
-      <main className="mx-auto w-full max-w-6xl px-6 py-10">
+      <main className="w-full px-6 py-10 xl:px-10">
         <div className="flex flex-col items-start gap-4">
           <p role="alert" className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">
             No tiene permisos para ver el historial de movimientos.
@@ -105,7 +105,7 @@ export default async function InventarioMovimientosPage({
     : { ok: false, message: resultado.error.message };
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-6 py-10">
+    <main className="w-full px-6 py-10 xl:px-10">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold text-ink">
           Historial de movimientos

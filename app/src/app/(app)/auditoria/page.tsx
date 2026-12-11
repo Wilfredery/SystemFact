@@ -46,7 +46,7 @@ export default async function AuditoriaPage({ searchParams }: PageProps) {
   const resultado = await consultarAuditoriaAction(filtro);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-6 py-10">
+    <main className="w-full px-6 py-10 xl:px-10">
       <div className="mb-1 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-semibold text-ink">Auditoría</h1>
         <span className="rounded-md bg-warn-bg px-2 py-0.5 text-xs font-medium text-warn">

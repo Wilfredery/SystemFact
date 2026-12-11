@@ -53,6 +53,25 @@ function authenticatedRoutePatterns(dir: string = APP_ROUTES_DIR): string[] {
 
 const pool = openDb();
 
+/**
+ * List/table screens that must render FULL-WIDTH (fluid-layout S5): the caps on
+ * these routes shipped the dead-space bug on 1920 monitors (measured 2026-12-11:
+ * 896–1152px of content on a ~1856px area). Document/form views keep their
+ * intentional reading caps and stay out of this set.
+ */
+const RUTAS_FLUIDAS = new Set([
+  "/compras",
+  "/inventario",
+  "/inventario/movimientos",
+  "/productos",
+  "/proveedores",
+  "/caja",
+  "/clientes",
+  "/administracion",
+  "/reportes",
+  "/auditoria",
+]);
+
 test.afterAll(async () => {
   await pool.end();
 });
@@ -119,6 +138,19 @@ test.describe("CSP across the authenticated pages (S5/S7)", () => {
       // same invariant on the pages it walks.
       const mainCount = await page.locator("main").count();
       expect(mainCount, `${pattern} must render its <main> (an empty hydrated root = black screen)`).toBeGreaterThan(0);
+      // FLUID-WIDTH assertion (fluid-layout, odd/tasks/fluid-layout.md S5): list
+      // and table screens use the available width — a re-introduced max-w cap
+      // (the dead-space bug the owner flagged on 1920 monitors) fails here.
+      // Document/form views (facturas, recibos, ajuste, the terms page) keep
+      // their intentional reading caps and are NOT in this set.
+      const ruta = new URL(page.url()).pathname;
+      if (RUTAS_FLUIDAS.has(ruta)) {
+        const maxW = await page
+          .locator("main")
+          .first()
+          .evaluate((el) => getComputedStyle(el).maxWidth);
+        expect(maxW, `${pattern} is a list screen and must render FULL-WIDTH (got max-width: ${maxW})`).toBe("none");
+      }
       visited.push(url);
       for (const violation of violations.slice(before)) {
         findings.push(`${url}: ${describeViolation(violation)}`);
