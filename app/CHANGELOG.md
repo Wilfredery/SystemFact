@@ -1,3 +1,9 @@
+## [0.61.1](https://github.com/Wilfredery/SystemFact/compare/v0.61.0...v0.61.1) (2026-12-11)
+
+### Bug Fixes
+
+* **ui:** the /cobros route wrapper still carried max-w-4xl after v0.61.0 (the page-file change was silently dropped from that PR add), re-capping the fluid board at 896px on big monitors — the dead-space bug survived its own fix. The route now renders the screen bare (the screen owns the fluid <main>); a route-shell test pins the contract so a wrapper cap cannot ship again.
+
 ## [0.61.0](https://github.com/Wilfredery/SystemFact/compare/v0.60.1...v0.61.0) (2026-12-11)
 
 ### Features
