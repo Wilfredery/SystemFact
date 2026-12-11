@@ -12,6 +12,7 @@ import {
   type CancelacionErrorCode,
 } from "../domain/errores-cancelacion";
 import {
+  buscarSuscripcionAbiertaEnTx,
   leerUltimaSolicitudCancelacionEnTx,
   registrarAuditoriaCancelacionEnTx,
   registrarSolicitudCancelacionEnTx,
@@ -34,8 +35,20 @@ export async function retirarCancelacionEnTx(
   ctx: TenantCtx,
   ahora: Date = new Date(),
 ): Promise<ResultadoRetirarCancelacion> {
+  const abierta = await buscarSuscripcionAbiertaEnTx(tx, ctx.empresaId);
+  // Invariant, not a business case: every company has an open ledger row since PR1
+  // (provisioning). Fail closed without writing.
+  if (abierta === null) return buildError("SUSCRIPCION_NO_ENCONTRADA");
+
   const ultima = await leerUltimaSolicitudCancelacionEnTx(tx, ctx.empresaId);
   if (ultima === null || ultima.tipo !== "SOLICITUD") {
+    return buildError("CANCELACION_NO_PROGRAMADA");
+  }
+  // Same row-lifetime rule as solicitarCancelacion (Judgment Day round-2 NEW-1): a
+  // request governs only within the CURRENT ledger row's lifetime — a renewal opens a
+  // fresh ACTIVA row that supersedes the old request, so there is nothing left to
+  // withdraw (withdrawing it would be a no-op with a misleading RETIRO row).
+  if (ultima.fechaSolicitada.getTime() < abierta.inicio.getTime()) {
     return buildError("CANCELACION_NO_PROGRAMADA");
   }
   if (ultima.efectivoDesde.getTime() <= ahora.getTime()) {
