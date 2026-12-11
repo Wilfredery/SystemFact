@@ -5,11 +5,13 @@
 
 import { retirarCancelacionEnTx } from "./retirar-cancelacion";
 import {
+  buscarSuscripcionAbiertaEnTx,
   leerUltimaSolicitudCancelacionEnTx,
   registrarSolicitudCancelacionEnTx,
 } from "../infrastructure/suscripcion-repository";
 
 jest.mock("../infrastructure/suscripcion-repository", () => ({
+  buscarSuscripcionAbiertaEnTx: jest.fn(),
   leerUltimaSolicitudCancelacionEnTx: jest.fn(),
   registrarSolicitudCancelacionEnTx: jest.fn(),
   registrarAuditoriaCancelacionEnTx: jest.fn(),
@@ -21,6 +23,13 @@ const ahora = new Date("2026-12-15T00:00:00.000Z");
 beforeEach(() => {
   jest.clearAllMocks();
   (registrarSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue(11);
+  // Invariant default: an open ACTIVA row opened before the request below.
+  (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue({
+    id: 2,
+    estado: "ACTIVA",
+    inicio: new Date("2026-12-01T00:00:00.000Z"),
+    fin: new Date("2027-01-01T00:00:00.000Z"),
+  });
 });
 
 describe("retirarCancelacionEnTx", () => {
@@ -63,6 +72,31 @@ describe("retirarCancelacionEnTx", () => {
       efectivoDesde: new Date("2026-12-12T00:00:00.000Z"),
     });
     const r = await retirarCancelacionEnTx({} as never, ctx, ahora);
+    expect(r).toEqual({
+      ok: false,
+      code: "CANCELACION_NO_PROGRAMADA",
+      message: "No tienes una cancelación programada.",
+    });
+    expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request superseded by a renewal (stale: fechaSolicitada < current row inicio)", async () => {
+    // Judgment Day round-2 NEW-1: the webhook opened a fresh ACTIVA row after the
+    // request; the stale request no longer governs, so there is nothing to withdraw.
+    (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue({
+      id: 3,
+      estado: "ACTIVA",
+      inicio: new Date("2026-12-12T00:00:00.000Z"),
+      fin: null,
+    });
+    (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue({
+      id: 5,
+      tipo: "SOLICITUD",
+      fechaSolicitada: new Date("2026-12-10T00:00:00.000Z"),
+      efectivoDesde: new Date("2026-12-27T04:00:00.000Z"),
+    });
+    const r = await retirarCancelacionEnTx({} as never, ctx, ahora);
+
     expect(r).toEqual({
       ok: false,
       code: "CANCELACION_NO_PROGRAMADA",
