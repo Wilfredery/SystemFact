@@ -1,3 +1,9 @@
+## [0.55.1](https://github.com/Wilfredery/SystemFact/compare/v0.55.0...v0.55.1) (2026-12-11)
+
+### Bug Fixes
+
+* **suscripciones:** /suscripcion renders inside `<main>` so the session smoke heading assertion works (PR2 follow-up; caught by the production smoke coverage guard).
+
 ## [0.55.0](https://github.com/Wilfredery/SystemFact/compare/v0.54.0...v0.55.0) (2026-12-11)
 
 ### Features

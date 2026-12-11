@@ -40,12 +40,12 @@ export default async function SuscripcionPage() {
   const resultado = await leerSuscripcionAction();
   if (!resultado.ok) {
     return (
-      <div className="flex flex-1 flex-col p-6">
+      <main className="flex flex-1 flex-col p-6">
         <h1 className="text-xl font-semibold text-ink">Suscripción</h1>
         <p role="alert" data-code={resultado.error.code} className="mt-4 rounded-md bg-danger/10 px-4 py-3 text-sm text-danger">
           {resultado.error.message}
         </p>
-      </div>
+      </main>
     );
   }
 
@@ -70,7 +70,7 @@ export default async function SuscripcionPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col">
+    <main className="flex flex-1 flex-col">
       <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-sm font-bold text-accent-fg">
@@ -137,6 +137,6 @@ export default async function SuscripcionPage() {
           </div>
         </section>
       </div>
-    </div>
+    </main>
   );
 }
