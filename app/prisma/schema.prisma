@@ -902,6 +902,9 @@ model SolicitudCancelacion {
   empresaId       Int
   fechaSolicitada DateTime @default(now()) @db.Timestamptz(6)
   efectivoDesde   DateTime @db.Timestamptz(6)
+  // 'SOLICITUD' | 'RETIRO' (D5: withdrawal = new ledger row, never an edit; the
+  // repository reads the LATEST row, so a RETIRO row nullifies the pending request)
+  tipo            String   @default("SOLICITUD") @db.VarChar(12)
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
