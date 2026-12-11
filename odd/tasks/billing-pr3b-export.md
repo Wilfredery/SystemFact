@@ -67,3 +67,27 @@ owner-approved billing chain; one PR at a time, master at v0.56.0.
   PR4 = cancellation + purge; PR5 = legal 1.4 before PR4 deploy.
 - L3: Exploration delegated (2 rounds, gentle-ai-explore): route/zip/RLS conventions
   and repository inventory recorded above in Specs; zip dependency chosen = fflate.
+- L4: Judgment Day round 1 over fd2e9d4+c0d1a39 (2026-12-11). Judge B: PASS with
+  2 MODERATE (audit values bypass the proyectarCambioAuditoria allowlist; no test
+  pins the repository where clauses) + 5 MINOR. Judge A: FAIL with 1 SEVERE — the
+  bootstrap-only EVENTO_PADDLE select policy made the tenant read return [] silently
+  under RLS — plus MODERATEs (export incomplete for its stated purpose; unmapped
+  Paddle events silently excluded) and MINORs (zip inside the tx; raw invariant
+  throw; unbounded sucursales findMany; weak route-test fixture). Merged fixes:
+  migration 20261211020000_evento_paddle_export (tenant-scoped select policy, own
+  commit) + real-RLS integration test; 4 new capped datasets (detallesVenta,
+  notasCredito, notasDebito, inventario); audit rows now export the allowlisted
+  projection only; ZIP built after the tx closes; typed 500 EXPORTACION_FALLIDA +
+  dedicated EXPORTAR_DATOS_NO_AUTORIZADO 403; ROLES_ADMIN_ONLY hoisted to
+  tenant/http/shared (cliente re-exports); repository where-clause unit tests; full
+  -shape route fixture (every ZIP entry parsed). DOCUMENTED NARROWING (accepted
+  instead of a fix): EVENTO_PADDLE rows with empresaId NULL are bootstrap-only and
+  never appear in a tenant export (unattributable events are operator-visible only);
+  sucursales uncapped by design (a company has a handful of branches; silently
+  trimming them without a truncado flag would corrupt the snapshot).
+- L5: Environmental incident during integration (diagnosed separately per the
+  incident rule): systemfact_test had drifted (tables owned by postgres, harness
+  role it_migrator lacking TRUNCATE). Repaired with the repo's own idempotent
+  provision-integration-db.sql + re-GRANT TRUNCATE; the new migration was applied to
+  systemfact_test by psql with _prisma_migrations bookkeeping (prisma CLI points at
+  the dev DB; CI applies migrations itself).

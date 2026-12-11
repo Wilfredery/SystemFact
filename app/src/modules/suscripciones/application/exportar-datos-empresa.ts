@@ -23,10 +23,14 @@ import {
   clientesParaExportarEnEmpresa,
   cobrosParaExportarEnEmpresa,
   comprasParaExportarEnEmpresa,
+  detallesVentaParaExportarEnEmpresa,
   empresaParaExportarEnEmpresa,
   eventosPaddleParaExportarEnEmpresa,
   facturasParaExportarEnEmpresa,
+  inventarioParaExportarEnEmpresa,
   movimientosParaExportarEnEmpresa,
+  notasCreditoParaExportarEnEmpresa,
+  notasDebitoParaExportarEnEmpresa,
   productosParaExportarEnEmpresa,
   proveedoresParaExportarEnEmpresa,
   sucursalesParaExportarEnEmpresa,
@@ -63,15 +67,22 @@ export async function exportarDatosEmpresa(
       categoriasParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
     ]);
 
-  const [ventas, facturas, cobros, compras, movimientos, auditoria] =
+  const [ventas, detallesVenta, facturas, notasCredito, notasDebito, inventario] =
     await Promise.all([
       ventasParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+      detallesVentaParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
       facturasParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
-      cobrosParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
-      comprasParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
-      movimientosParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
-      auditoriaParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+      notasCreditoParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+      notasDebitoParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+      inventarioParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
     ]);
+
+  const [cobros, compras, movimientos, auditoria] = await Promise.all([
+    cobrosParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+    comprasParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+    movimientosParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+    auditoriaParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
+  ]);
 
   const [suscripciones, eventosPaddle] = await Promise.all([
     suscripcionesParaExportarEnEmpresa(tx, ctx.empresaId, limite + 1),
@@ -85,7 +96,11 @@ export async function exportarDatosEmpresa(
     productos: recortar(productos, limite),
     categorias: recortar(categorias, limite),
     ventas: recortar(ventas, limite),
+    detallesVenta: recortar(detallesVenta, limite),
     facturas: recortar(facturas, limite),
+    notasCredito: recortar(notasCredito, limite),
+    notasDebito: recortar(notasDebito, limite),
+    inventario: recortar(inventario, limite),
     cobros: recortar(cobros, limite),
     compras: recortar(compras, limite),
     movimientosInventario: recortar(movimientos, limite),
@@ -120,7 +135,11 @@ export async function exportarDatosEmpresa(
       productos: recortes.productos.filas,
       categorias: recortes.categorias.filas,
       ventas: recortes.ventas.filas,
+      detallesVenta: recortes.detallesVenta.filas,
       facturas: recortes.facturas.filas,
+      notasCredito: recortes.notasCredito.filas,
+      notasDebito: recortes.notasDebito.filas,
+      inventario: recortes.inventario.filas,
       cobros: recortes.cobros.filas,
       compras: recortes.compras.filas,
       movimientosInventario: recortes.movimientosInventario.filas,

@@ -22,7 +22,11 @@ jest.mock("../infrastructure/exportar-empresa-repository", () => ({
   productosParaExportarEnEmpresa: jest.fn(),
   categoriasParaExportarEnEmpresa: jest.fn(),
   ventasParaExportarEnEmpresa: jest.fn(),
+  detallesVentaParaExportarEnEmpresa: jest.fn(),
   facturasParaExportarEnEmpresa: jest.fn(),
+  notasCreditoParaExportarEnEmpresa: jest.fn(),
+  notasDebitoParaExportarEnEmpresa: jest.fn(),
+  inventarioParaExportarEnEmpresa: jest.fn(),
   cobrosParaExportarEnEmpresa: jest.fn(),
   comprasParaExportarEnEmpresa: jest.fn(),
   movimientosParaExportarEnEmpresa: jest.fn(),
@@ -40,7 +44,11 @@ const CAPPED = [
   "productosParaExportarEnEmpresa",
   "categoriasParaExportarEnEmpresa",
   "ventasParaExportarEnEmpresa",
+  "detallesVentaParaExportarEnEmpresa",
   "facturasParaExportarEnEmpresa",
+  "notasCreditoParaExportarEnEmpresa",
+  "notasDebitoParaExportarEnEmpresa",
+  "inventarioParaExportarEnEmpresa",
   "cobrosParaExportarEnEmpresa",
   "comprasParaExportarEnEmpresa",
   "movimientosParaExportarEnEmpresa",
@@ -96,6 +104,7 @@ describe("exportarDatosEmpresa", () => {
     expect(r.manifest.limitePorDataset).toBe(LIMITE_EXPORTACION_EMPRESA);
     expect(r.manifest.truncado.clientes).toBe(false);
     expect(r.manifest.conteos.clientes).toBe(2);
+    expect(Object.keys(r.manifest.truncado)).toHaveLength(CAPPED.length);
     expect(r.datasets.empresa).toEqual(empresa);
   });
 

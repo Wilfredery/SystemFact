@@ -4,19 +4,30 @@
  * of the RLS GUCs set by `withTenantTransaction`), projects an explicit `select` and
  * orders newest-first, so a capped export keeps the newest rows. Rows are serialized
  * to the domain export DTOs here: money as fixed-point strings, dates as UTC ISO-8601.
+ *
+ * Capping: every tenant-owned *dataset* is capped (`take`); `empresa` is a single row
+ * and `sucursales` are uncapped by design — a company has a handful of branches, and
+ * silently trimming them (no truncado flag) would corrupt the snapshot.
+ *
+ * Audit values NEVER leave the repository raw: they go through the auditoria module's
+ * hard allowlist (`proyectarCambioAuditoria`), exactly like the audit screen.
  */
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { proyectarCambioAuditoria } from "@/modules/auditoria/domain/auditoria";
 import {
   type FilaAuditoriaExportada,
   type FilaCategoriaExportada,
   type FilaClienteExportada,
   type FilaCobroExportada,
   type FilaCompraExportada,
+  type FilaDetalleVentaExportada,
   type FilaEmpresaExportada,
   type FilaEventoPaddleExportada,
   type FilaFacturaExportada,
+  type FilaInventarioExportada,
   type FilaMovimientoExportada,
+  type FilaNotaExportada,
   type FilaProductoExportada,
   type FilaProveedorExportada,
   type FilaSucursalExportada,
@@ -31,6 +42,34 @@ function din(d: { toFixed: (n: number) => string }): string {
 
 function dinOpcional(d: { toFixed: (n: number) => string } | null): string | null {
   return d === null ? null : d.toFixed(2);
+}
+
+function aFilaNotaExportada(n: {
+  id: number;
+  facturaOriginalId: number;
+  sucursalId: number;
+  clienteId: number;
+  usuarioId: number;
+  ncf: string;
+  estado: string;
+  motivo: string;
+  monto: { toFixed: (n: number) => string };
+  itbis: { toFixed: (n: number) => string };
+  fechaEmision: Date;
+}): FilaNotaExportada {
+  return {
+    id: n.id,
+    facturaOriginalId: n.facturaOriginalId,
+    sucursalId: n.sucursalId,
+    clienteId: n.clienteId,
+    usuarioId: n.usuarioId,
+    ncf: n.ncf,
+    estado: n.estado,
+    motivo: n.motivo,
+    monto: din(n.monto),
+    itbis: din(n.itbis),
+    fechaEmision: n.fechaEmision.toISOString(),
+  };
 }
 
 export async function empresaParaExportarEnEmpresa(
@@ -71,6 +110,7 @@ export async function empresaParaExportarEnEmpresa(
   };
 }
 
+// Uncapped by design: see the file header (bounded by business reality, no truncado flag).
 export async function sucursalesParaExportarEnEmpresa(
   tx: PrismaTx,
   empresaId: number,
@@ -258,6 +298,115 @@ export async function categoriasParaExportarEnEmpresa(
     nombre: c.nombre,
     activa: c.activa,
     creadoEn: c.createdAt.toISOString(),
+  }));
+}
+
+export async function detallesVentaParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  take: number,
+): Promise<FilaDetalleVentaExportada[]> {
+  const rows = await tx.detalleVenta.findMany({
+    where: { venta: { empresaId } },
+    select: {
+      id: true,
+      ventaId: true,
+      productoId: true,
+      cantidad: true,
+      precioUnitario: true,
+      descuentoLinea: true,
+      descuentoTipo: true,
+      tasaItbis: true,
+      itbisLinea: true,
+      subtotalLinea: true,
+    },
+    orderBy: [{ id: "desc" }],
+    take,
+  });
+  return rows.map((d) => ({
+    id: d.id,
+    ventaId: d.ventaId,
+    productoId: d.productoId,
+    cantidad: d.cantidad.toFixed(3),
+    precioUnitario: din(d.precioUnitario),
+    descuentoLinea: din(d.descuentoLinea),
+    descuentoTipo: d.descuentoTipo,
+    tasaItbis: din(d.tasaItbis),
+    itbisLinea: din(d.itbisLinea),
+    subtotalLinea: din(d.subtotalLinea),
+  }));
+}
+
+export async function notasCreditoParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  take: number,
+): Promise<FilaNotaExportada[]> {
+  const rows = await tx.notaCredito.findMany({
+    where: { empresaId },
+    select: {
+      id: true,
+      facturaOriginalId: true,
+      sucursalId: true,
+      clienteId: true,
+      usuarioId: true,
+      ncf: true,
+      estado: true,
+      motivo: true,
+      monto: true,
+      itbis: true,
+      fechaEmision: true,
+    },
+    orderBy: [{ fechaEmision: "desc" }, { id: "desc" }],
+    take,
+  });
+  return rows.map(aFilaNotaExportada);
+}
+
+export async function notasDebitoParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  take: number,
+): Promise<FilaNotaExportada[]> {
+  const rows = await tx.notaDebito.findMany({
+    where: { empresaId },
+    select: {
+      id: true,
+      facturaOriginalId: true,
+      sucursalId: true,
+      clienteId: true,
+      usuarioId: true,
+      ncf: true,
+      estado: true,
+      motivo: true,
+      monto: true,
+      itbis: true,
+      fechaEmision: true,
+    },
+    orderBy: [{ fechaEmision: "desc" }, { id: "desc" }],
+    take,
+  });
+  return rows.map(aFilaNotaExportada);
+}
+
+/** Current stock per branch (the movement trail is exported separately). */
+export async function inventarioParaExportarEnEmpresa(
+  tx: PrismaTx,
+  empresaId: number,
+  take: number,
+): Promise<FilaInventarioExportada[]> {
+  const rows = await tx.inventario.findMany({
+    where: { sucursal: { empresaId } },
+    select: { id: true, sucursalId: true, productoId: true, cantidad: true, updatedAt: true },
+    orderBy: [{ id: "desc" }],
+    take,
+  });
+  return rows.map((i) => ({
+    id: i.id,
+    sucursalId: i.sucursalId,
+    productoId: i.productoId,
+    cantidad: i.cantidad.toFixed(3),
+    actualizadoEn: i.updatedAt.toISOString(),
   }));
 }
 
@@ -498,8 +647,13 @@ export async function auditoriaParaExportarEnEmpresa(
     accion: a.accion,
     entidad: a.entidad,
     idEntidad: a.idEntidad,
-    valorAnterior: a.valorAnterior,
-    valorNuevo: a.valorNuevo,
+    // Hard allowlist, same as the audit screen: raw values never leave here.
+    cambio: proyectarCambioAuditoria({
+      entidad: a.entidad,
+      accion: a.accion,
+      valorAnterior: a.valorAnterior,
+      valorNuevo: a.valorNuevo,
+    }),
     motivo: a.motivo,
   }));
 }
