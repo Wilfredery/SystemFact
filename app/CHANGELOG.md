@@ -1,4 +1,4 @@
-## [0.60.2](https://github.com/Wilfredery/SystemFact/compare/v0.60.1...v0.60.2) (2026-12-11)
+## [0.61.0](https://github.com/Wilfredery/SystemFact/compare/v0.60.1...v0.61.0) (2026-12-11)
 
 ### Features
 
