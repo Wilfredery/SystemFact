@@ -1,9 +1,9 @@
 "use server";
 
-import { Prisma } from "@/generated/prisma/client";
 import { createClient } from "@/lib/supabase/client";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { getCurrentTenantContext } from "@/modules/tenant/infrastructure/tenant-runtime";
+import { decimalDesdeTexto, decimalNuloDesdeTexto } from "../infrastructure/decimal";
 import { crearProducto } from "../application/crear-producto";
 import { actualizarProducto } from "../application/actualizar-producto";
 import { desactivarProducto } from "../application/desactivar-producto";
@@ -70,7 +70,7 @@ export async function crearProductoAction(
       nombre: parsed.nombre,
       descripcion: parsed.descripcion,
       unidadMedida: parsed.unidadMedida,
-      precioVenta: new Prisma.Decimal(parsed.precioVenta),
+      precioVenta: decimalDesdeTexto(parsed.precioVenta),
       itbisTasa: parsed.itbisTasa,
       // The screen does not expose the ITBIS validity window: a creation starts
       // its window now. An explicit date from another caller still wins.
@@ -84,7 +84,7 @@ export async function crearProductoAction(
     }
 
     return ok({ id: result.producto.id, codigo: result.producto.codigo });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 // Same session-before-wrapper convention as the other actions: zod + tenant
@@ -131,14 +131,14 @@ export async function actualizarProductoAction(
         ? { unidadMedida: parsed.unidadMedida }
         : {}),
       ...(parsed.precioVenta !== undefined
-        ? { precioVenta: new Prisma.Decimal(parsed.precioVenta) }
+        ? { precioVenta: decimalDesdeTexto(parsed.precioVenta) }
         : {}),
       ...(parsed.margenPorcentaje !== undefined
         ? {
             margenPorcentaje:
               parsed.margenPorcentaje === null
                 ? null
-                : new Prisma.Decimal(parsed.margenPorcentaje),
+                : decimalNuloDesdeTexto(parsed.margenPorcentaje),
           }
         : {}),
       ...(parsed.itbisTasa !== undefined
@@ -164,7 +164,7 @@ export async function actualizarProductoAction(
     }
 
     return ok({ id: result.producto.id, version: result.version });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 // Thin deactivation adapter: Admin-only, then the explicit reference guard
@@ -201,5 +201,5 @@ export async function desactivarProductoAction(
     }
 
     return ok({ id: result.productoId });
-  });
+  }, { suscripcion: "verificar" });
 }

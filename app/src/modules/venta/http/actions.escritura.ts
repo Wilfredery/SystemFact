@@ -42,7 +42,7 @@ export async function crearVentaAction(
     const result = await crearVenta(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data, result.warnings);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function actualizarVentaAction(
@@ -62,7 +62,7 @@ export async function actualizarVentaAction(
     const result = await actualizarVenta(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data, result.warnings);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function cancelarVentaAction(
@@ -83,7 +83,7 @@ export async function cancelarVentaAction(
       const result = await cancelarVenta(tx, ctx, parsed.data);
       if (!result.ok) return fail(result.code, result.message);
       return ok(result.data);
-    });
+    }, { suscripcion: "verificar" });
   } catch (err) {
     // A confirmed-cancel ceiling rejection is thrown after the guarded flip so
     // the transaction rolls back; only then surface its stable typed result.
@@ -148,5 +148,5 @@ export async function confirmarVentaAction(
           ? result.warnings[0].code
           : null,
     });
-  });
+  }, { suscripcion: "verificar" });
 }

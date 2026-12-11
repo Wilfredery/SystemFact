@@ -70,7 +70,7 @@ export async function consultarSaldoCxcAction(
     });
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -101,7 +101,7 @@ export async function consultarEstadoDeCuentaAction(
     const result = await consultarSaldoCxC(tx, ctx);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -135,7 +135,7 @@ export async function obtenerDetalleCxcAction(
     const result = await consultarDetalleCxc(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -167,5 +167,5 @@ export async function consultarReciboAction(
     const result = await consultarRecibo(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }

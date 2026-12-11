@@ -67,7 +67,7 @@ export async function crearProveedorAction(
       nombre: result.data.nombre,
       version: result.data.version,
     });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 // Same session-before-wrapper convention: zod + tenant ctx + role check gate
@@ -105,7 +105,7 @@ export async function actualizarProveedorAction(
     }
 
     return ok({ id: result.data.id, version: result.data.version });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 // Thin deactivation adapter: Admin-only, then the non-cancelled-purchase
@@ -145,5 +145,5 @@ export async function desactivarProveedorAction(
     }
 
     return ok({ id: result.data.id });
-  });
+  }, { suscripcion: "verificar" });
 }

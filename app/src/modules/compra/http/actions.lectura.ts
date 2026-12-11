@@ -79,7 +79,7 @@ export async function listarComprasAction(
       total: result.data.total,
       page: result.data.page,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 export async function obtenerCompraAction(
@@ -157,7 +157,7 @@ export async function obtenerCompraAction(
         subtotalLinea: l.subtotalLinea,
       })),
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -182,5 +182,5 @@ export async function obtenerPermisosCompraAction(): Promise<
       ROLES_GESTION_COMPRAS,
     );
     return ok({ puedeGestionar });
-  });
+  }, { suscripcion: "omitir" });
 }

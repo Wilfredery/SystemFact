@@ -49,7 +49,7 @@ export async function registrarCobroAction(
     const result = await registrarCobro(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }
 
 export async function registrarReembolsoAction(
@@ -76,5 +76,5 @@ export async function registrarReembolsoAction(
     const result = await registrarReembolso(tx, ctx, parsed.data);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
-  });
+  }, { suscripcion: "verificar" });
 }

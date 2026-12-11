@@ -70,5 +70,5 @@ export async function listarCategoriasAction(
       total: result.data.total,
       page: result.data.page,
     });
-  });
+  }, { suscripcion: "omitir" });
 }

@@ -1,4 +1,5 @@
 import { rule as serverActionMustWrapTenant } from "./rules/server-action-must-wrap-tenant.ts";
+import { rule as suscripcionGateEnforcement } from "./rules/suscripcion-gate-enforcement.ts";
 
 const plugin = {
   meta: {
@@ -7,6 +8,7 @@ const plugin = {
   },
   rules: {
     "server-action-must-wrap-tenant": serverActionMustWrapTenant,
+    "suscripcion-gate-enforcement": suscripcionGateEnforcement,
   },
 };
 
@@ -18,6 +20,7 @@ const recommended = {
   plugins: { systemfact: plugin },
   rules: {
     "systemfact/server-action-must-wrap-tenant": "error",
+    "systemfact/suscripcion-gate-enforcement": "error",
   },
 };
 

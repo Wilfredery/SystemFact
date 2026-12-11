@@ -97,7 +97,7 @@ export async function listarProductosAction(
       total: result.data.total,
       page: result.data.page,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -141,7 +141,7 @@ export async function consultarProductosAction(
       return error(result.code, result.message);
     }
     return ok(result.data);
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -199,7 +199,7 @@ export async function obtenerProductoPorIdAction(
       return error(result.code, result.message);
     }
     return ok({ ...result.producto, precioSugerido: result.precioSugerido });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -224,5 +224,5 @@ export async function obtenerPermisosProductoAction(): Promise<
       ROLES_GESTION_PRODUCTOS,
     );
     return ok({ puedeGestionar });
-  });
+  }, { suscripcion: "omitir" });
 }

@@ -1,3 +1,9 @@
+## [0.56.0](https://github.com/Wilfredery/SystemFact/compare/v0.55.1...v0.56.0) (2026-12-11)
+
+### Features
+
+* **suscripciones:** the subscription enforcement gate (billing PR3a) — withTenantTransaction gained the explicit suscripcion decision on all 75 action call sites (verificar on writes, omitir on reads); gate dormant until FECHA_INICIO_FACTURACION, fail-closed once activated; new local ESLint rule enforces the explicit decision everywhere. No tenant-visible change until the owner activates.
+
 ## [0.55.1](https://github.com/Wilfredery/SystemFact/compare/v0.55.0...v0.55.1) (2026-12-11)
 
 ### Bug Fixes

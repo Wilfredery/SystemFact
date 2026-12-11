@@ -66,7 +66,7 @@ export async function crearCategoriaAction(
       nombre: result.data.nombre,
       version: result.data.version,
     });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /**
@@ -104,7 +104,7 @@ export async function actualizarCategoriaAction(
     }
 
     return ok({ id: result.data.id, version: result.data.version });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /**
@@ -145,5 +145,5 @@ export async function desactivarCategoriaAction(
     }
 
     return ok({ id: result.data.id });
-  });
+  }, { suscripcion: "verificar" });
 }

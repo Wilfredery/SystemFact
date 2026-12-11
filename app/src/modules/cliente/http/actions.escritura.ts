@@ -83,7 +83,7 @@ export async function crearClienteAction(
     const result = await crearCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(toDto(result.data));
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /**
@@ -133,7 +133,7 @@ export async function actualizarClienteAction(
     const result = await actualizarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(toDto(result.data));
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Guarded soft deactivation. Administrador-only; CF-protection, ventas guard
@@ -165,7 +165,7 @@ export async function desactivarClienteAction(
     const result = await desactivarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok({ id: result.data.id });
-  });
+  }, { suscripcion: "verificar" });
 }
 
 /** Ley 172-13 anonymization. Administrador-only, enforced here inside the
@@ -198,5 +198,8 @@ export async function anonimizarClienteAction(
     const result = await anonimizarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok(result.data);
-  });
+    // { suscripcion: "omitir" } by design (v4 D4): anonymization is a Ley 172-13 data
+    // right, ALWAYS allowed even when the subscription is expired — never a
+    // money/inventory/NCF write. Verified deliberate, billing PR3a.
+  }, { suscripcion: "omitir" });
 }

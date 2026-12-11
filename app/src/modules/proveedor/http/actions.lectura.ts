@@ -75,7 +75,7 @@ export async function listarProveedoresAction(
       total: result.data.total,
       page: result.data.page,
     });
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -113,7 +113,7 @@ export async function obtenerProveedorAction(
       return error(result.code, result.message);
     }
     return ok(toDetalleDto(result.data));
-  });
+  }, { suscripcion: "omitir" });
 }
 
 /**
@@ -139,5 +139,5 @@ export async function obtenerPermisosProveedorAction(): Promise<
       ROLES_GESTION_PROVEEDORES,
     );
     return ok({ puedeGestionar });
-  });
+  }, { suscripcion: "omitir" });
 }
