@@ -1,3 +1,9 @@
+## [0.59.2](https://github.com/Wilfredery/SystemFact/compare/v0.59.1...v0.59.2) (2026-12-11)
+
+### Miscellaneous
+
+* **ci:** retire the parked release-please workflow (removed 2026-12-11; its stale auto-release PRs keep reopening) and clean the stale references in ci.yml comments and AGENTS.md — manual versioning remains the version of record.
+
 ## [0.59.1](https://github.com/Wilfredery/SystemFact/compare/v0.59.0...v0.59.1) (2026-12-11)
 
 ### Bug Fixes

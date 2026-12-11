@@ -179,10 +179,11 @@ These rules derive from the canonical engineering constitution in the project do
   production-scope advisory blocks the merge and names the advisory plus the patched version. That
   is the protection against "a vulnerability in the future", not an automatic bump.
 
-### Versioning — human-driven (2026-09-15; release-please automatic tagging is PARKED)
-- Release-please automatic tagging is parked permanently: its output (`.github/workflows/
-  release-please.yml`) is informational only. Manual versioning is the version of record.
-  Never debug release-please unless the user explicitly re-opens that effort.
+### Versioning — human-driven (2026-09-15; release-please RETIRED 2026-12-11)
+- Release-please automatic tagging was parked permanently on 2026-09-15 and its
+  workflow (`.github/workflows/release-please.yml`) was REMOVED on 2026-12-11 (noise
+  auto-release PRs kept reopening; manual versioning is the version of record).
+  Do not reintroduce automatic release tooling unless the user explicitly asks.
 - Protocol: user merges a feature/fix PR and notifies the agent → user creates the
   annotated `vX.Y.Z` tag + GitHub Release on the release commit (compare notes like
   v0.11.2–v0.11.5), OR the agent opens a `chore: release X.Y.Z` PR to squash-merge.
@@ -212,8 +213,8 @@ These rules derive from the canonical engineering constitution in the project do
   BOM (EF BB BF) that breaks Node JSON parsers in CI (root cause of the PR #59 CI break).
   Write with `[IO.File]::WriteAllText/WriteAllBytes` using `UTF8Encoding($false)`, or verify
   `bytes[0] -ne 0xEF` after writing. Sonar TS sensors tolerate the BOM; Node tooling does not.
-- **Any hand-made release PR merges with "Squash and merge", NEVER "Create a merge commit"** —
-  release-please detects the merged release PR by the pushed commit's message.
+- **Any hand-made release PR merges with "Squash and merge", NEVER "Create a merge commit"**
+  — keeps one release commit per release PR, the convention since the release-please era.
 - Historical release-please diagnosis, silent-run escape hatches, and root-cause notes
   (PRs #27–#42): `docs/release-please-historia.md`.
 
