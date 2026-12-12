@@ -26,6 +26,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -43,6 +45,8 @@ const TH = CLASE_TABLA_TH;
 const TH_R = CLASE_TABLA_TH_R;
 const TD = CLASE_TABLA_TD;
 const TD_R = CLASE_TABLA_TD_R;
+const TH_FIJA = CLASE_TABLA_PRIMERA_CELDA;
+const TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const ENLACE =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink";
 
@@ -81,7 +85,8 @@ export function CxpPanel({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className={TH}>Documento</th>
+                {/* The document id is the row identity, so it stays pinned (T2 step B). */}
+                <th scope="col" className={`${TH} ${TH_FIJA}`}>Documento</th>
                 <th scope="col" className={TH}>Proveedor</th>
                 <th scope="col" className={TH}>Fecha</th>
                 <th scope="col" className={TH}>Sucursal</th>
@@ -98,7 +103,7 @@ export function CxpPanel({
                   data-testid={`cxp-fila-${f.compraId}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <td className={`${TD} font-mono text-xs`}>{f.compraId}</td>
+                  <td className={`${TD} ${TD_FIJA} font-mono text-xs`}>{f.compraId}</td>
                   <td className={`${TD} font-medium text-ink`}>
                     {f.proveedorNombre}
                   </td>

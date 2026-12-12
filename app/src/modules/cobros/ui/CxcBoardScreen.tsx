@@ -83,6 +83,8 @@ import {
 import {
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -497,7 +499,8 @@ function SeccionCobros({
           <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
             <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead className={CLASE_TABLA_TH}>Cliente</TableHead>
+                {/* The client is the row identity, so it stays pinned (T2 step B). */}
+                <TableHead className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Cliente</TableHead>
                 <TableHead className={CLASE_TABLA_TH_R}>Días</TableHead>
                 <TableHead className={CLASE_TABLA_TH}>Vence</TableHead>
                 <TableHead className={CLASE_TABLA_TH_R}>Total</TableHead>
@@ -537,7 +540,7 @@ function FilaCobro({
 }) {
   return (
     <TableRow data-testid={`cxc-fila-${fila.facturaId}`} className={CLASE_TABLA_TR}>
-        <TableCell className={CLASE_TABLA_TD}>
+        <TableCell className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO}`}>
           <p className="font-medium text-ink">
             {fila.clienteNombre}
           </p>

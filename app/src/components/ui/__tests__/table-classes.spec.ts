@@ -22,6 +22,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -51,6 +53,8 @@ const CLASES: Readonly<Record<string, string>> = {
   CLASE_TABLA_TR,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
 };
 
 const RAW_PALETTE =
@@ -131,6 +135,47 @@ describe("table classes — the shared recipe (S1, S3)", () => {
     expect(CLASE_TABLA_TD_R).toContain("tabular-nums");
   });
 
+  it("pins the row identity: the first column sticks to the left edge (T2 step B)", () => {
+    // Artboard `01-quiet-zebra.html`, "Vista estrecha": the first column stays
+    // put while the rest scrolls horizontally, so the row never loses its name.
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("sticky");
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("left-0");
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("z-[5]");
+    // Opaque header corner: the header scrolls over the body cells.
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("bg-surface");
+    // The inset hairline separates the pinned column from the scrolling ones.
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("shadow-[inset_-1px_0_0_var(--line)]");
+  });
+
+  it("makes the pinned BODY cell track the zebra and the hover through bg-inherit", () => {
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("sticky");
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("left-0");
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("z-[5]");
+    // `bg-inherit` takes the ROW's computed background-color, so the cell matches
+    // `even:bg-surface-muted` / `hover:bg-surface-raised` without re-declaring it.
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("bg-inherit");
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("shadow-[inset_-1px_0_0_var(--line)]");
+
+    // bg-inherit only paints if the row itself is opaque: an ODD row must not be
+    // transparent, or the columns scrolled underneath would show through the pin.
+    expect(CLASE_TABLA_TR).toContain("bg-surface");
+    expect(CLASE_TABLA_TR).toContain("even:bg-surface-muted");
+    expect(CLASE_TABLA_TR).toContain("hover:bg-surface-raised");
+  });
+
+  it("draws the pin hairline from the runtime token, never a palette value", () => {
+    const ofensas = [CLASE_TABLA_PRIMERA_CELDA, CLASE_TABLA_PRIMERA_CELDA_CUERPO].flatMap(
+      (valor) => [
+        ...(valor.match(RAW_PALETTE) ?? []),
+        ...(valor.match(ARBITRARY_COLOR) ?? []),
+        ...(valor.match(DARK_VARIANT) ?? []),
+      ],
+    );
+    expect(ofensas).toEqual([]);
+    expect(CLASE_TABLA_PRIMERA_CELDA).toContain("var(--line)");
+    expect(CLASE_TABLA_PRIMERA_CELDA_CUERPO).toContain("var(--line)");
+  });
+
   it("uses registry tokens only: no raw palette, no arbitrary color, no dark: variant", () => {
     const ofensas = Object.entries(CLASES).flatMap(([nombre, valor]) => [
       ...(valor.match(RAW_PALETTE) ?? []).map((c) => `${nombre}: ${c}`),
@@ -188,6 +233,25 @@ describe("Clientes screen — the recipe is wired into a real table (S1, S2)", (
     const region = fila.closest("table")?.parentElement;
     expect(region?.className).toContain("max-h-[calc(100vh-11rem)]");
     expect(region?.className).toContain("overflow-y-auto");
+  });
+
+  it("pins the first column: the header and the body first cell carry the sticky recipe", () => {
+    montar();
+
+    const cabeceraNombre = screen.getByRole("columnheader", { name: "Nombre" });
+    expect(cabeceraNombre.className).toContain("sticky");
+    expect(cabeceraNombre.className).toContain("left-0");
+    expect(cabeceraNombre.className).toContain("bg-surface");
+
+    const fila = within(screen.getByTestId("cliente-fila-4"));
+    const primeraCelda = fila.getAllByRole("cell")[0];
+    expect(primeraCelda.textContent).toBe("Acme SRL");
+    expect(primeraCelda.className).toContain("sticky");
+    expect(primeraCelda.className).toContain("left-0");
+    expect(primeraCelda.className).toContain("bg-inherit");
+    // Pinning must not truncate the row identity (cobros-ui.spec.tsx forbids it).
+    expect(primeraCelda.className).not.toContain("truncate");
+    expect(primeraCelda.className).not.toContain("max-w-");
   });
 
   it("right-aligns the numeric column in tabular figures and never truncates the name", () => {

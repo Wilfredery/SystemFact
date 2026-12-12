@@ -35,6 +35,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -384,7 +386,8 @@ export function ComprasScreen({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className={CLASE_TABLA_TH}>Correlativo</th>
+                {/* The correlativo is the row identity, so it stays pinned (T2 step B). */}
+                <th scope="col" className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Correlativo</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Proveedor</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Tipo</th>
                 <th scope="col" className={CLASE_TABLA_TH}>NCF</th>
@@ -401,7 +404,7 @@ export function ComprasScreen({
                   data-testid={`compra-fila-${c.id}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>
+                  <td className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} font-mono text-xs`}>
                     {c.correlativoInterno}
                   </td>
                   <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>

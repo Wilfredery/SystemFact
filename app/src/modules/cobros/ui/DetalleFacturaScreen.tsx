@@ -23,9 +23,10 @@
  * F0 primitives + token classes only (S16): no raw palette, no `dark:` overrides.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { obtenerDetalleCxcAction } from "@/modules/cobros/http/actions";
+import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/validations";
 import type {
   DetalleCxcVista,
   PagoHistorialVista,
@@ -52,6 +53,8 @@ import {
 import {
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -80,6 +83,13 @@ export function DetalleFacturaScreen({ facturaId }: { readonly facturaId: number
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Stale-response guard (same convention as CxcBoardScreen/ComprasScreen): only
+  // the LATEST read may touch state — a slow mount fetch must never overwrite a
+  // fresh post-payment saldo, and a thrown transport error must reach the error
+  // branch instead of leaving the screen on "Cargando…" forever (pre-commit review
+  // finding, same class as the board fix).
+  const ultimaSolicitud = useRef(0);
+
   function aplicar(r: Awaited<ReturnType<typeof obtenerDetalleCxcAction>>): void {
     if (r.ok) {
       setDetalle(r.data);
@@ -92,13 +102,32 @@ export function DetalleFacturaScreen({ facturaId }: { readonly facturaId: number
 
   // Reload after a committed collection (a normal handler call, not in an effect).
   async function recargar(): Promise<void> {
-    aplicar(await obtenerDetalleCxcAction({ facturaId }));
+    const llamada = ++ultimaSolicitud.current;
+    try {
+      const r = await obtenerDetalleCxcAction({ facturaId });
+      if (llamada !== ultimaSolicitud.current) return;
+      aplicar(r);
+    } catch {
+      if (llamada !== ultimaSolicitud.current) return;
+      setError(`[${CONEXION_FALLIDA}] ${mensajeTransporte(CONEXION_FALLIDA)}`);
+      setCargando(false);
+    }
   }
 
   // The mount fetch settles state from the action's resolution callback (an
-  // external-system boundary), never synchronously in the effect body.
+  // external-system boundary), never synchronously in the effect body
+  // (react-hooks/set-state-in-effect). The guard still applies.
   useEffect(() => {
-    void obtenerDetalleCxcAction({ facturaId }).then(aplicar);
+    const llamada = ++ultimaSolicitud.current;
+    void obtenerDetalleCxcAction({ facturaId })
+      .then((r) => {
+        if (llamada === ultimaSolicitud.current) aplicar(r);
+      })
+      .catch(() => {
+        if (llamada !== ultimaSolicitud.current) return;
+        setError(`[${CONEXION_FALLIDA}] ${mensajeTransporte(CONEXION_FALLIDA)}`);
+        setCargando(false);
+      });
   }, [facturaId]);
 
   if (cargando) {
@@ -231,7 +260,8 @@ function HistorialPagos({
           <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
             <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead className={CLASE_TABLA_TH}>Fecha</TableHead>
+                {/* The payment date is the row identity, so it stays pinned (T2 step B). */}
+                <TableHead className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Fecha</TableHead>
                 <TableHead className={CLASE_TABLA_TH}>Tipo</TableHead>
                 <TableHead className={CLASE_TABLA_TH_R}>Monto</TableHead>
                 <TableHead className={CLASE_TABLA_TH}>Método</TableHead>
@@ -247,7 +277,7 @@ function HistorialPagos({
                   data-testid={`detalle-pago-${p.correlativoRecibo}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <TableCell className={`${CLASE_TABLA_TD} tabular-nums`}>
+                  <TableCell className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} tabular-nums`}>
                     {formatearFechaSD(p.fecha)}
                   </TableCell>
                   <TableCell className={CLASE_TABLA_TD}>

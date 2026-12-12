@@ -154,6 +154,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("CxC board (R-C9 server page, buckets classified per page)", () => {
+  it("the detail screen surfaces a stable error and stops loading when its read throws (step B pre-commit review)", async () => {
+    mockDetalle.mockRejectedValue(new Error("transport down"));
+    render(<DetalleFacturaScreen facturaId={12} />);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain("CONEXION_FALLIDA");
+    expect(screen.queryByText("Cargando factura…")).toBeNull();
+  });
+
   it("surfaces a stable error and stops loading when the board read throws (button-color-semantics L4, pre-commit review)", async () => {
     mockSaldo.mockRejectedValue(new Error("transport down"));
     render(<CxcBoardScreen />);

@@ -33,7 +33,18 @@ option that has best view for the users"; process chosen: "Design-first (canvas)
   sticky header inside viewport-capped internal scroll region; POS cart/print untouched;
   RED→GREEN table-classes.spec.ts (10 tests); full lane 305 suites / 3627 tests; tsc
   clean; lint 0 errors; parent verified 43 class usages in administracion + full lane.
-  STEP B (sticky first column, small viewports) pending]
+  STEP B done 2026-12-12: worker mxjyl7p0-6-w328 — pinned first column (sticky left-0
+  + inset hairline) on 16 tables across 12 screens, unconditional (artboard pins in both
+  demos; CSS cannot detect overflow); `bg-inherit` composes through zebra/hover only over
+  an opaque row (CLASE_TABLA_TR gained explicit `bg-surface` base, probe-verified);
+  tables without horizontal overflow skipped with reasons; POS/print untouched; RED→GREEN
+  (spec 5 failed → 14/14); full lane 305 suites / 3631 tests; tsc clean; lint 0 errors.
+  Step-B pre-commit review FAILED on a second pre-existing transport bug (same class as
+  the board one): DetalleFacturaScreen had no .catch and no stale guard — a throw hung
+  "Cargando factura…" forever and a slow mount fetch could overwrite a post-payment saldo.
+  Fixed RED→GREEN (cobros-ui.spec.tsx): ultimaSolicitud guard + CONEXION_FALLIDA catch,
+  mirroring CxcBoardScreen; shared transport message neutralized ("la información").
+  Full lane re-run: 3632 tests green]
 - T3 (S5) Focused tests + full unit lane + palette guards per PR; version bump. [pending]
 - T4 (S5) Deploy approval request, prod smoke counts, owner visual check. [pending]
 
@@ -45,6 +56,13 @@ option that has best view for the users"; process chosen: "Design-first (canvas)
   readability/UX polish, not layout change.
 - L2 (2026-12-12): owner delegated the scope choice (professional/safe = all four improvements
   as one system) and chose design-first on the canvas.
+- L4 (2026-12-12): STEP A DEPLOYED AND VERIFIED. PR #354 CI 12/12 → owner approved the
+  chain → squash-merged as master bb335ce (v0.67.0) → master CI green → check:legal-entity
+  4/4 → vercel deploy --prod live → prod smoke 12 passed / 0 failed / 0 skipped (47.2s,
+  run 48934504537) → demo lane run 48934667025 5/5 (CSP walk 22 pages clean, 0 skipped)
+  → DB counters B01 52 (48 left), B02 158 (42 left), B04 245, vigencia 2027-12-31.
+  Slice was ~960 authored lines (one recipe across 19 screens) — flagged in the PR body
+  with review-focus spots; GGA pre-commit review PASSED.
 - L3 (2026-12-12): owner saw the canvas and approved continuing; artboard 01 quiet-zebra
   chosen (handoff recorded). Explorer map (mxjvzluy-2-mcd7) found: shared Table primitive
   used by 4 screens, 8 raw-table screens with 4 copy-pasted header recipes; app header is

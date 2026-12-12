@@ -27,7 +27,7 @@ const MENSAJES_TRANSPORTE: Record<string, string> = {
   [VALIDATION_ERROR]: "Datos de entrada inválidos",
   [SESION_INVALIDA]: "Sesión no válida o expirada",
   [CONEXION_FALLIDA]:
-    "No se pudo cargar el tablero. Revise su conexión e intente de nuevo.",
+    "No se pudo cargar la información. Revise su conexión e intente de nuevo.",
 };
 
 export function mensajeTransporte(code: string): string {

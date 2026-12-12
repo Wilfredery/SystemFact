@@ -29,6 +29,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -298,7 +300,8 @@ export function ClientesScreen({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className={CLASE_TABLA_TH}>Nombre</th>
+                {/* The row identity is pinned: it never scrolls away (T2 step B). */}
+                <th scope="col" className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Nombre</th>
                 <th scope="col" className={CLASE_TABLA_TH}>RNC / Cédula</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Teléfono</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Tipo</th>
@@ -320,7 +323,7 @@ export function ClientesScreen({
                   data-testid={`cliente-fila-${c.id}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
+                  <td className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} font-medium text-ink`}>
                     {c.nombre}
                   </td>
                   <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>
