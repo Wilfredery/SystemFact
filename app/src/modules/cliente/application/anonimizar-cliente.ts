@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import {
   saldoClientePort,
   type SaldoClientePort,
@@ -47,6 +48,8 @@ function buildError(
  *   2. Consumidor Final is protected (CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO);
  *   3. already anonymized → CLIENTE_YA_ANONIMIZADO (no write, no audit);
  *   4. row lock (FOR UPDATE), then the fiscal-document probe decides COMPLETA vs PARCIAL (pure domain plan);
+ *      both probes (documents + balance) read COMPANY-WIDE in one widen scope (L8: another
+ *      branch's documents must count), restored before the write and the audit;
  *   5. PARCIAL only (V2-7): a pending derived balance, read through the cobros
  *      `SaldoClientePort` (canonical ADR-017 query), refuses with
  *      CLIENTE_TIENE_SALDO_PENDIENTE; a client with no fiscal document cannot
@@ -73,17 +76,25 @@ export async function anonimizarCliente(
   if (!(await bloquearClienteParaAnonimizarEnTx(tx, ctx.empresaId, input.id))) {
     return buildError("CLIENTE_NO_ENCONTRADO");
   }
-  const conDocumentos = await tieneDocumentosFiscalesEnTx(
+  // L8: documents of the client can live in ANOTHER branch. ONE company-wide read scope
+  // covers BOTH probes (documents + derived balance); nothing else runs on the tx while it
+  // is widened. The write and the audit below run AFTER the restore, under the acting branch.
+  const { conDocumentos, conSaldo } = await conSucursalAmpliadaEnTx(
     tx,
-    ctx.empresaId,
-    input.id,
+    ctx,
+    async (txAmplia) => {
+      const hayDocumentos = await tieneDocumentosFiscalesEnTx(
+        txAmplia,
+        ctx.empresaId,
+        input.id,
+      );
+      const hayDeuda =
+        hayDocumentos &&
+        (await saldoPort.tieneSaldoPendiente(txAmplia, ctx, input.id));
+      return { conDocumentos: hayDocumentos, conSaldo: hayDeuda };
+    },
   );
-  if (
-    conDocumentos &&
-    (await saldoPort.tieneSaldoPendiente(tx, ctx, input.id))
-  ) {
-    return buildError("CLIENTE_TIENE_SALDO_PENDIENTE");
-  }
+  if (conSaldo) return buildError("CLIENTE_TIENE_SALDO_PENDIENTE");
   const plan = planificarAnonimizacion(conDocumentos);
 
   const { anonimizado } = await anonimizarClienteEnTx(

@@ -137,3 +137,41 @@ describe("conSucursalFijadaEnTx — single-branch PIN, never widened (FIN-1)", (
     ).toBe(false);
   });
 });
+
+describe("W2-4 — a failed restore never masks the original read error", () => {
+  /** A tx whose Nth set_config call (1-based) rejects, like an aborted transaction. */
+  function txQueFallaDesde(n: number): PrismaTx {
+    let llamadas = 0;
+    const tx = {
+      $executeRaw(): Promise<number> {
+        llamadas += 1;
+        return llamadas >= n
+          ? Promise.reject(new Error("current transaction is aborted"))
+          : Promise.resolve(1);
+      },
+    };
+    return tx as unknown as PrismaTx;
+  }
+
+  it("widen: rethrows the ORIGINAL read error when the restore also fails", async () => {
+    await expect(
+      conSucursalAmpliadaEnTx(txQueFallaDesde(2), ctx(1), async () => {
+        throw new Error("fallo de lectura original");
+      }),
+    ).rejects.toThrow("fallo de lectura original");
+  });
+
+  it("pin: rethrows the ORIGINAL read error when the restore also fails", async () => {
+    await expect(
+      conSucursalFijadaEnTx(txQueFallaDesde(2), ctx(1), 5, async () => {
+        throw new Error("fallo de lectura original");
+      }),
+    ).rejects.toThrow("fallo de lectura original");
+  });
+
+  it("a restore failure AFTER a successful read still surfaces (never silent)", async () => {
+    await expect(
+      conSucursalAmpliadaEnTx(txQueFallaDesde(2), ctx(1), async () => "ok"),
+    ).rejects.toThrow("current transaction is aborted");
+  });
+});

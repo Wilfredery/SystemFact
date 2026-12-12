@@ -26,6 +26,25 @@ jest.mock("../infrastructure/proveedor-repository", () => ({
   registrarAuditProveedorEnTx: jest.fn(),
 }));
 
+
+// W2: the widen helper is a pass-through recorder (a plain function, so
+// jest.resetAllMocks cannot wipe it); `mockEventos` pins where the probe runs.
+const mockEventos: string[] = [];
+jest.mock("@/modules/tenant/infrastructure/widen-sucursal-guc", () => ({
+  conSucursalAmpliadaEnTx: async <T,>(
+    tx: unknown,
+    _ctx: unknown,
+    lectura: (tx: unknown) => Promise<T>,
+  ): Promise<T> => {
+    mockEventos.push("widen:set");
+    try {
+      return await lectura(tx);
+    } finally {
+      mockEventos.push("widen:restore");
+    }
+  },
+}));
+
 const ctx: TenantCtx = {
   empresaId: 1,
   sucursalId: 1,
@@ -56,6 +75,7 @@ function makeProveedor(overrides: Partial<Proveedor> = {}): Proveedor {
 describe("desactivarProveedor", () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    mockEventos.length = 0;
   });
 
   it("PRV-GUARD-A: non-cancelled purchases block deactivation with no write", async () => {
@@ -192,5 +212,34 @@ describe("desactivarProveedor", () => {
       tipoPersona: "JURIDICA",
     });
     expect(again.ok).toBe(true);
+  });
+
+  it("W2: the in-use probe runs INSIDE the widen scope; the write and audit run after the restore", async () => {
+    (proveedorByIdEnEmpresa as jest.Mock).mockResolvedValue(makeProveedor());
+    (tieneComprasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("probe");
+      return false;
+    });
+    (desactivarProveedorEnTx as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("write");
+      return { deactivated: true };
+    });
+    (registrarAuditProveedorEnTx as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("audit");
+    });
+    await desactivarProveedor(makeTx(), ctx, { id: 10 });
+    expect(mockEventos).toEqual(["widen:set", "probe", "widen:restore", "write", "audit"]);
+  });
+
+  it("W2: a refusal from the probe still restores the branch and writes nothing", async () => {
+    (proveedorByIdEnEmpresa as jest.Mock).mockResolvedValue(makeProveedor());
+    (tieneComprasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("probe");
+      return true;
+    });
+    const result = await desactivarProveedor(makeTx(), ctx, { id: 10 });
+    expect(result.ok).toBe(false);
+    expect(mockEventos).toEqual(["widen:set", "probe", "widen:restore"]);
+    expect(desactivarProveedorEnTx).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import {
   PRODUCTO_NO_ENCONTRADO,
   PRODUCTO_YA_INACTIVO,
@@ -50,7 +51,11 @@ export async function desactivarProducto(
 
   // Soft-delete never trips FK Restrict, so the reference guard must be an
   // explicit business check (design decision over P2003 error mapping).
-  const enUso = await tieneMovimientosActivos(tx, ctx.empresaId, input.id);
+  // L8: a sale/purchase line in ANOTHER branch still references the product, so the
+  // probe reads company-wide (read-only; the write below runs after the restore).
+  const enUso = await conSucursalAmpliadaEnTx(tx, ctx, (txAmplia) =>
+    tieneMovimientosActivos(txAmplia, ctx.empresaId, input.id),
+  );
   if (enUso) {
     return buildError(PRODUCTO_TIENE_MOVIMIENTOS);
   }

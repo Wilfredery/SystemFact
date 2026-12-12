@@ -6,6 +6,7 @@ import {
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   CONSUMIDOR_FINAL,
@@ -667,7 +668,28 @@ function notaADocumento(
   };
 }
 
-/** Newest first, at most `take` rows per kind (caller passes cap + 1). */
+/**
+ * L8 / W2-2: run a READ-ONLY export query company-wide over the pinned empresa, so the
+ * Ley 172-13 access file also lists documents issued in OTHER branches. The export
+ * callers hand over only `(tx, empresaId, ...)`, so the acting branch to restore is read
+ * back from the session GUC (it IS `ctx.sucursalId`, set by `withTenantTransaction`). An
+ * empty/unset GUC means the session is already company-wide: read as-is. Never used on a
+ * write path (see `widen-sucursal-guc`: no nesting, nothing else on the tx while widened).
+ */
+async function leerEnEmpresaCompletaEnTx<T>(
+  tx: PrismaTx,
+  empresaId: number,
+  lectura: (tx: PrismaTx) => Promise<T>,
+): Promise<T> {
+  const filas = await tx.$queryRaw<{ sucursal: string | null }[]>`SELECT current_setting('app.current_sucursal_id', true) AS sucursal`;
+  const sucursalId = Number(filas[0]?.sucursal ?? "");
+  if (!Number.isInteger(sucursalId) || sucursalId <= 0) return lectura(tx);
+  // Only `sucursalId` is read by the helper (to restore); the rest is not used.
+  const ctxLectura: TenantCtx = { empresaId, sucursalId, usuarioId: 0, esAdmin: true };
+  return conSucursalAmpliadaEnTx(tx, ctxLectura, lectura);
+}
+
+/** Newest first, at most `take` rows per kind (caller passes cap + 1). Company-wide read (L8). */
 export async function documentosParaExportarEnEmpresa(
   tx: PrismaTx,
   empresaId: number,
@@ -680,6 +702,21 @@ export async function documentosParaExportarEnEmpresa(
   readonly notasDebito: DocumentoParaExportar[];
 }> {
   const where = { clienteId, empresaId };
+  return leerEnEmpresaCompletaEnTx(tx, empresaId, (txAmplia) =>
+    leerDocumentosParaExportar(txAmplia, where, take),
+  );
+}
+
+async function leerDocumentosParaExportar(
+  tx: PrismaTx,
+  where: { readonly clienteId: number; readonly empresaId: number },
+  take: number,
+): Promise<{
+  readonly ventas: DocumentoParaExportar[];
+  readonly facturas: DocumentoParaExportar[];
+  readonly notasCredito: DocumentoParaExportar[];
+  readonly notasDebito: DocumentoParaExportar[];
+}> {
   // Sequential on purpose: one transaction client.
   const ventas = await tx.venta.findMany({
     where,
@@ -737,17 +774,19 @@ export async function documentosParaExportarEnEmpresa(
   };
 }
 
-/** Audit rows about one client (entidad Cliente), newest first, `take` rows. */
+/** Audit rows about one client (entidad Cliente), newest first, `take` rows. Company-wide read (L8). */
 export async function auditoriaParaExportarEnEmpresa(
   tx: PrismaTx,
   empresaId: number,
   clienteId: number,
   take: number,
 ): Promise<AuditoriaParaExportar[]> {
-  return tx.movimientoAuditoria.findMany({
-    where: { empresaId, entidad: "Cliente", idEntidad: String(clienteId) },
-    select: auditoriaExportSelect,
-    orderBy: [{ fechaHora: "desc" }, { id: "desc" }],
-    take,
-  });
+  return leerEnEmpresaCompletaEnTx(tx, empresaId, (txAmplia) =>
+    txAmplia.movimientoAuditoria.findMany({
+      where: { empresaId, entidad: "Cliente", idEntidad: String(clienteId) },
+      select: auditoriaExportSelect,
+      orderBy: [{ fechaHora: "desc" }, { id: "desc" }],
+      take,
+    }),
+  );
 }

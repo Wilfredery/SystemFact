@@ -16,6 +16,25 @@ jest.mock("../infrastructure/cliente-repository", () => ({
   registrarAuditClienteEnTx: jest.fn(),
 }));
 
+
+// W2: the widen helper is a pass-through recorder (a plain function, so
+// jest.resetAllMocks cannot wipe it); `mockEventos` pins where the probe runs.
+const mockEventos: string[] = [];
+jest.mock("@/modules/tenant/infrastructure/widen-sucursal-guc", () => ({
+  conSucursalAmpliadaEnTx: async <T,>(
+    tx: unknown,
+    _ctx: unknown,
+    lectura: (tx: unknown) => Promise<T>,
+  ): Promise<T> => {
+    mockEventos.push("widen:set");
+    try {
+      return await lectura(tx);
+    } finally {
+      mockEventos.push("widen:restore");
+    }
+  },
+}));
+
 const ctx: TenantCtx = {
   empresaId: 1,
   sucursalId: 1,
@@ -45,6 +64,7 @@ function makeCliente(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.resetAllMocks();
+    mockEventos.length = 0;
   (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente());
   (tieneVentasNoCanceladas as jest.Mock).mockResolvedValue(false);
   (desactivarClienteEnTx as jest.Mock).mockResolvedValue({ deactivated: true });
@@ -104,5 +124,34 @@ describe("desactivarCliente", () => {
     const result = await desactivarCliente(tx, ctx, { id: 5 });
     expect(result.ok === false && result.code).toBe("CLIENTE_YA_INACTIVO");
     expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
+  });
+
+  it("W2: the in-use probe runs INSIDE the widen scope; the write and audit run after the restore", async () => {
+
+    (tieneVentasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("probe");
+      return false;
+    });
+    (desactivarClienteEnTx as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("write");
+      return { deactivated: true };
+    });
+    (registrarAuditClienteEnTx as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("audit");
+    });
+    await desactivarCliente(tx, ctx, { id: 5 });
+    expect(mockEventos).toEqual(["widen:set", "probe", "widen:restore", "write", "audit"]);
+  });
+
+  it("W2: a refusal from the probe still restores the branch and writes nothing", async () => {
+
+    (tieneVentasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      mockEventos.push("probe");
+      return true;
+    });
+    const result = await desactivarCliente(tx, ctx, { id: 5 });
+    expect(result.ok).toBe(false);
+    expect(mockEventos).toEqual(["widen:set", "probe", "widen:restore"]);
+    expect(desactivarClienteEnTx).not.toHaveBeenCalled();
   });
 });

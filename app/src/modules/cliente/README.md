@@ -172,12 +172,18 @@ refused with `CLIENTE_TIENE_SALDO_PENDIENTE` while the client still owes money
 transaction after the row lock). The dialog says so and shows the server message
 verbatim when it is refused.
 
-**Known limitation (L8).** RLS on `FACTURA`/`VENTA` filters by the acting branch,
-so the saldo guard (like the existing fiscal-document and active-sales probes) only
-sees documents of the branch of the acting admin. An admin of branch A1 could
-anonymize a client whose only unpaid invoice lives in branch A2. Same limit as
-before this PR (no worse); the fix needs an empresa-wide read (SECURITY DEFINER
-function, migration) and is scheduled as follow-up T5 / PR 5.
+**Cross-branch probes (L8, fixed in PR5).** RLS on `FACTURA`/`VENTA` filters by the
+acting branch, so the probes used to see only the acting admin's branch. Now the
+"in use" probes read COMPANY-WIDE (same empresa only) through
+`conSucursalAmpliadaEnTx` (`tenant/infrastructure/widen-sucursal-guc.ts`, no migration):
+desactivar (ventas probe), anonimizar (ONE scope around the fiscal-document probe AND the
+saldo port call, after the row lock; the write and the audit run after the restore under
+the acting branch) and the data export (documents + audit rows, read-only). Outcomes can
+only become more conservative: a refusal, or PARCIAL instead of COMPLETA. The saldo port
+and `consultarSaldoCxcEnTx` stay unaware of GUCs. Never nest the widen helper. Producto and
+proveedor desactivar use the same probe widening. Known and unchanged: desactivar takes no
+row lock before its check; the saldo query still scans the empresa's VIGENTE receivables
+and filters the client in JS (perf follow-up).
 
 ## Reactivation (PR4 D1)
 

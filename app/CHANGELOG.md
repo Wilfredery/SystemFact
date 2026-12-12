@@ -1,3 +1,9 @@
+## [0.71.1](https://github.com/Wilfredery/SystemFact/compare/v0.71.0...v0.71.1) (2026-12-12)
+
+### Bug Fixes
+
+* **clientes, productos, proveedores:** the checks that decide whether a client, product or supplier can be deactivated or anonymized now look at the whole company, not only the branch the admin is working in. Before, an admin in one branch could fully anonymize (erase name and RNC of) a client whose only invoice, or unpaid balance, was in another branch, or deactivate a product or supplier still used there; now those cases are refused, or the client is anonymized in the partial mode that keeps the fiscal identity the documents point to. The client data export (Ley 172-13 access file) also includes the documents and audit rows of every branch. Only reads are widened: the update and the audit row still run under the acting branch, other companies remain invisible, and no migration or balance query was changed. If the restore of the branch setting fails after a failed read, the original error is now the one reported.
+
 ## [0.71.0](https://github.com/Wilfredery/SystemFact/compare/v0.70.0...v0.71.0) (2026-12-12)
 
 ### Features
