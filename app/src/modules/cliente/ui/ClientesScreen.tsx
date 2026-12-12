@@ -47,6 +47,7 @@ import {
   type EstadoCliente,
   type FiltrosClientes,
 } from "./clientes-filtros";
+import { AccionesCliente } from "./AccionesCliente";
 import { ClienteFormulario } from "./ClienteFormulario";
 import { ConfirmarDesactivacionCliente } from "./ConfirmarDesactivacionCliente";
 import { ConfirmarAnonimizacionCliente } from "./ConfirmarAnonimizacionCliente";
@@ -60,7 +61,6 @@ const MENSAJE_FALLO_ACCION = "No se pudo completar la acción. Intente de nuevo.
 const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
 // Semantic action colors (odd/tasks/button-color-semantics.md S6).
-const CLASE_BOTON_PELIGROSO = buttonVariants({ variant: "destructive-outline" });
 const CLASE_BOTON = buttonVariants({ variant: "outline" });
 const CLASE_ALERTA =
   "rounded-md bg-danger/10 px-4 py-2 text-sm text-danger";
@@ -354,42 +354,14 @@ export function ClientesScreen({
                   </td>
                   {puedeGestionar && (
                     <td className={`${CLASE_TABLA_TD} text-right`}>
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Editar ${c.nombre}`}
-                          onClick={() => void abrirEdicion(c.id)}
-                          className={CLASE_BOTON}
-                        >
-                          Editar
-                        </button>
-                        {c.activo && (
-                          <button
-                            type="button"
-                            aria-label={`Desactivar ${c.nombre}`}
-                            onClick={() => abrirDesactivacion(c)}
-                            className={CLASE_BOTON_PELIGROSO}
-                          >
-                            Desactivar
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          aria-label={`Anonimizar ${c.nombre}`}
-                          onClick={() => abrirAnonimizacion(c)}
-                          className={CLASE_BOTON_PELIGROSO}
-                        >
-                          Anonimizar
-                        </button>
-                        <a
-                          href={`/clientes/${c.id}/exportar-datos`}
-                          download
-                          aria-label={`Exportar datos de ${c.nombre}`}
-                          className={`${CLASE_BOTON} inline-flex items-center`}
-                        >
-                          Exportar datos
-                        </a>
-                      </div>
+                      <AccionesCliente
+                        nombre={c.nombre}
+                        activo={c.activo}
+                        clienteId={c.id}
+                        onEditar={() => void abrirEdicion(c.id)}
+                        onDesactivar={() => abrirDesactivacion(c)}
+                        onAnonimizar={() => abrirAnonimizacion(c)}
+                      />
                     </td>
                   )}
                 </tr>

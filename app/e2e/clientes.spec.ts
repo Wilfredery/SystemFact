@@ -167,8 +167,22 @@ test.describe("/clientes (clientes T1/T2)", () => {
     expect(despuesEditar.limite, "CLIENTE.limiteCredito after edit").toBe(LIMITE_EDITADO);
     expect(despuesEditar.version, "the optimistic lock bumped the version").toBe(2);
 
+    // --- Row split-button menu (owner S3): lists the actions, never acts ----
+    await page.getByRole("button", { name: `Más acciones de ${nombre}` }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await expect(page.getByRole("menuitem")).toHaveText(["Exportar datos", "Desactivar", "Anonimizar"]);
+    await page.getByRole("menuitem", { name: "Anonimizar" }).click();
+    const anonimizar = page.getByRole("dialog");
+    await expect(anonimizar.getByRole("heading", { name: "Anonimizar cliente" })).toBeVisible();
+    await anonimizar.getByRole("button", { name: "Cancelar" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const despuesCancelar = await clienteEnDb(empresaId, rnc);
+    expect(despuesCancelar.activo, "cancelling the Anonimizar dialog keeps the client active").toBe(true);
+    expect(despuesCancelar.nombre, "cancelling the Anonimizar dialog keeps the personal data").toBe(nombre);
+
     // --- Deactivate: activo=false, the row is NEVER deleted -----------------
-    await page.getByRole("button", { name: `Desactivar ${nombre}` }).click();
+    await page.getByRole("button", { name: `Más acciones de ${nombre}` }).click();
+    await page.getByRole("menuitem", { name: "Desactivar" }).click();
     const confirmar = page.getByRole("dialog");
     await expect(confirmar.getByRole("heading", { name: "Desactivar cliente" })).toBeVisible();
     expect(await confirmar.textContent()).toContain(nombre);
@@ -219,7 +233,7 @@ test.describe("/clientes (clientes T1/T2)", () => {
       await expect(page.getByRole("button", { name: "+ Nuevo cliente" })).toHaveCount(0);
       await expect(page.getByRole("columnheader", { name: "Acciones" })).toHaveCount(0);
       await expect(page.getByRole("button", { name: /^Editar / })).toHaveCount(0);
-      await expect(page.getByRole("button", { name: /^Desactivar / })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: /^Más acciones de / })).toHaveCount(0);
 
       // Credit fields are admin-only even in view mode (S3).
       await expect(page.getByRole("columnheader", { name: "Crédito" })).toHaveCount(0);

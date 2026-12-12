@@ -1,3 +1,9 @@
+## [0.69.0](https://github.com/Wilfredery/SystemFact/compare/v0.68.4...v0.69.0) (2026-12-12)
+
+### Features
+
+* **clientes:** the row actions are now a split button — `Editar` plus a `▾` menu with `Exportar datos`, `Desactivar` (active clients only) and, last and in red, `Anonimizar` (owner idea). The menu only opens the existing confirmation dialogs; nothing runs from the menu itself, and Operador/Despachador still see no controls (server actions re-check the role). Built on the base-ui Menu (keyboard navigation, Escape, focus return, portalled so the table never clips it) through a new tokens-only `dropdown-menu` primitive. Verified in-browser at 1093×600, 1366×768 and 1920×1080 (menu inside the viewport, on top of the table, pointer cursor on every item, 44px hit areas) plus the clientes E2E.
+
 ## [0.68.4](https://github.com/Wilfredery/SystemFact/compare/v0.68.3...v0.68.4) (2026-12-12)
 
 ### Bug Fixes

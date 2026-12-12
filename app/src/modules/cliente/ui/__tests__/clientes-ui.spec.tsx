@@ -27,6 +27,13 @@ import {
 } from "@/modules/cliente/http/actions";
 import type { ClienteDto } from "@/modules/cliente/http/shared";
 
+// jsdom has no layout engine: floating-ui's autoUpdate spins forever there, so
+// the menu positioning subscription is stubbed in tests (positions are covered by e2e).
+jest.mock("@floating-ui/dom", () => ({
+  ...jest.requireActual("@floating-ui/dom"),
+  autoUpdate: () => () => {},
+}));
+
 jest.mock("@/modules/cliente/http/actions", () => ({
   listarClientesAction: jest.fn(),
   obtenerClienteAction: jest.fn(),
@@ -118,6 +125,21 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+/** Opens the row split-button menu and returns the chosen item (S3). */
+async function abrirMenuFila(nombre: string) {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: `Más acciones de ${nombre}` }));
+  });
+  return screen.findByRole("menu");
+}
+
+async function elegirAccionFila(nombre: string, accion: string) {
+  await abrirMenuFila(nombre);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("menuitem", { name: accion }));
+  });
+}
+
 describe("ClientesScreen — list, filters and pagination (S1, S4)", () => {
   it("renders one row per client with RNC, phone, type, credit and status", () => {
     montar();
@@ -153,6 +175,7 @@ describe("ClientesScreen — list, filters and pagination (S1, S4)", () => {
     expect(screen.queryByRole("columnheader", { name: "Acciones" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Editar/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Desactivar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Más acciones/ })).toBeNull();
 
     // Credit fields are admin-only even in view mode (S3).
     for (const columna of ["Crédito", "Límite", "Plazo"]) {
@@ -176,7 +199,8 @@ describe("ClientesScreen — list, filters and pagination (S1, S4)", () => {
     expect(screen.getByRole("button", { name: "+ Nuevo cliente" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Acciones" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Editar Acme SRL" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Desactivar Acme SRL" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Más acciones de Acme SRL" })).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("S1: the status filter re-queries from page 1 with the chosen estado", async () => {
@@ -504,7 +528,7 @@ describe("ClientesScreen — deactivate with confirmation (S4)", () => {
     mockDesactivar.mockResolvedValueOnce({ ok: true, data: { id: 4 } });
     resolverListado(salida({ items: [JUAN], total: 1 }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Desactivar Acme SRL" }));
+    await elegirAccionFila("Acme SRL", "Desactivar");
     const dialogo = screen.getByRole("dialog");
     expect(
       within(dialogo).getByRole("heading", { name: "Desactivar cliente" }),
@@ -533,7 +557,7 @@ describe("ClientesScreen — deactivate with confirmation (S4)", () => {
       },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Desactivar Acme SRL" }));
+    await elegirAccionFila("Acme SRL", "Desactivar");
     const dialogo = screen.getByRole("dialog");
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Desactivar" }));
@@ -550,9 +574,10 @@ describe("ClientesScreen — deactivate with confirmation (S4)", () => {
 });
 
 describe("ClientesScreen — personal-data export link (Ley 172-13)", () => {
-  it("managers get a plain download link per client; non-managers get none", () => {
+  it("managers get a plain download link per client; non-managers get none", async () => {
     montar();
-    const enlace = screen.getByRole("link", { name: "Exportar datos de Acme SRL" });
+    await abrirMenuFila("Acme SRL");
+    const enlace = screen.getByRole("menuitem", { name: "Exportar datos" });
     expect(enlace).toHaveAttribute("href", "/clientes/4/exportar-datos");
     expect(enlace).toHaveTextContent("Exportar datos");
     cleanup();
@@ -575,7 +600,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     });
     resolverListado(salida({ items: [JUAN], total: 1 }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    await elegirAccionFila("Acme SRL", "Anonimizar");
     const dialogo = screen.getByRole("dialog");
     expect(within(dialogo).getByRole("heading", { name: "Anonimizar cliente" })).toBeInTheDocument();
     expect(dialogo.textContent).toContain("irreversible");
@@ -598,7 +623,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     montar();
     let resolver: (v: Awaited<ReturnType<typeof anonimizarClienteAction>>) => void = () => {};
     mockAnonimizar.mockReturnValueOnce(new Promise((res) => { resolver = res; }));
-    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    await elegirAccionFila("Acme SRL", "Anonimizar");
     const dialogo = screen.getByRole("dialog");
     const boton = within(dialogo).getByRole("button", { name: "Anonimizar" });
     await act(async () => { fireEvent.click(boton); });
@@ -616,7 +641,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
       ok: false,
       error: { code: "CLIENTE_YA_ANONIMIZADO", message: "Los datos personales del cliente ya fueron anonimizados" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Anonimizar Acme SRL" }));
+    await elegirAccionFila("Acme SRL", "Anonimizar");
     const dialogo = screen.getByRole("dialog");
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Anonimizar" }));

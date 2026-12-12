@@ -133,6 +133,7 @@ describe("ClientesPage — role gate (S3)", () => {
     expect(screen.queryByRole("button", { name: "+ Nuevo cliente" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Editar Acme SRL" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Desactivar Acme SRL" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Más acciones de Acme SRL" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Límite" })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: "Plazo" })).toBeNull();
   });
