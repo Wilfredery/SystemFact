@@ -612,3 +612,53 @@ describe("export reads (Ley 172-13 access right)", () => {
     );
   });
 });
+
+describe("W2-2: the client data export reads company-wide (L8), read-only", () => {
+  /** Recorder tx: the acting branch GUC is "3"; every read/set_config is logged in order. */
+  function txExportGrabador(eventos: string[], guc: string | null = "3"): PrismaTx {
+    const lectura = (nombre: string) =>
+      jest.fn().mockImplementation(async () => {
+        eventos.push(nombre);
+        return [];
+      });
+    return {
+      venta: { findMany: lectura("venta") },
+      factura: { findMany: lectura("factura") },
+      notaCredito: { findMany: lectura("notaCredito") },
+      notaDebito: { findMany: lectura("notaDebito") },
+      movimientoAuditoria: { findMany: lectura("auditoria") },
+      $queryRaw: jest.fn().mockImplementation(async () => [{ sucursal: guc }]),
+      $executeRaw: jest
+        .fn()
+        .mockImplementation(async (_strings: TemplateStringsArray, ...valores: unknown[]) => {
+          eventos.push(valores.length === 0 ? "guc:ampliar" : `guc:restaurar:${String(valores[0])}`);
+          return 1;
+        }),
+    } as unknown as PrismaTx;
+  }
+
+  it("documents: the four findMany run between widen and restore (restore = acting branch)", async () => {
+    const eventos: string[] = [];
+    await documentosParaExportarEnEmpresa(txExportGrabador(eventos), 4, 9, 11);
+    expect(eventos).toEqual([
+      "guc:ampliar",
+      "venta",
+      "factura",
+      "notaCredito",
+      "notaDebito",
+      "guc:restaurar:3",
+    ]);
+  });
+
+  it("audit rows: the read runs between widen and restore", async () => {
+    const eventos: string[] = [];
+    await auditoriaParaExportarEnEmpresa(txExportGrabador(eventos), 4, 9, 6);
+    expect(eventos).toEqual(["guc:ampliar", "auditoria", "guc:restaurar:3"]);
+  });
+
+  it("a session already company-wide (empty GUC) reads without touching the GUC", async () => {
+    const eventos: string[] = [];
+    await auditoriaParaExportarEnEmpresa(txExportGrabador(eventos, ""), 4, 9, 6);
+    expect(eventos).toEqual(["auditoria"]);
+  });
+});

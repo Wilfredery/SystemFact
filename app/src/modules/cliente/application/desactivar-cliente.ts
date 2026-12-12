@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import type { ClienteResult } from "../domain/cliente";
 import { messageFor, type ClienteErrorCode } from "../domain/errors";
 import {
@@ -36,7 +37,7 @@ function buildError(
  *      anchor must not be retired through operator CRUD;
  *   3. already-inactive is idempotent (CLIENTE_YA_INACTIVO);
  *   4. the real `Venta` guard blocks while any non-CANCELADA sale references the
- *      client (CLIENTE_TIENE_VENTAS) — soft delete never fires the FK, so this
+ *      client in ANY branch of the company (company-wide read, CLIENTE_TIENE_VENTAS) — soft delete never fires the FK, so this
  *      is the only correct integrity check;
  *   5. `desactivarClienteEnTx` is idempotent (`activo=true` in the WHERE), so a
  *      concurrent deactivation collapses to CLIENTE_YA_INACTIVO;
@@ -57,7 +58,11 @@ export async function desactivarCliente(
   }
   if (!actual.activo) return buildError("CLIENTE_YA_INACTIVO");
 
-  const enUso = await tieneVentasNoCanceladas(tx, ctx.empresaId, input.id);
+  // L8: a sale in ANOTHER branch of the same company still references the client,
+  // so the probe reads company-wide (read-only; the write below runs after the restore).
+  const enUso = await conSucursalAmpliadaEnTx(tx, ctx, (txAmplia) =>
+    tieneVentasNoCanceladas(txAmplia, ctx.empresaId, input.id),
+  );
   if (enUso) return buildError("CLIENTE_TIENE_VENTAS");
 
   const { deactivated } = await desactivarClienteEnTx(

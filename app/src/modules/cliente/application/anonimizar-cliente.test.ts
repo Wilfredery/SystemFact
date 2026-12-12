@@ -19,6 +19,25 @@ jest.mock("../infrastructure/cliente-repository", () => ({
   registrarAuditClienteEnTx: jest.fn(),
 }));
 
+
+// W2: the widen helper is a pass-through recorder (a plain function, so
+// jest.resetAllMocks cannot wipe it); `mockEventos` pins the order of effects.
+const mockEventos: string[] = [];
+jest.mock("@/modules/tenant/infrastructure/widen-sucursal-guc", () => ({
+  conSucursalAmpliadaEnTx: async <T,>(
+    tx: unknown,
+    _ctx: unknown,
+    lectura: (tx: unknown) => Promise<T>,
+  ): Promise<T> => {
+    mockEventos.push("widen:set");
+    try {
+      return await lectura(tx);
+    } finally {
+      mockEventos.push("widen:restore");
+    }
+  },
+}));
+
 const ctx: TenantCtx = { empresaId: 1, sucursalId: 1, usuarioId: 1, esAdmin: true };
 const tx = {} as unknown as PrismaTx;
 
@@ -51,6 +70,7 @@ function sinEscrituras() {
 
 beforeEach(() => {
   jest.resetAllMocks();
+  mockEventos.length = 0;
   (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente());
   (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockResolvedValue(true);
   (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(false);
@@ -200,6 +220,66 @@ describe("anonimizarCliente", () => {
       (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente({ esConsumidorFinal: true }));
       await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
       expect(tieneSaldoPendiente).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("W2-5: the cross-branch probes run in ONE widen scope (L8)", () => {
+    function grabarOrden() {
+      (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockImplementation(async () => {
+        mockEventos.push("lock");
+        return true;
+      });
+      (tieneDocumentosFiscalesEnTx as jest.Mock).mockImplementation(async () => {
+        mockEventos.push("probe:documentos");
+        return true;
+      });
+      tieneSaldoPendiente.mockImplementation(async () => {
+        mockEventos.push("probe:saldo");
+        return false;
+      });
+      (anonimizarClienteEnTx as jest.Mock).mockImplementation(async () => {
+        mockEventos.push("write");
+        return { anonimizado: true };
+      });
+      (registrarAuditClienteEnTx as jest.Mock).mockImplementation(async () => {
+        mockEventos.push("audit");
+      });
+    }
+
+    it("order: lock -> widen set -> documents probe -> saldo probe -> restore -> write -> audit", async () => {
+      grabarOrden();
+      await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(mockEventos).toEqual([
+        "lock",
+        "widen:set",
+        "probe:documentos",
+        "probe:saldo",
+        "widen:restore",
+        "write",
+        "audit",
+      ]);
+    });
+
+    it("a pending balance refusal still restores before returning and writes nothing", async () => {
+      grabarOrden();
+      tieneSaldoPendiente.mockImplementation(async () => {
+        mockEventos.push("probe:saldo");
+        return true;
+      });
+      const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(result).toMatchObject({ ok: false, code: "CLIENTE_TIENE_SALDO_PENDIENTE" });
+      expect(mockEventos).toEqual(["lock", "widen:set", "probe:documentos", "probe:saldo", "widen:restore"]);
+      sinEscrituras();
+    });
+
+    it("COMPLETA (no documents): only the documents probe runs in the scope, no balance read", async () => {
+      grabarOrden();
+      (tieneDocumentosFiscalesEnTx as jest.Mock).mockImplementation(async () => {
+        mockEventos.push("probe:documentos");
+        return false;
+      });
+      await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(mockEventos).toEqual(["lock", "widen:set", "probe:documentos", "widen:restore", "write", "audit"]);
     });
   });
 });

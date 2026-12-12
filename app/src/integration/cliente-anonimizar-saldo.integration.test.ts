@@ -5,11 +5,10 @@
  * under test runs as the app role inside `withTenantTransaction`, seeding runs on
  * the superuser harness client.
  *
- * KNOWN LIMIT (reported to the owner, not tested as passing): FACTURA/VENTA RLS
- * policies filter by `app.current_sucursal_id`, which is never empty, so under the
- * app role every document read (the balance AND the fiscal-document probe that
- * picks COMPLETA vs PARCIAL) sees only the acting branch. These tests therefore
- * seed every document in the acting branch (A1).
+ * Since PR5 (L8) the balance AND the fiscal-document probe read COMPANY-WIDE inside
+ * one widen scope (`conSucursalAmpliadaEnTx`), so documents of other branches count.
+ * This file keeps seeding in the acting branch (A1) for the balance/lock behaviour;
+ * the cross-branch (A2) cases live in `cliente-cross-branch.integration.test.ts`.
  */
 
 import { Prisma } from "@/generated/prisma/client";

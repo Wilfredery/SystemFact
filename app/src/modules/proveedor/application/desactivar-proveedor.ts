@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import {
   PROVEEDOR_NO_ENCONTRADO,
   PROVEEDOR_YA_INACTIVO,
@@ -54,7 +55,11 @@ export async function desactivarProveedor(
     return buildError(PROVEEDOR_YA_INACTIVO);
   }
 
-  const enUso = await tieneComprasNoCanceladas(tx, ctx.empresaId, input.id);
+  // L8: a purchase in ANOTHER branch still references the supplier, so the probe reads
+  // company-wide (read-only; the write below runs after the restore).
+  const enUso = await conSucursalAmpliadaEnTx(tx, ctx, (txAmplia) =>
+    tieneComprasNoCanceladas(txAmplia, ctx.empresaId, input.id),
+  );
   if (enUso) {
     return buildError(PROVEEDOR_TIENE_COMPRAS);
   }
