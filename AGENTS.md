@@ -66,6 +66,22 @@ These rules derive from the canonical engineering constitution in the project do
 - **Atomic NCF assignment**: row-lock consumption inside the transaction.
 - Master entities with history (client, supplier, product, user) are NEVER deleted: `activo=false`.
 
+## UI/layout changes (2026-12-12, fluid-layout arc — binding)
+- **Verify visually at MULTIPLE viewports INCLUDING the user's effective one.** Display scaling and
+  browser zoom shrink the CSS viewport below the physical resolution (the owner's laptop renders ≈1093×600
+  effective): three bugs (v0.60.1, v0.63.1, v0.63.2) existed only at the effective size. Measure with
+  computed styles (getComputedStyle), not eyeballs alone — the collapsed rail state was checked "by numbers"
+  and still shipped broken. Screens at 1366×768 AND 1920×1080 are the minimum pair for this project.
+- **Breakpoints are product decisions tied to the user's hardware**: confirm with the owner which
+  breakpoint preserves an approved layout (2xl was chosen for the POS third zone so the 1366 laptop keeps it).
+- **The list/table screens must stay fluid** — the CSP walker asserts computed `max-width: none` on
+  `RUTAS_FLUIDAS` and fails CI otherwise; document/form views (facturas, recibos, ajuste, términos) keep
+  their intentional reading caps and are exempt.
+- **One mutation per command; verify what the PR contains.** Compound bash chains with `&&` + swallowed
+  errors dropped a file from a PR (v0.61.0 shipped a fix production lacked) and landed commits on the wrong
+  branch. Run git mutations as single commands, check `git status`/staged files, and diff the PR against
+  the claim before reporting done.
+
 ## Code practices
 - **Strict TypeScript**: zero `any`; types derived from the Prisma schema, never hand-duplicated models.
 - **Explicit errors**: use cases return typed results (success/business error); no try/catch that swallows errors.
