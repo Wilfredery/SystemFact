@@ -1,3 +1,9 @@
+## [0.64.0](https://github.com/Wilfredery/SystemFact/compare/v0.63.2...v0.64.0) (2026-12-12)
+
+### Features
+
+* **ui:** persistent app chrome (owner request: "the sidebar go down if we scroll down") — the header is now sticky and the sidebar rail is sticky right below it (top at the header height, filling the rest of the viewport): on long pages the navigation and the empresa header stay visible while the content scrolls, at every screen size; the expanded list still scrolls internally on short viewports (v0.63.2). Verified scrolled 1800px on a prod build: header top 0, rail fully visible.
+
 ## [0.63.2](https://github.com/Wilfredery/SystemFact/compare/v0.63.1...v0.63.2) (2026-12-11)
 
 ### Bug Fixes
