@@ -48,7 +48,7 @@ export function DevolverButton({ ventaId }: { readonly ventaId: number }) {
         aria-label={`Devolver venta ${ventaId}`}
         aria-expanded={abierto}
         data-testid={`devolucion-boton-${ventaId}`}
-        className="rounded border border-warn px-2 py-1 text-xs font-medium text-warn hover:bg-warn-bg disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded border border-warn/40 px-2 py-1 text-xs font-medium text-warn hover:bg-warn/10 disabled:cursor-not-allowed disabled:opacity-50"
       >
         Devolver
       </button>

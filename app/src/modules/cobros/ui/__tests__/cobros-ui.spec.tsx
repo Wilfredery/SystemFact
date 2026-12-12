@@ -154,6 +154,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("CxC board (R-C9 server page, buckets classified per page)", () => {
+  it("surfaces a stable error and stops loading when the board read throws (button-color-semantics L4, pre-commit review)", async () => {
+    mockSaldo.mockRejectedValue(new Error("transport down"));
+    render(<CxcBoardScreen />);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toContain("CONEXION_FALLIDA");
+    expect(screen.queryByText("Cargando cuentas por cobrar…")).toBeNull();
+  });
+
   it("renders the server page's buckets and hides a settled row via the pure classifier", async () => {
     mockSaldo.mockResolvedValue({
       ok: true,
