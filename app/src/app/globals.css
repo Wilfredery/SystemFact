@@ -31,6 +31,8 @@
   --warn-bg: #fff3cd;
   --link: #0066cc;
   --danger: #8b0000;
+  /* Solid destructive fill pair: white on dark red, WCAG AA (button-color-semantics T1). */
+  --danger-fg: #ffffff;
   /* success pair (board-04 S24): --success-fg on --success-bg = 7.0:1, WCAG AA. */
   --success-bg: #e8f5e9;
   --success-fg: #1b5e20;
@@ -51,6 +53,7 @@
     --warn-bg: #3a3020;
     --link: #7fb8ff;
     --danger: #ff6e6e;
+    --danger-fg: #1a1a1a;
     --success-bg: #17331d;
     --success-fg: #a5d6a7;
   }
@@ -71,6 +74,7 @@
   --warn-bg: #3a3020;
   --link: #7fb8ff;
   --danger: #ff6e6e;
+  --danger-fg: #1a1a1a;
   --success-bg: #17331d;
   --success-fg: #a5d6a7;
 }
@@ -90,6 +94,7 @@
   --color-warn-bg: var(--warn-bg);
   --color-link: var(--link);
   --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
   --color-success-bg: var(--success-bg);
   --color-success-fg: var(--success-fg);
   --font-sans: var(--font-source-sans);

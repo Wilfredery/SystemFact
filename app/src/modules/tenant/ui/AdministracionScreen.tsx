@@ -127,6 +127,11 @@ const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
 const CLASE_BOTON =
   "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
+// Semantic action colors (odd/tasks/button-color-semantics.md S6).
+const CLASE_BOTON_PRIMARIO =
+  "min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40";
+const CLASE_BOTON_PELIGROSO =
+  "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
 const CLASE_TABLA =
   "overflow-x-auto rounded-lg border border-line";
 const CLASE_CABECERA =
@@ -838,7 +843,7 @@ function AccionesUsuario({
         disabled={bloqueado}
         title={titulo}
         onClick={() => onAccion({ tipo: "estado", usuarioId: usuario.id })}
-        className={CLASE_BOTON}
+        className={CLASE_BOTON_PELIGROSO}
       >
         {usuario.activo ? "Desactivar" : "Activar"}
       </button>
@@ -959,7 +964,7 @@ function TablaSucursales({
             type="button"
             disabled={enviando}
             onClick={() => onAccion({ tipo: "crear" })}
-            className={CLASE_BOTON}
+            className={CLASE_BOTON_PRIMARIO}
           >
             Nueva sucursal
           </button>
@@ -1025,7 +1030,7 @@ function TablaSucursales({
                         disabled={enviando || (s.activa && s.id === sesionSucursalId)}
                         title={s.activa && s.id === sesionSucursalId ? TITULO_SUCURSAL_PROPIA : undefined}
                         onClick={() => onAccion({ tipo: "estado", sucursalId: s.id, activar: !s.activa })}
-                        className={CLASE_BOTON}
+                        className={CLASE_BOTON_PELIGROSO}
                       >
                         {s.activa ? "Desactivar" : "Activar"}
                       </button>

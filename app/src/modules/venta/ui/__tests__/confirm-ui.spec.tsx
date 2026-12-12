@@ -264,6 +264,17 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await settle();
   });
 
+  it("the void-sale dialog button is destructive (solid red), never the green primary (button-color-semantics S4)", async () => {
+    await renderPos([CONFIRMADA_4], true);
+    await expandirBorradores();
+    await screen.findByTestId("venta-fila-4");
+    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    const dialog = await screen.findByRole("dialog");
+    const voidButton = within(dialog).getByRole("button", { name: "Void sale" });
+    expect(voidButton).toHaveClass("bg-danger", "text-danger-fg");
+    expect(voidButton).not.toHaveClass("bg-accent");
+  });
+
   it("never renders payment controls (Fase 6 boundary holds)", async () => {
     await renderPos([BORRADOR_3, CONFIRMADA_4]);
       await expandirBorradores();
