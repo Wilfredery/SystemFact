@@ -77,6 +77,16 @@ import {
   MoverUsuarioDialog,
   type SucursalesDestino,
 } from "./GestionUsuarioDialogs";
+import {
+  CLASE_TABLA as CLASE_TABLA_BASE,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 /** What the open dialog is doing; the user is looked up in the CURRENT rows. */
 type AccionUsuario =
@@ -132,10 +142,16 @@ const CLASE_BOTON_PRIMARIO =
   "min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40";
 const CLASE_BOTON_PELIGROSO =
   "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
-const CLASE_TABLA =
-  "overflow-x-auto rounded-lg border border-line";
-const CLASE_CABECERA =
-  "bg-surface-muted text-xs uppercase text-ink-muted";
+// Table UX — quiet zebra (odd/tasks/table-ux.md T2): the wrapper, the sticky
+// header and the cell/row family all come from the ONE shared recipe, so the
+// seven tables of this screen cannot drift apart again.
+const CLASE_TABLA = CLASE_TABLA_CONTENEDOR;
+const CLASE_CABECERA = CLASE_TABLA_CABECERA;
+const CLASE_TH = CLASE_TABLA_TH;
+const CLASE_TH_R = CLASE_TABLA_TH_R;
+const CLASE_TD = CLASE_TABLA_TD;
+const CLASE_TD_R = CLASE_TABLA_TD_R;
+const CLASE_FILA = CLASE_TABLA_TR;
 const CLASE_ALERTA =
   "rounded-md bg-danger/10 px-4 py-2 text-sm text-danger";
 
@@ -732,25 +748,29 @@ function TablaUsuarios({
         </p>
       ) : (
         <div className={CLASE_TABLA} aria-busy={cargando}>
-          <table className="w-full text-left text-sm">
+          <table className={CLASE_TABLA_BASE}>
             <thead className={CLASE_CABECERA}>
               <tr>
-                <th scope="col" className="px-4 py-2">Usuario</th>
-                <th scope="col" className="px-4 py-2">Nombre</th>
-                <th scope="col" className="px-4 py-2">Roles</th>
-                <th scope="col" className="px-4 py-2">Empresa/Sucursal</th>
-                <th scope="col" className="px-4 py-2">Estado</th>
-                {puedeGestionar && <th scope="col" className="px-4 py-2">Acciones</th>}
+                <th scope="col" className={CLASE_TH}>Usuario</th>
+                <th scope="col" className={CLASE_TH}>Nombre</th>
+                <th scope="col" className={CLASE_TH}>Roles</th>
+                <th scope="col" className={CLASE_TH}>Empresa/Sucursal</th>
+                <th scope="col" className={CLASE_TH}>Estado</th>
+                {puedeGestionar && <th scope="col" className={CLASE_TH}>Acciones</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {data.items.map((u) => (
-                <tr key={u.id} data-testid={`usuario-fila-${u.id}`}>
-                  <td className="px-4 py-2 font-mono text-xs">{u.nombreUsuario}</td>
-                  <td className="px-4 py-2 font-medium text-ink">{u.nombre}</td>
-                  <td className="px-4 py-2">{u.roles.join(" · ")}</td>
-                  <td className="px-4 py-2">{`${u.empresaNombre} / ${u.sucursalNombre}`}</td>
-                  <td className="px-4 py-2">
+                <tr
+                  key={u.id}
+                  data-testid={`usuario-fila-${u.id}`}
+                  className={CLASE_FILA}
+                >
+                  <td className={`${CLASE_TD} font-mono text-xs`}>{u.nombreUsuario}</td>
+                  <td className={`${CLASE_TD} font-medium text-ink`}>{u.nombre}</td>
+                  <td className={CLASE_TD}>{u.roles.join(" · ")}</td>
+                  <td className={CLASE_TD}>{`${u.empresaNombre} / ${u.sucursalNombre}`}</td>
+                  <td className={CLASE_TD}>
                     <span
                       className={`rounded px-2 py-1 text-xs font-medium ${
                         u.activo
@@ -762,7 +782,7 @@ function TablaUsuarios({
                     </span>
                   </td>
                   {puedeGestionar && (
-                    <td className="px-4 py-2">
+                    <td className={CLASE_TD}>
                       <AccionesUsuario
                         usuario={u}
                         propio={u.id === sesionUsuarioId}
@@ -986,23 +1006,27 @@ function TablaSucursales({
         </p>
       ) : (
       <div className={CLASE_TABLA}>
-        <table className="w-full text-left text-sm">
+        <table className={CLASE_TABLA_BASE}>
           <thead className={CLASE_CABECERA}>
             <tr>
-              <th scope="col" className="px-4 py-2">Nombre</th>
-              <th scope="col" className="px-4 py-2">Dirección</th>
-              <th scope="col" className="px-4 py-2">Teléfono</th>
-              <th scope="col" className="px-4 py-2">Estado</th>
-              {puedeGestionar && <th scope="col" className="px-4 py-2">Acciones</th>}
+              <th scope="col" className={CLASE_TH}>Nombre</th>
+              <th scope="col" className={CLASE_TH}>Dirección</th>
+              <th scope="col" className={CLASE_TH}>Teléfono</th>
+              <th scope="col" className={CLASE_TH}>Estado</th>
+              {puedeGestionar && <th scope="col" className={CLASE_TH}>Acciones</th>}
             </tr>
           </thead>
-          <tbody className="divide-y divide-line">
+          <tbody>
             {visibles.map((s) => (
-              <tr key={s.id} data-testid={`sucursal-fila-${s.id}`}>
-                <td className="px-4 py-2 font-medium text-ink">{s.nombre}</td>
-                <td className="px-4 py-2">{s.direccion}</td>
-                <td className="px-4 py-2">{s.telefono}</td>
-                <td className="px-4 py-2">
+              <tr
+                key={s.id}
+                data-testid={`sucursal-fila-${s.id}`}
+                className={CLASE_FILA}
+              >
+                <td className={`${CLASE_TD} font-medium text-ink`}>{s.nombre}</td>
+                <td className={CLASE_TD}>{s.direccion}</td>
+                <td className={CLASE_TD}>{s.telefono}</td>
+                <td className={CLASE_TD}>
                   <span
                     className={`rounded px-2 py-1 text-xs font-medium ${
                       s.activa
@@ -1014,7 +1038,7 @@ function TablaSucursales({
                   </span>
                 </td>
                 {puedeGestionar && (
-                  <td className="px-4 py-2">
+                  <td className={CLASE_TD}>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
@@ -1070,23 +1094,23 @@ function TablaEmpresas({
   const resumenEstado = `${activas} de ${total} ${total === 1 ? "sucursal activa" : "sucursales activas"}`;
   return (
     <div className={CLASE_TABLA}>
-      <table className="w-full text-left text-sm">
+      <table className={CLASE_TABLA_BASE}>
         <thead className={CLASE_CABECERA}>
           <tr>
-            <th scope="col" className="px-4 py-2">Empresa</th>
-            <th scope="col" className="px-4 py-2">Sucursales</th>
-            <th scope="col" className="px-4 py-2">Estado</th>
+            <th scope="col" className={CLASE_TH}>Empresa</th>
+            <th scope="col" className={CLASE_TH}>Sucursales</th>
+            <th scope="col" className={CLASE_TH}>Estado</th>
           </tr>
         </thead>
         <tbody>
-          <tr data-testid="empresa-fila">
-            <td className="px-4 py-2 font-medium text-ink">{empresaNombre}</td>
-            <td className="px-4 py-2">
+          <tr data-testid="empresa-fila" className={CLASE_FILA}>
+            <td className={`${CLASE_TD} font-medium text-ink`}>{empresaNombre}</td>
+            <td className={CLASE_TD}>
               {total === 0
                 ? "Sin sucursales"
                 : inicial.data.map((s) => (s.activa ? s.nombre : `${s.nombre} (inactiva)`)).join(", ")}
             </td>
-            <td className="px-4 py-2">{resumenEstado}</td>
+            <td className={CLASE_TD}>{resumenEstado}</td>
           </tr>
         </tbody>
       </table>
@@ -1111,16 +1135,16 @@ function TablaRoles({ inicial }: { readonly inicial: RolesInicial | null }) {
   }
   return (
     <div className={CLASE_TABLA}>
-      <table className="w-full text-left text-sm">
+      <table className={CLASE_TABLA_BASE}>
         <thead className={CLASE_CABECERA}>
           <tr>
-            <th scope="col" className="px-4 py-2">Rol</th>
+            <th scope="col" className={CLASE_TH}>Rol</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody>
           {inicial.data.map((r) => (
-            <tr key={r.id} data-testid={`rol-fila-${r.id}`}>
-              <td className="px-4 py-2">{r.nombre}</td>
+            <tr key={r.id} data-testid={`rol-fila-${r.id}`} className={CLASE_FILA}>
+              <td className={CLASE_TD}>{r.nombre}</td>
             </tr>
           ))}
         </tbody>
@@ -1149,18 +1173,18 @@ function PanelConfiguracion({ inicial }: { readonly inicial: ConfiguracionInicia
           </p>
         ) : (
           <div className={CLASE_TABLA}>
-            <table className="w-full text-left text-sm">
+            <table className={CLASE_TABLA_BASE}>
               <thead className={CLASE_CABECERA}>
                 <tr>
-                  <th scope="col" className="px-4 py-2">Parámetro</th>
-                  <th scope="col" className="px-4 py-2">Tasa</th>
+                  <th scope="col" className={CLASE_TH}>Parámetro</th>
+                  <th scope="col" className={CLASE_TH_R}>Tasa</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {RETENCIONES.map((r) => (
-                  <tr key={r.clave} data-testid={`retencion-${r.clave}`}>
-                    <td className="px-4 py-2">{r.etiqueta}</td>
-                    <td className="px-4 py-2 tabular-nums">{retenciones[r.clave]}%</td>
+                  <tr key={r.clave} data-testid={`retencion-${r.clave}`} className={CLASE_FILA}>
+                    <td className={CLASE_TD}>{r.etiqueta}</td>
+                    <td className={CLASE_TD_R}>{retenciones[r.clave]}%</td>
                   </tr>
                 ))}
               </tbody>
@@ -1177,29 +1201,30 @@ function PanelConfiguracion({ inicial }: { readonly inicial: ConfiguracionInicia
           </p>
         ) : (
           <div className={CLASE_TABLA}>
-            <table className="w-full text-left text-sm">
+            <table className={CLASE_TABLA_BASE}>
               <thead className={CLASE_CABECERA}>
                 <tr>
-                  <th scope="col" className="px-4 py-2">Tasa (%)</th>
-                  <th scope="col" className="px-4 py-2">Vigente desde</th>
-                  <th scope="col" className="px-4 py-2">Vigente hasta</th>
-                  <th scope="col" className="px-4 py-2">Productos</th>
-                  <th scope="col" className="px-4 py-2">Estado</th>
+                  <th scope="col" className={CLASE_TH_R}>Tasa (%)</th>
+                  <th scope="col" className={CLASE_TH}>Vigente desde</th>
+                  <th scope="col" className={CLASE_TH}>Vigente hasta</th>
+                  <th scope="col" className={CLASE_TH_R}>Productos</th>
+                  <th scope="col" className={CLASE_TH}>Estado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {itbisEnUso.map((t) => (
                   <tr
                     key={`${t.tasaItbis}|${t.vigenteDesde}|${t.vigenteHasta ?? ""}`}
                     data-testid={`itbis-fila-${t.tasaItbis}`}
+                    className={CLASE_FILA}
                   >
-                    <td className="px-4 py-2 tabular-nums">{t.tasaItbis}%</td>
-                    <td className="px-4 py-2">{formatearFechaSD(t.vigenteDesde)}</td>
-                    <td className="px-4 py-2">
+                    <td className={CLASE_TD_R}>{t.tasaItbis}%</td>
+                    <td className={CLASE_TD}>{formatearFechaSD(t.vigenteDesde)}</td>
+                    <td className={CLASE_TD}>
                       {t.vigenteHasta === null ? "Sin fin" : formatearFechaSD(t.vigenteHasta)}
                     </td>
-                    <td className="px-4 py-2 tabular-nums">{t.productos}</td>
-                    <td className="px-4 py-2">{t.vigenteHoy ? "Vigente" : "No vigente"}</td>
+                    <td className={CLASE_TD_R}>{t.productos}</td>
+                    <td className={CLASE_TD}>{t.vigenteHoy ? "Vigente" : "No vigente"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1219,24 +1244,24 @@ function PanelConfiguracion({ inicial }: { readonly inicial: ConfiguracionInicia
           </p>
         ) : (
           <div className={CLASE_TABLA}>
-            <table className="w-full text-left text-sm">
+            <table className={CLASE_TABLA_BASE}>
               <thead className={CLASE_CABECERA}>
                 <tr>
-                  <th scope="col" className="px-4 py-2">Tipo</th>
-                  <th scope="col" className="px-4 py-2">Rango</th>
-                  <th scope="col" className="px-4 py-2">Secuencia actual</th>
-                  <th scope="col" className="px-4 py-2">Vigencia fin</th>
-                  <th scope="col" className="px-4 py-2">% usado</th>
+                  <th scope="col" className={CLASE_TH}>Tipo</th>
+                  <th scope="col" className={CLASE_TH}>Rango</th>
+                  <th scope="col" className={CLASE_TH_R}>Secuencia actual</th>
+                  <th scope="col" className={CLASE_TH}>Vigencia fin</th>
+                  <th scope="col" className={CLASE_TH_R}>% usado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {ncf.map((n) => (
-                  <tr key={n.tipo} data-testid={`ncf-fila-${n.tipo}`}>
-                    <td className="px-4 py-2 font-mono text-xs">{n.tipo}</td>
-                    <td className="px-4 py-2 tabular-nums">{`${n.rangoInicio} – ${n.rangoFin}`}</td>
-                    <td className="px-4 py-2 tabular-nums">{n.secuenciaActual}</td>
-                    <td className="px-4 py-2">{formatearFechaSD(n.vigenciaFin)}</td>
-                    <td className="px-4 py-2 tabular-nums">{n.porcentajeUsado}%</td>
+                  <tr key={n.tipo} data-testid={`ncf-fila-${n.tipo}`} className={CLASE_FILA}>
+                    <td className={`${CLASE_TD} font-mono text-xs`}>{n.tipo}</td>
+                    <td className={CLASE_TD_R}>{`${n.rangoInicio} – ${n.rangoFin}`}</td>
+                    <td className={CLASE_TD_R}>{n.secuenciaActual}</td>
+                    <td className={CLASE_TD}>{formatearFechaSD(n.vigenciaFin)}</td>
+                    <td className={CLASE_TD_R}>{n.porcentajeUsado}%</td>
                   </tr>
                 ))}
               </tbody>

@@ -36,6 +36,16 @@ import {
   testIdMetodo,
 } from "./caja-formato";
 import { formatearFechaSD, formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 const CLASE_SECCION = "rounded-lg border border-line bg-surface p-5";
 const CLASE_TITULO = "text-lg font-semibold text-ink";
@@ -48,8 +58,8 @@ const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold text-ink";
  *  containing text-ink rendered the value in ink, not danger. Derived from
  *  the base so future edits cannot drift (JD-A round 2 N4). */
 const CLASE_KPI_VALOR_NEGATIVO = CLASE_KPI_VALOR.replace("text-ink", "text-danger");
-const CLASE_CELDA = "py-1 pr-4";
-const CLASE_CELDA_NUM = "py-1 pr-4 text-right tabular-nums";
+const CLASE_CELDA = CLASE_TABLA_TD;
+const CLASE_CELDA_NUM = CLASE_TABLA_TD_R;
 
 /** One KPI card. */
 function Kpi({
@@ -166,43 +176,45 @@ export function CajaScreen({
 
         <p className="mt-4 text-xs text-ink-muted">{TEXTO_NOTA_CIERRE}</p>
 
-        <table
-          data-testid={CAJA_TESTID.tablaMetodos}
-          className="mt-6 w-full text-left text-sm"
-        >
-          <thead className="text-ink-muted">
-            <tr>
-              <th scope="col" className={CLASE_CELDA}>Método</th>
-              <th scope="col" className={`${CLASE_CELDA} text-right`}>Ventas</th>
-              <th scope="col" className={`${CLASE_CELDA} text-right`}>Cobros</th>
-              <th scope="col" className={`${CLASE_CELDA} text-right`}>Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {cierre.metodos.map((fila) => (
-              <tr
-                key={fila.metodo}
-                data-testid={testIdMetodo(fila.metodo)}
-                className="border-t border-line"
-              >
-                <td className={CLASE_CELDA}>{etiquetaMetodo(fila.metodo)}</td>
-                {/* No per-method sales source in the schema (S6): the column stays honest. */}
-                <td className={CLASE_CELDA_NUM}>—</td>
-                <td className={CLASE_CELDA_NUM}>{formatearMonto(fila.cobros)}</td>
-                <td className={CLASE_CELDA_NUM}>{formatearMonto(fila.cobros)}</td>
+        <div className={`mt-6 ${CLASE_TABLA_CONTENEDOR}`}>
+          <table
+            data-testid={CAJA_TESTID.tablaMetodos}
+            className={CLASE_TABLA}
+          >
+            <thead className={CLASE_TABLA_CABECERA}>
+              <tr>
+                <th scope="col" className={CLASE_TABLA_TH}>Método</th>
+                <th scope="col" className={CLASE_TABLA_TH_R}>Ventas</th>
+                <th scope="col" className={CLASE_TABLA_TH_R}>Cobros</th>
+                <th scope="col" className={CLASE_TABLA_TH_R}>Total</th>
               </tr>
-            ))}
-            <tr
-              data-testid={CAJA_TESTID.totalFila}
-              className="border-t border-line font-medium"
-            >
-              <td className={CLASE_CELDA}>Total</td>
-              <td className={CLASE_CELDA_NUM}>{formatearMonto(cierre.totalFacturado)}</td>
-              <td className={CLASE_CELDA_NUM}>{cobrosTotal}</td>
-              <td className={CLASE_CELDA_NUM}>{cobrosTotal}</td>
-            </tr>
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {cierre.metodos.map((fila) => (
+                <tr
+                  key={fila.metodo}
+                  data-testid={testIdMetodo(fila.metodo)}
+                  className={CLASE_TABLA_TR}
+                >
+                  <td className={CLASE_CELDA}>{etiquetaMetodo(fila.metodo)}</td>
+                  {/* No per-method sales source in the schema (S6): the column stays honest. */}
+                  <td className={CLASE_CELDA_NUM}>—</td>
+                  <td className={CLASE_CELDA_NUM}>{formatearMonto(fila.cobros)}</td>
+                  <td className={CLASE_CELDA_NUM}>{formatearMonto(fila.cobros)}</td>
+                </tr>
+              ))}
+              <tr
+                data-testid={CAJA_TESTID.totalFila}
+                className={`${CLASE_TABLA_TR} font-medium`}
+              >
+                <td className={CLASE_CELDA}>Total</td>
+                <td className={CLASE_CELDA_NUM}>{formatearMonto(cierre.totalFacturado)}</td>
+                <td className={CLASE_CELDA_NUM}>{cobrosTotal}</td>
+                <td className={CLASE_CELDA_NUM}>{cobrosTotal}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div
           data-testid={CAJA_TESTID.corte}

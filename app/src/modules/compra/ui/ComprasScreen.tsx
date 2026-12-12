@@ -31,6 +31,16 @@ import {
   recibirCompraAction,
 } from "@/modules/compra/http/actions";
 import { formatearMonto } from "@/shared/ui/format/money";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 import { CompraFormulario } from "./CompraFormulario";
 import { CLASE_ALERTA_COMPRA, formatearFechaCompra } from "./compra-form-utils";
 import { ConfirmarCancelacionCompra } from "./ConfirmarCancelacionCompra";
@@ -370,33 +380,36 @@ export function ComprasScreen({
           No hay compras que coincidan con los filtros.
         </p>
       ) : (
-        <div
-          className="overflow-x-auto rounded-lg border border-line"
-          aria-busy={cargando}
-        >
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs uppercase text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR} aria-busy={cargando}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className="px-4 py-2">Correlativo</th>
-                <th scope="col" className="px-4 py-2">Proveedor</th>
-                <th scope="col" className="px-4 py-2">Tipo</th>
-                <th scope="col" className="px-4 py-2">NCF</th>
-                <th scope="col" className="px-4 py-2">Estado</th>
-                <th scope="col" className="px-4 py-2">Fecha</th>
-                <th scope="col" className="px-4 py-2">Total</th>
-                <th scope="col" className="px-4 py-2">Acciones</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Correlativo</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Proveedor</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Tipo</th>
+                <th scope="col" className={CLASE_TABLA_TH}>NCF</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Estado</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Fecha</th>
+                <th scope="col" className={CLASE_TABLA_TH_R}>Total</th>
+                <th scope="col" className={`${CLASE_TABLA_TH} text-right`}>Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {data.items.map((c) => (
-                <tr key={c.id} data-testid={`compra-fila-${c.id}`}>
-                  <td className="px-4 py-2 font-mono text-xs">{c.correlativoInterno}</td>
-                  <td className="px-4 py-2 font-medium text-ink">
+                <tr
+                  key={c.id}
+                  data-testid={`compra-fila-${c.id}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>
+                    {c.correlativoInterno}
+                  </td>
+                  <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
                     {c.proveedorNombre}
                   </td>
-                  <td className="px-4 py-2">{etiquetaTipoCompra(c.tipoCompra)}</td>
-                  <td className="px-4 py-2 font-mono text-xs">{c.ncf ?? "—"}</td>
-                  <td className="px-4 py-2">
+                  <td className={CLASE_TABLA_TD}>{etiquetaTipoCompra(c.tipoCompra)}</td>
+                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>{c.ncf ?? "—"}</td>
+                  <td className={CLASE_TABLA_TD}>
                     <span
                       className={`rounded px-2 py-1 text-xs font-medium ${
                         CLASE_ESTADO[c.estado] ?? ""
@@ -405,10 +418,10 @@ export function ComprasScreen({
                       {etiquetaEstadoCompra(c.estado)}
                     </span>
                   </td>
-                  <td className="px-4 py-2">{formatearFechaCompra(c.fecha)}</td>
-                  <td className="px-4 py-2 tabular-nums">{formatearMonto(c.total)}</td>
-                  <td className="px-4 py-2">
-                    <div className="flex flex-wrap gap-1">
+                  <td className={CLASE_TABLA_TD}>{formatearFechaCompra(c.fecha)}</td>
+                  <td className={CLASE_TABLA_TD_R}>{formatearMonto(c.total)}</td>
+                  <td className={`${CLASE_TABLA_TD} text-right`}>
+                    <div className="flex flex-wrap justify-end gap-1">
                       {/* Ver detalle is available to every read role (JD-A-002:
                           ROLES_VER_COMPRAS covers Operador/Despachador); only
                           the write actions stay management-gated. */}

@@ -39,16 +39,22 @@ with blue/orange, delivered step by step (one PR per step).
   the old colors. [done: 2026-12-12 — 304 suites / 3614 tests pass, tsc clean, lint 0 errors
   (4 pre-existing warnings untouched by this change)]
 - T5 (all) PR, CI green, merge, version bump (touches app/src → bump required).
-  [PR #352 open on feature/button-color-semantics (306d9ba, v0.65.0); CI fully green
-  2026-12-12 — 12/12 checks incl. CI gate, E2E smoke no-skips, CodeQL, dep audit;
-  merge pending owner (squash). After merge: deploy approval request — touches venta
-  screen → demo lane runs once; then owner visual check]
-- T6 (S7) Step 2 PR: blue info + amber standardization. [in progress — branch
-  feature/button-color-step2: `warning` + `info-outline` Button variants (RED→GREEN in
-  button-variants.spec.ts, 5/5), applied to Estado de cuenta/Detalle links (CxcBoard),
-  Ver detalle (compras), Ver historial (inventario), nota de crédito hover (ReturnForm),
-  Devolver outline (DevolverButton); focused 57 suites/545 tests, full lane 3616 tests,
-  tsc clean, lint 0 errors]
+  [DONE 2026-12-12: PR #352 (306d9ba) CI 12/12 green → owner approved full chain →
+  squash-merged as master 9782413 → master CI green → check:legal-entity green →
+  vercel deploy --prod live (first attempt hit CLI "Not authorized" on the write call
+  while whoami/ls read fine; --yes retry deployed clean) → prod smoke 12 passed /
+  0 failed / 0 skipped (49.5s, run 48922180769) → demo lane run 48922364317 5/5
+  (cash B02 + debit, credit B01 + partial cobro on estado de cuenta, B04 return +
+  restock, CSP walk 22 pages clean, 0 skipped) → DB counters verified read-only:
+  B01 secuenciaActual 50 (50 left), B02 156 (44 left), B04 243 (57 left), vigencia
+  2027-12-31 — each advanced exactly one, none near the 90% threshold]
+- T6 (S7) Step 2 PR: blue info + amber standardization. [DONE 2026-12-12: PR #353
+  (7e480d3, v0.66.0) CI 12/12 green → squash-merged as master 6d2363f → master CI
+  green → check:legal-entity 4/4 → vercel deploy --prod live → prod smoke 12 passed /
+  0 failed / 0 skipped (46.6s, run 48924946980) → demo lane run 48925116812 5/5
+  (CSP walk 22 pages clean, 0 skipped) → DB counters verified: B01 51 (49 left),
+  B02 157 (43 left), B04 244 (56 left), vigencia 2027-12-31 — each advanced exactly one.
+  Includes the CxC board transport-error hang fix (L4). Remaining: owner visual check]
 
 ## Log
 

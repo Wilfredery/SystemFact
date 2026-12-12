@@ -80,6 +80,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 /** Which invoice is open in the shared confirmation modal (one at a time). */
 type CobroAbierto = {
@@ -485,17 +494,17 @@ function SeccionCobros({
         )}
 
         {pagina.total > 0 && (
-          <Table>
-            <TableHeader>
+          <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
+            <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead>Cliente</TableHead>
-                <TableHead>Días</TableHead>
-                <TableHead>Vence</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead className="text-right">Cobrado</TableHead>
-                <TableHead className="text-right">Saldo</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Cliente</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Días</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Vence</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Total</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Cobrado</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Saldo</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Estado</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} text-right`}>
                   <span className="sr-only">Acciones</span>
                 </TableHead>
               </TableRow>
@@ -527,34 +536,34 @@ function FilaCobro({
   readonly onAbrir: (fila: CobroAbierto) => void;
 }) {
   return (
-    <TableRow data-testid={`cxc-fila-${fila.facturaId}`}>
-        <TableCell>
+    <TableRow data-testid={`cxc-fila-${fila.facturaId}`} className={CLASE_TABLA_TR}>
+        <TableCell className={CLASE_TABLA_TD}>
           <p className="font-medium text-ink">
             {fila.clienteNombre}
           </p>
           <p className="text-xs text-ink-muted">Factura #{fila.facturaId}</p>
         </TableCell>
-        <TableCell className="tabular-nums">
+        <TableCell className={CLASE_TABLA_TD_R}>
           {etiquetaDiasTranscurridos(fila.dias)}
         </TableCell>
-        <TableCell className="tabular-nums">
+        <TableCell className={`${CLASE_TABLA_TD} tabular-nums`}>
           {formatearFechaSD(fila.vencimiento)}
         </TableCell>
-        <TableCell className="text-right tabular-nums">
+        <TableCell className={CLASE_TABLA_TD_R}>
           {formatearMonto(fila.total)}
         </TableCell>
-        <TableCell className="text-right tabular-nums">
+        <TableCell className={CLASE_TABLA_TD_R}>
           {formatearMonto(fila.cobrosAplicados)}
         </TableCell>
-        <TableCell className="text-right font-medium tabular-nums">
+        <TableCell className={`${CLASE_TABLA_TD_R} font-medium`}>
           {formatearMonto(fila.saldoPendiente)}
         </TableCell>
-        <TableCell>
+        <TableCell className={CLASE_TABLA_TD}>
           <Badge className={CLASE_TONO[tono]}>
             {fila.enMora ? "En mora" : ETIQUETA_ESTADO[fila.estadoPago]}
           </Badge>
         </TableCell>
-        <TableCell className="text-right">
+        <TableCell className={`${CLASE_TABLA_TD} text-right`}>
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               href={`/cobros/estado-cuenta/${fila.clienteId}`}

@@ -26,6 +26,16 @@ import {
 import type { ClienteDto } from "@/modules/cliente/http/shared";
 import { formatearMonto } from "@/shared/ui/format";
 import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
+import {
   DEBOUNCE_BUSQUEDA_MS,
   ESTADOS_CLIENTE,
   TAMANO_PAGINA,
@@ -284,51 +294,52 @@ export function ClientesScreen({
           No hay clientes que coincidan con los filtros.
         </p>
       ) : (
-        <div
-          className="overflow-x-auto rounded-lg border border-line"
-          aria-busy={cargando}
-        >
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs uppercase text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR} aria-busy={cargando}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className="px-4 py-2">Nombre</th>
-                <th scope="col" className="px-4 py-2">RNC / Cédula</th>
-                <th scope="col" className="px-4 py-2">Teléfono</th>
-                <th scope="col" className="px-4 py-2">Tipo</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Nombre</th>
+                <th scope="col" className={CLASE_TABLA_TH}>RNC / Cédula</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Teléfono</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Tipo</th>
                 {puedeVerCredito && (
                   <>
-                    <th scope="col" className="px-4 py-2">Crédito</th>
-                    <th scope="col" className="px-4 py-2 text-right">Límite</th>
-                    <th scope="col" className="px-4 py-2">Plazo</th>
+                    <th scope="col" className={CLASE_TABLA_TH}>Crédito</th>
+                    <th scope="col" className={CLASE_TABLA_TH_R}>Límite</th>
+                    <th scope="col" className={CLASE_TABLA_TH}>Plazo</th>
                   </>
                 )}
-                <th scope="col" className="px-4 py-2">Estado</th>
-                {puedeGestionar && <th scope="col" className="px-4 py-2">Acciones</th>}
+                <th scope="col" className={CLASE_TABLA_TH}>Estado</th>
+                {puedeGestionar && <th scope="col" className={CLASE_TABLA_TH}>Acciones</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {data.items.map((c) => (
-                <tr key={c.id} data-testid={`cliente-fila-${c.id}`}>
-                  <td className="px-4 py-2 font-medium text-ink">
+                <tr
+                  key={c.id}
+                  data-testid={`cliente-fila-${c.id}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
                     {c.nombre}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs">
+                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>
                     {c.identificacionFiscal ?? "—"}
                   </td>
-                  <td className="px-4 py-2">{c.telefono}</td>
-                  <td className="px-4 py-2">{etiquetaTipoCliente(c.tipoCliente)}</td>
+                  <td className={CLASE_TABLA_TD}>{c.telefono}</td>
+                  <td className={CLASE_TABLA_TD}>{etiquetaTipoCliente(c.tipoCliente)}</td>
                   {puedeVerCredito && (
                     <>
-                      <td className="px-4 py-2">
+                      <td className={CLASE_TABLA_TD}>
                         {c.creditoHabilitado ? "Sí" : "No"}
                       </td>
-                      <td className="px-4 py-2 text-right tabular-nums">
+                      <td className={CLASE_TABLA_TD_R}>
                         {formatearMonto(c.limiteCredito)}
                       </td>
-                      <td className="px-4 py-2">{c.plazoCreditoDias} días</td>
+                      <td className={CLASE_TABLA_TD}>{c.plazoCreditoDias} días</td>
                     </>
                   )}
-                  <td className="px-4 py-2">
+                  <td className={CLASE_TABLA_TD}>
                     <span
                       className={`rounded px-2 py-1 text-xs font-medium ${
                         c.activo
@@ -340,8 +351,8 @@ export function ClientesScreen({
                     </span>
                   </td>
                   {puedeGestionar && (
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-2">
+                    <td className={`${CLASE_TABLA_TD} text-right`}>
+                      <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
                           aria-label={`Editar ${c.nombre}`}

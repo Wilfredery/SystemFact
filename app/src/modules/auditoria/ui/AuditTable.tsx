@@ -29,6 +29,14 @@ import type {
   AuditoriaFiltroEntrada,
 } from "../domain/auditoria";
 import { formatearFechaHoraSD } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 import { ETIQUETA_ACCION, detalleFila, tonoAccion } from "./format";
 import { construirHref } from "./url";
 
@@ -71,12 +79,12 @@ export function AuditTable({
           Sin movimientos que coincidan con los filtros.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-line bg-surface-muted text-xs uppercase tracking-wide text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
+              <tr>
                 {CABECERA.map((c) => (
-                  <th key={c} scope="col" className="px-3 py-2 font-medium">
+                  <th key={c} scope="col" className={CLASE_TABLA_TH}>
                     {c}
                   </th>
                 ))}
@@ -89,27 +97,27 @@ export function AuditTable({
                   <tr
                     key={f.id}
                     data-testid={`auditoria-fila-${f.id}`}
-                    className="border-b border-line last:border-0 align-top"
+                    className={`${CLASE_TABLA_TR} align-top`}
                   >
-                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-ink">
+                    <td className={`${CLASE_TABLA_TD} whitespace-nowrap font-mono text-xs text-ink`}>
                       {formatearFechaHoraSD(f.fechaHora)}
                     </td>
-                    <td className="px-3 py-2 text-ink">
+                    <td className={`${CLASE_TABLA_TD} text-ink`}>
                       {f.usuario === null ? (
                         <>#{f.usuarioId}</>
                       ) : (
                         <span title={f.usuario.nombre}>{f.usuario.nombreUsuario}</span>
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className={CLASE_TABLA_TD}>
                       <span
                         className={`rounded px-1.5 py-0.5 text-xs font-medium ${tonoAccion(f.accion)}`}
                       >
                         {ETIQUETA_ACCION[f.accion]}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-ink">{f.entidad}</td>
-                    <td className="px-3 py-2 text-ink">
+                    <td className={`${CLASE_TABLA_TD} text-ink`}>{f.entidad}</td>
+                    <td className={`${CLASE_TABLA_TD} text-ink`}>
                       {f.sucursalId === null ? (
                         <span className="text-ink-muted" title="Sin sucursal (evento a nivel empresa)">
                           Empresa
@@ -121,14 +129,14 @@ export function AuditTable({
                       )}
                     </td>
                     <td
-                      className="max-w-xs truncate px-3 py-2 text-ink-muted"
+                      className={`${CLASE_TABLA_TD} max-w-xs truncate text-ink-muted`}
                       title={detalle}
                     >
                       {detalle}
                     </td>
                     <td
                       data-testid={`auditoria-cambio-${f.id}`}
-                      className="max-w-xs truncate px-3 py-2 text-ink-muted"
+                      className={`${CLASE_TABLA_TD} max-w-xs truncate text-ink-muted`}
                     >
                       {f.cambio === null ? (
                         "—"
