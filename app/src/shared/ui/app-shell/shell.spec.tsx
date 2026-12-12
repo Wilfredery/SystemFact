@@ -22,6 +22,16 @@ function renderShell(esAdmin: boolean) {
   );
 }
 
+describe("AuthShell persistent chrome (owner: sidebar follows the scroll)", () => {
+  it("the header is sticky: it and the rail stay visible while the content scrolls", () => {
+    renderShell(true);
+    const header = screen.getByTestId("app-shell-header");
+    expect(header.className).toContain("sticky");
+    expect(header.className).toContain("top-0");
+    expect(header.className).toContain("z-50");
+  });
+});
+
 describe("AuthShell viewport height (fluid-layout T7 owner report)", () => {
   it("the shell fills the VIEWPORT (min-h-screen): the rail overlay must span the full column so hover shows all items on short-content pages", () => {
     renderShell(true);
