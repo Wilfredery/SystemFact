@@ -13,11 +13,19 @@
  * (`consultarSaldoCxcEnTx`) filtered to the client for the pending projection
  * and the worst days-overdue, plus one tenant-pinned client-profile read — no
  * second balance source. It runs inside `confirmarVenta`'s transaction, so the
- * RLS GUCs are already in force.
+ * RLS GUCs are already in force. The BALANCE read runs under the company-wide
+ * widen (`conSucursalAmpliadaEnTx`): credit is an EMPRESA rule — the client owes
+ * the empresa across ALL branches — so the gate must see receivables and
+ * payments recorded at any branch (a branch-bounded read let a client draw
+ * credit in A1 while owing in A2, confirmed 2026-12-12). The widen is read-only,
+ * sequential (nothing else uses the same tx while it is widened), and the
+ * branch GUC is restored before any write; the profile read stays under the
+ * acting GUCs (CLIENTE RLS is empresa-only).
  */
 
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import {
   evaluarReglaCredito,
@@ -100,9 +108,17 @@ export async function evaluarCreditoCliente(
   // Reuse the CANONICAL aggregate (R-K1: no second balance source) filtered to
   // this client: its Σ pending projection and its worst SD-days-overdue unpaid
   // receivable. REVERTIDO cobros are already excluded by the aggregate itself.
-  const filas = (await consultarSaldoCxcEnTx(tx, ctx)).filter(
-    (f) => f.clienteId === input.clienteId,
-  );
+  // COMPANY-WIDE (the money bug of 2026-12-12): the read runs with the branch
+  // GUC cleared so RLS exposes the client's receivables at EVERY branch — debt
+  // AND payments (a VIGENTE A1 invoice fully paid at A2 must not refuse a
+  // sale). Sequential awaits only: no other statement uses the tx while it is
+  // widened, and the helper restores the acting branch GUC before the write
+  // phase of `confirmarVenta` continues.
+  const filas = (
+    await conSucursalAmpliadaEnTx(tx, ctx, (txAmplia) =>
+      consultarSaldoCxcEnTx(txAmplia, ctx),
+    )
+  ).filter((f) => f.clienteId === input.clienteId);
 
   let pendienteTotal = new Decimal(0);
   let diasEnMoraMaximo = 0;

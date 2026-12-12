@@ -19,11 +19,17 @@
  *
  * Multi-tenancy: the statement pins FACTURA by `empresaId` AND runs inside the
  * caller's `withTenantTransaction`, so the RLS GUCs are also in force (defense in
- * depth — AGENTS.md "Multi-tenancy ALWAYS"). CxC is intentionally COMPANY-wide,
- * not per-branch: a customer owes the empresa, not a branch, so the aggregate
- * scopes by `empresaId` only (the FACTURA/PAGO/NOTA_* RLS policies still bound it
- * to the tenant). Money is cast to text so `Decimal(12,2)` strings cross the
- * boundary without a JS float (AGENTS.md "Money = Decimal").
+ * depth — AGENTS.md "Multi-tenancy ALWAYS"). The SQL scopes by `empresaId` only
+ * — a customer owes the empresa, not a branch — but ROW VISIBILITY is bounded by
+ * the FACTURA/PAGO/NOTA_* RLS policies to the ACTING branch unless the caller
+ * runs the read under the company-wide widen (`conSucursalAmpliadaEnTx`). Who
+ * widens today (v0.72.0): reportes cxc-aging + dashboard (role-pinned), cliente
+ * desactivar/anonimizar probes, and the cobros credit gate (`credit-port.ts`).
+ * Who stays branch-bounded (acting GUC): the cobros CxC board
+ * (`consultar-saldo-cxc.ts`) and venta's invoice-print saldo
+ * (`consultar-factura-impresion.ts`) — changing their visibility is an owner
+ * decision, not a silent one. Money is cast to text so `Decimal(12,2)` strings
+ * cross the boundary without a JS float (AGENTS.md "Money = Decimal").
  */
 
 import { Prisma } from "@/generated/prisma/client";
@@ -866,9 +872,10 @@ export interface FilaDetalleCxc {
  * never show a balance that differs from the board's row for that invoice
  * (single formula; no second derivation). The invoice narrowing is applied on
  * the fragment alias and every join re-pins `empresaId` (defense in depth over
- * the RLS GUCs already in force inside the caller's transaction). CxC is
- * company-wide by design, so no branch pin is added here — the canonical query
- * does not have one either.
+ * the RLS GUCs already in force inside the caller's transaction). This read is
+ * BRANCH-BOUNDED by the FACTURA/PAGO/NOTA_* RLS policies (the empresa-only SQL
+ * pin does not widen row visibility — see the file header for who widens and
+ * who does not); it does NOT run under the company-wide widen.
  */
 export async function consultarDetalleCxcEnTx(
   tx: PrismaTx,
