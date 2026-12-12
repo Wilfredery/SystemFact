@@ -159,6 +159,20 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(nav.parentElement?.className).toContain("md:w-16");
   });
 
+  it("collapsed clips (icons fit); EXPANDED scrolls — on short viewports the tail (Administración/Auditoría) must never be cut off", () => {
+    renderRail();
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    // Collapsed: overflow hidden (the icon column never needs scrolling).
+    expect(nav.className).toContain("md:overflow-hidden");
+    // Expanded: the owner's viewport (display scaling/zoom) is shorter than the
+    // 12-item list — the overlay must SCROLL (the overflow-y-auto variant is
+    // gated on data-open, so it applies ONLY while expanded), and the active
+    // item auto-scrolls into view so the highlight is always reachable.
+    expect(nav.className).toContain("md:data-[open=true]:overflow-y-auto");
+    fireEvent.mouseEnter(nav);
+    expect(nav).toHaveAttribute("data-open", "true");
+  });
+
   it("collapsed rows center the icon (the artboard's 64px rail look)", () => {
     renderRail();
     const link = screen.getByRole("link", { name: "Venta" });

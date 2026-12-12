@@ -1,3 +1,9 @@
+## [0.63.2](https://github.com/Wilfredery/SystemFact/compare/v0.63.1...v0.63.2) (2026-12-11)
+
+### Bug Fixes
+
+* **ui:** on short effective viewports (display scaling / browser zoom) the expanded sidebar clipped its tail — navigating to Administración (#11 of 12) showed the list only up to Reportes and hid the active highlight (owner report). The expanded overlay now SCROLLS instead of clipping (collapsed stays clipped), and opening it auto-scrolls the ACTIVE page into view so the highlight is always visible. Verified at an emulated 1093x600 viewport: Administración visible + highlighted.
+
 ## [0.63.1](https://github.com/Wilfredery/SystemFact/compare/v0.63.0...v0.63.1) (2026-12-11)
 
 ### Bug Fixes

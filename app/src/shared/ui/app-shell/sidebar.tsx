@@ -22,7 +22,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type KeyboardEvent, type FocusEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type FocusEvent } from "react";
 
 export type SidebarItemDef = {
   readonly label: string;
@@ -180,6 +180,18 @@ function FilaEnlace({ label, href }: { readonly label: string; readonly href: st
 export function SidebarNav({ items }: { readonly items: readonly SidebarItemDef[] }) {
   const [abierto, setAbierto] = useState(false);
   const [cerradoPorEscape, setCerradoPorEscape] = useState(false);
+  const listaRef = useRef<HTMLUListElement>(null);
+
+  // When the overlay opens, the ACTIVE page must be visible without hunting:
+  // on short viewports (display scaling / zoom) the 12-item list scrolls, and a
+  // tail item (Administración is #11) would otherwise stay out of sight — the
+  // owner navigated to it and could not see the highlight. jsdom has no
+  // scrollIntoView; the optional call keeps unit tests honest.
+  useEffect(() => {
+    if (!abierto) return;
+    const activa = listaRef.current?.querySelector('[aria-current="page"]');
+    activa?.scrollIntoView?.({ block: "nearest" });
+  }, [abierto]);
 
   const abrir = (): void => {
     if (!cerradoPorEscape) setAbierto(true);
@@ -223,9 +235,9 @@ export function SidebarNav({ items }: { readonly items: readonly SidebarItemDef[
         aria-label="Navegación principal"
         data-open={abierto}
         {...interaccionOverlay}
-        className="group flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:absolute md:inset-y-0 md:left-0 md:z-40 md:w-16 md:overflow-hidden md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
+        className="group flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:absolute md:inset-y-0 md:left-0 md:z-40 md:w-16 md:overflow-hidden md:data-[open=true]:overflow-y-auto md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
       >
-        <ul className="flex flex-col gap-2">
+        <ul ref={listaRef} className="flex flex-col gap-2">
           {items.map((item) => (
             <li key={item.label}>
               <FilaItem label={item.label} href={item.href} disabled={item.disabled} />
