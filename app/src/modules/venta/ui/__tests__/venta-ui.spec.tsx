@@ -319,6 +319,7 @@ describe("PosScreen (R-V14)", () => {
 describe("PosScreen credit-mode derivation (R-V19)", () => {
   const CLIENTE_CREDITO: import("@/modules/cliente/http/shared").ClienteDto = {
     id: 5,
+    anonimizado: false,
     nombre: "Comercios Clara, SRL",
     telefono: "809-555-0101",
     direccion: "Av. 27",

@@ -6,6 +6,7 @@ import {
   actualizarClienteAction,
   desactivarClienteAction,
   anonimizarClienteAction,
+  reactivarClienteAction,
   obtenerPermisosClienteAction,
 } from "./actions";
 import { crearCliente } from "../application/crear-cliente";
@@ -14,6 +15,7 @@ import { listarClientes } from "../application/listar-clientes";
 import { actualizarCliente } from "../application/actualizar-cliente";
 import { desactivarCliente } from "../application/desactivar-cliente";
 import { anonimizarCliente } from "../application/anonimizar-cliente";
+import { reactivarCliente } from "../application/reactivar-cliente";
 import { tieneRolPermitidoEnTx } from "../infrastructure/cliente-repository";
 import { messageFor, NO_AUTORIZADO, SESION_INVALIDA, VALIDATION_ERROR } from "../domain/errors";
 
@@ -45,6 +47,9 @@ jest.mock("../application/desactivar-cliente", () => ({
 }));
 jest.mock("../application/anonimizar-cliente", () => ({
   anonimizarCliente: jest.fn(),
+}));
+jest.mock("../application/reactivar-cliente", () => ({
+  reactivarCliente: jest.fn(),
 }));
 jest.mock("../infrastructure/cliente-repository", () => ({
   tieneRolPermitidoEnTx: jest.fn(),
@@ -124,6 +129,16 @@ describe("crearClienteAction", () => {
     expect(withTenantTransaction).not.toHaveBeenCalled();
   });
 
+  it.each(["telefono", "direccion"] as const)(
+    "V2-1: the reserved placeholder in %s fails Zod before the DB",
+    async (campo) => {
+      const result = await crearClienteAction({ ...crearInput, [campo]: "ANONIMIZADO" });
+      expect(result.ok === false && result.error.code).toBe(VALIDATION_ERROR);
+      expect(withTenantTransaction).not.toHaveBeenCalled();
+      expect(crearCliente).not.toHaveBeenCalled();
+    },
+  );
+
   it("null session → SESION_INVALIDA", async () => {
     (getCurrentTenantContext as jest.Mock).mockResolvedValue(null);
     const result = await crearClienteAction(crearInput);
@@ -193,6 +208,19 @@ describe("actualizarClienteAction", () => {
     expect(result.ok).toBe(true);
     expect(actualizarCliente).toHaveBeenCalled();
   });
+
+  it.each([
+    ["telefono", "ANONIMIZADO"],
+    ["direccion", " anonimizadó "],
+  ] as const)(
+    "V2-1: the reserved placeholder in %s fails Zod before the DB",
+    async (campo, valor) => {
+      const result = await actualizarClienteAction({ id: 4, version: 1, [campo]: valor });
+      expect(result.ok === false && result.error.code).toBe(VALIDATION_ERROR);
+      expect(withTenantTransaction).not.toHaveBeenCalled();
+      expect(actualizarCliente).not.toHaveBeenCalled();
+    },
+  );
 
   it("empty patch fails Zod before the DB", async () => {
     const result = await actualizarClienteAction({ id: 5, version: 2 });
@@ -318,6 +346,90 @@ describe("anonimizarClienteAction (Ley 172-13)", () => {
       ok: false,
       error: { code: "CLIENTE_YA_ANONIMIZADO", message: "Los datos personales del cliente ya fueron anonimizados" },
     });
+  });
+});
+
+describe("reactivarClienteAction (PR4 V2-4/V2-9)", () => {
+  it("requires Administrador, runs under withTenantTransaction verificar and returns the DTO with the new version", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (reactivarCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({ id: 9, activo: true, version: 6 }),
+    });
+    const result = await reactivarClienteAction({ id: 9, version: 5 });
+    expect(result.ok === true && result.data).toMatchObject({
+      id: 9,
+      activo: true,
+      version: 6,
+      anonimizado: false,
+      limiteCredito: "0.00",
+    });
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(expect.anything(), 1, 1, ["Administrador"]);
+    expect(reactivarCliente).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 9, version: 5 });
+    expect((withTenantTransaction as jest.Mock).mock.calls[0][2]).toEqual({ suscripcion: "verificar" });
+  });
+  it("non-admin → NO_AUTORIZADO with zero use-case calls", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(false);
+    const result = await reactivarClienteAction({ id: 9, version: 5 });
+    expect(result.ok === false && result.error.code).toBe(NO_AUTORIZADO);
+    expect(reactivarCliente).not.toHaveBeenCalled();
+  });
+  it("no session → SESION_INVALIDA, no transaction", async () => {
+    (getCurrentTenantContext as jest.Mock).mockResolvedValue(null);
+    const result = await reactivarClienteAction({ id: 9, version: 5 });
+    expect(result.ok === false && result.error.code).toBe(SESION_INVALIDA);
+    expect(withTenantTransaction).not.toHaveBeenCalled();
+  });
+  it.each([
+    [{ id: 9 }],
+    [{ id: 9, version: 0 }],
+    [{ id: -1, version: 1 }],
+    [{ id: 9, version: 1.5 }],
+    ["9"],
+  ])("invalid input %j fails Zod before session or DB", async (entrada) => {
+    const result = await reactivarClienteAction(entrada);
+    expect(result.ok === false && result.error.code).toBe(VALIDATION_ERROR);
+    expect(createClient).not.toHaveBeenCalled();
+    expect(withTenantTransaction).not.toHaveBeenCalled();
+  });
+  it("use-case error code and Spanish message are forwarded (idempotent YA_ACTIVO)", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (reactivarCliente as jest.Mock).mockResolvedValue({
+      ok: false,
+      code: "CLIENTE_YA_ACTIVO",
+      message: "El cliente ya se encuentra activo",
+    });
+    const result = await reactivarClienteAction({ id: 9, version: 5 });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "CLIENTE_YA_ACTIVO", message: "El cliente ya se encuentra activo" },
+    });
+  });
+});
+
+describe("ClienteDto.anonimizado (PR4 D2)", () => {
+  async function dtoDe(overrides: Record<string, unknown>) {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (obtenerCliente as jest.Mock).mockResolvedValue({ ok: true, data: makeCliente(overrides) });
+    const result = await obtenerClienteAction({ id: 4 });
+    if (!result.ok) throw new Error("expected ok");
+    return result.data;
+  }
+  it("true for an inactive row holding the placeholder in telefono and direccion", async () => {
+    const dto = await dtoDe({ activo: false, telefono: "ANONIMIZADO", direccion: "ANONIMIZADO" });
+    expect(dto.anonimizado).toBe(true);
+  });
+  it("false for an ACTIVE row that merely holds the literal (V2-1 forgery)", async () => {
+    const dto = await dtoDe({ activo: true, telefono: "ANONIMIZADO", direccion: "ANONIMIZADO" });
+    expect(dto.anonimizado).toBe(false);
+  });
+  it("false for an ordinary inactive row", async () => {
+    const dto = await dtoDe({ activo: false });
+    expect(dto.anonimizado).toBe(false);
   });
 });
 

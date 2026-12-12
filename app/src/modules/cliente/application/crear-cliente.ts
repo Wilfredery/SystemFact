@@ -13,6 +13,7 @@ import {
   type ClienteResult,
   type TipoCliente,
 } from "../domain/cliente";
+import { esMarcadorAnonimizacion } from "../domain/anonimizacion";
 import {
   CLIENTE_IDENTIFICACION_DUPLICADA,
   ClienteDomainError,
@@ -94,7 +95,10 @@ export async function crearCliente(
     telefono.length === 0 ||
     telefono.length > 255 ||
     direccion.length === 0 ||
-    direccion.length > 255
+    direccion.length > 255 ||
+    // V2-1: the reserved placeholder is the "anonymized" marker; users never own it.
+    esMarcadorAnonimizacion(telefono) ||
+    esMarcadorAnonimizacion(direccion)
   ) {
     return buildError("VALIDATION_ERROR");
   }

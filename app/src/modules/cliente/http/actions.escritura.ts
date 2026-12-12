@@ -13,12 +13,14 @@ import {
   anonimizarCliente,
   type AnonimizarClienteOutput,
 } from "../application/anonimizar-cliente";
+import { reactivarCliente } from "../application/reactivar-cliente";
 import { tieneRolPermitidoEnTx } from "../infrastructure/cliente-repository";
 import {
   zCrearClienteInput,
   zActualizarClienteInput,
   zDesactivarClienteInput,
   zAnonimizarClienteInput,
+  zReactivarClienteInput,
 } from "./validation";
 import {
   NO_AUTORIZADO,
@@ -165,6 +167,40 @@ export async function desactivarClienteAction(
     const result = await desactivarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok({ id: result.data.id });
+  }, { suscripcion: "verificar" });
+}
+
+/** Reactivation of a deactivated client. Administrador-only, enforced here
+ *  inside the transaction; CF-protection, anonymized refusal, credit rules,
+ *  duplicate RNC and the optimistic version are decided by the use case. Writes
+ *  money-adjacent master data, so the subscription is verified like desactivar. */
+export async function reactivarClienteAction(
+  input: unknown,
+): Promise<ActionResult<ClienteDto>> {
+  const parsed = zReactivarClienteInput.safeParse(input);
+  if (!parsed.success) return error(VALIDATION_ERROR, messageFor(VALIDATION_ERROR));
+
+  const supabase = await createClient();
+  const ctx = await getCurrentTenantContext(supabase);
+  if (ctx === null) return error(SESION_INVALIDA, "Sesión no válida");
+
+  return withTenantTransaction(ctx, async (tx) => {
+    const permitido = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_ADMIN_ONLY,
+    );
+    if (!permitido) {
+      return error(
+        NO_AUTORIZADO,
+        "Solo un administrador puede reactivar clientes",
+      );
+    }
+
+    const result = await reactivarCliente(tx, ctx, parsed.data);
+    if (!result.ok) return error(result.code, result.message);
+    return ok(toDto(result.data));
   }, { suscripcion: "verificar" });
 }
 

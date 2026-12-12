@@ -7,6 +7,7 @@ import {
   registrarAuditClienteEnTx,
   tieneDocumentosFiscalesEnTx,
 } from "../infrastructure/cliente-repository";
+import type { SaldoClientePort } from "@/modules/cobros/application/saldo-cliente-port";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
@@ -40,6 +41,9 @@ function makeCliente(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const tieneSaldoPendiente = jest.fn();
+const saldoPort: SaldoClientePort = { tieneSaldoPendiente };
+
 function sinEscrituras() {
   expect(anonimizarClienteEnTx).not.toHaveBeenCalled();
   expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
@@ -51,11 +55,12 @@ beforeEach(() => {
   (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockResolvedValue(true);
   (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(false);
   (anonimizarClienteEnTx as jest.Mock).mockResolvedValue({ anonimizado: true });
+  tieneSaldoPendiente.mockResolvedValue(false);
 });
 
 describe("anonimizarCliente", () => {
   it("race: the row lock is taken (tenant-scoped) BEFORE the fiscal-document count", async () => {
-    await anonimizarCliente(tx, ctx, { id: 5 });
+    await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(bloquearClienteParaAnonimizarEnTx).toHaveBeenCalledWith(tx, 1, 5);
     expect(
       (bloquearClienteParaAnonimizarEnTx as jest.Mock).mock.invocationCallOrder[0],
@@ -64,14 +69,14 @@ describe("anonimizarCliente", () => {
 
   it("race: lock finds no row → CLIENTE_NO_ENCONTRADO, no count, no writes", async () => {
     (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockResolvedValue(false);
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result).toMatchObject({ ok: false, code: "CLIENTE_NO_ENCONTRADO" });
     expect(tieneDocumentosFiscalesEnTx).not.toHaveBeenCalled();
     sinEscrituras();
   });
 
   it("S2(a): no fiscal documents → COMPLETA write with the row version and one audit row", async () => {
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result).toEqual({ ok: true, data: { id: 5, modo: "COMPLETA", conservados: [] } });
     expect(tieneDocumentosFiscalesEnTx).toHaveBeenCalledWith(tx, 1, 5);
     expect(anonimizarClienteEnTx).toHaveBeenCalledWith(
@@ -83,7 +88,7 @@ describe("anonimizarCliente", () => {
 
   it("S2(b): with fiscal documents → PARCIAL never writes nombre or identificacionFiscal", async () => {
     (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(true);
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result).toEqual({
       ok: true,
       data: { id: 5, modo: "PARCIAL", conservados: ["nombre", "identificacionFiscal"] },
@@ -93,7 +98,7 @@ describe("anonimizarCliente", () => {
   });
 
   it("S2(f)/S3: audit is field NAMES only (null values) with a fixed reason, no personal data", async () => {
-    await anonimizarCliente(tx, ctx, { id: 5 });
+    await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     const [, , accion, id, anterior, nuevo, motivo] = (registrarAuditClienteEnTx as jest.Mock).mock.calls[0];
     expect(accion).toBe("ACTUALIZAR");
     expect(id).toBe(5);
@@ -106,7 +111,7 @@ describe("anonimizarCliente", () => {
 
   it("missing / foreign-tenant id → CLIENTE_NO_ENCONTRADO, data unchanged", async () => {
     (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(null);
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result.ok === false && result.code).toBe("CLIENTE_NO_ENCONTRADO");
     expect(clienteByIdEnEmpresa).toHaveBeenCalledWith(tx, 1, 5);
     sinEscrituras();
@@ -114,7 +119,7 @@ describe("anonimizarCliente", () => {
 
   it("S2(c): Consumidor Final → CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO, data unchanged", async () => {
     (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente({ esConsumidorFinal: true }));
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result.ok === false && result.code).toBe("CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO");
     expect(tieneDocumentosFiscalesEnTx).not.toHaveBeenCalled();
     sinEscrituras();
@@ -124,7 +129,7 @@ describe("anonimizarCliente", () => {
     (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(
       makeCliente({ activo: false, telefono: "ANONIMIZADO", direccion: "ANONIMIZADO" }),
     );
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result.ok === false && result.code).toBe("CLIENTE_YA_ANONIMIZADO");
     expect(result.ok === false && result.message).toBe(
       "Los datos personales del cliente ya fueron anonimizados",
@@ -134,14 +139,67 @@ describe("anonimizarCliente", () => {
 
   it("an inactive client that was NOT anonymized can still be anonymized", async () => {
     (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente({ activo: false }));
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result.ok).toBe(true);
   });
 
   it("lost optimistic-lock race → CONCURRENCIA_CONFLICTO and no audit row", async () => {
     (anonimizarClienteEnTx as jest.Mock).mockResolvedValue({ anonimizado: false });
-    const result = await anonimizarCliente(tx, ctx, { id: 5 });
+    const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result.ok === false && result.code).toBe("CONCURRENCIA_CONFLICTO");
     expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
+  });
+
+  describe("V2-7: anonymization is refused while a balance is pending", () => {
+    beforeEach(() => {
+      (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(true);
+    });
+
+    it("pending derived balance → CLIENTE_TIENE_SALDO_PENDIENTE with the frozen message, zero writes, zero audit", async () => {
+      tieneSaldoPendiente.mockResolvedValue(true);
+      const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(result).toEqual({
+        ok: false,
+        code: "CLIENTE_TIENE_SALDO_PENDIENTE",
+        message:
+          "El cliente todavía debe dinero. Debe cobrarse o saldarse antes de anonimizar sus datos",
+      });
+      sinEscrituras();
+    });
+
+    it("settled balance → PARCIAL anonymization proceeds and audits once", async () => {
+      tieneSaldoPendiente.mockResolvedValue(false);
+      const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(result).toMatchObject({ ok: true, data: { id: 5, modo: "PARCIAL" } });
+      expect(anonimizarClienteEnTx).toHaveBeenCalledTimes(1);
+      expect(registrarAuditClienteEnTx).toHaveBeenCalledTimes(1);
+    });
+
+    it("the port is asked for THIS tenant and client, after the row lock and the document count, before the write", async () => {
+      await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(tieneSaldoPendiente).toHaveBeenCalledWith(tx, ctx, 5);
+      const orden = tieneSaldoPendiente.mock.invocationCallOrder[0];
+      expect((bloquearClienteParaAnonimizarEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(orden);
+      expect((tieneDocumentosFiscalesEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(orden);
+      expect(orden).toBeLessThan((anonimizarClienteEnTx as jest.Mock).mock.invocationCallOrder[0]);
+    });
+
+    it("COMPLETA (no fiscal documents) never reads a balance and is unaffected", async () => {
+      (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(false);
+      tieneSaldoPendiente.mockResolvedValue(true);
+      const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(result).toMatchObject({ ok: true, data: { modo: "COMPLETA" } });
+      expect(tieneSaldoPendiente).not.toHaveBeenCalled();
+    });
+
+    it("earlier refusals (already anonymized, Consumidor Final) never read a balance", async () => {
+      (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(
+        makeCliente({ activo: false, telefono: "ANONIMIZADO", direccion: "ANONIMIZADO" }),
+      );
+      await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente({ esConsumidorFinal: true }));
+      await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
+      expect(tieneSaldoPendiente).not.toHaveBeenCalled();
+    });
   });
 });

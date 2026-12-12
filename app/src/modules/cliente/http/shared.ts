@@ -1,4 +1,5 @@
 import type { Cliente } from "../domain/cliente";
+import { estaAnonimizado } from "../domain/anonimizacion";
 import { type ClienteErrorCode } from "../domain/errors";
 
 export type ActionResult<T> =
@@ -53,6 +54,8 @@ export type ClienteDto = {
   limiteCredito: string;
   plazoCreditoDias: number;
   activo: boolean;
+  /** Ley 172-13: derived (inactive + placeholder telefono/direccion); no column. */
+  anonimizado: boolean;
   version: number;
 };
 
@@ -69,6 +72,7 @@ export function toDto(c: Cliente): ClienteDto {
     limiteCredito: c.limiteCredito.toFixed(2),
     plazoCreditoDias: c.plazoCreditoDias,
     activo: c.activo,
+    anonimizado: estaAnonimizado(c),
     version: c.version,
   };
 }

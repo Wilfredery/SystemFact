@@ -64,6 +64,7 @@ const DARK_VARIANT = /\bdark:[^\s"'`]+/g;
 
 const ACME: ClienteDto = {
   id: 4,
+  anonimizado: false,
   nombre: "Acme SRL",
   telefono: "809-555-0000",
   direccion: "Av. 1",
