@@ -91,4 +91,7 @@ hover-expand overlay. Design-first: artboards approved by the owner before code.
   the scrollbar while keeping wheel/trackpad scrolling (VS Code/Slack pattern):
   `[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden` on the
   nav (harmless while collapsed: overflow-hidden). RED→GREEN in sidebar.spec.tsx; full
-  lane 3632 tests; tsc clean; lint 0 errors. PR shipped as v0.68.2.
+  lane 3632 tests; tsc clean; lint 0 errors. PR #357 CI 12/12 → owner "go" → squash-merged
+  as master 1a1ef30 (v0.68.2) → master CI green → check:legal-entity 4/4 → vercel deploy
+  --prod live → prod smoke 12 passed / 0 failed / 0 skipped (57.6s, run 48942618261).
+  No demo lane: shared-chrome presentation change, no sales/payments/returns/login behavior.

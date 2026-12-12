@@ -64,6 +64,12 @@ option that has best view for the users"; process chosen: "Design-first (canvas)
   cart natural-height pin); full lane 3632 tests, tsc clean, lint 0 errors. Local E2E
   not run on this machine (local Supabase stack not provisioned) — the PR's CI lane
   runs the full E2E suite against the runner as usual.
+- L7 (2026-12-12): CORRECTION DEPLOYED AND VERIFIED. PR #356 CI 12/12 → owner "Go" →
+  squash-merged as master 0f964e1 (v0.68.1) → master CI green → check:legal-entity 4/4 →
+  vercel deploy --prod live → prod smoke 12 passed / 0 failed / 0 skipped (56.0s, run
+  48940810740). No demo lane: presentation-only change, no sales/payments/returns/login
+  behavior touched (venta has 0 CLASE_TABLA hits). Tables feature closed pending the
+  owner's live visual check at both resolutions (T7).
 - T3 (S5) Focused tests + full unit lane + palette guards per PR; version bump. [pending]
 - T4 (S5) Deploy approval request, prod smoke counts, owner visual check. [pending]
 

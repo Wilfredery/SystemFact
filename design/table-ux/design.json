@@ -1,0 +1,28 @@
+{
+  "title": "Table UX",
+  "brief": "Mejorar cómo se ven las tablas de las pantallas de listas (cobros, clientes, productos, compras, etc.): vista profesional y reciente, mejor lectura y UX segura. Las 4 mejoras como un sistema: encabezado pegajoso, cebra + hover, disciplina de alineación (números a la derecha tabulares, texto a la izquierda, acciones a la derecha) y desplazamiento horizontal con la identidad de la fila fijada en el viewport efectivo (~1093px). Dirección aprobada por el dueño: la 'best practical, professional and safe'.",
+  "feature": "odd/tasks/table-ux.md",
+  "artboards": [
+    {
+      "file": "01-quiet-zebra.html",
+      "title": "Cebra silenciosa (recomendada)",
+      "tradeoff": "Calmada y escaneable: franjas + hover marcan la fila sin ruido; encabezado pegajoso; sticky first column en vista estrecha. Incluye la demo de viewport pequeño.",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "file": "02-bordered-density.html",
+      "title": "Densidad de contabilidad",
+      "tradeoff": "La mayor densidad (~15% más filas visibles) con reglas en cada fila y KPIs mínimos; más ocupada visualmente, ideal para uso experto diario.",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "file": "03-hover-elevation.html",
+      "title": "Elevación al hover",
+      "tradeoff": "La más moderna y aireada; la señal de fila depende del hover (con réplica de foco de teclado); menos filas visibles por pantalla.",
+      "width": 1366,
+      "height": 900
+    }
+  ]
+}
