@@ -150,9 +150,8 @@ export function DraftList({
                         </Button>
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="destructive-outline"
                           size="pos"
-                          className="text-danger"
                           onClick={() => onCancel(d.id)}
                           aria-label={`Cancel draft ${d.id}`}
                         >
@@ -174,9 +173,8 @@ export function DraftList({
                         {puedeAnular && (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="destructive-outline"
                             size="pos"
-                            className="text-danger"
                             onClick={() => onAnular(d.id)}
                             aria-label={`Void sale ${d.id}`}
                             title="Void the sale and annul (anular) its fiscal invoice"

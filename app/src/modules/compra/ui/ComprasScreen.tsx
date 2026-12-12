@@ -57,6 +57,12 @@ const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
 const CLASE_BOTON =
   "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
+// Semantic action colors (odd/tasks/button-color-semantics.md S6): the primary
+// advance of the row and its destructive counterpart are identifiable at a glance.
+const CLASE_BOTON_PRIMARIO =
+  "min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40";
+const CLASE_BOTON_PELIGROSO =
+  "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
 
 /** Badge tone per frozen purchase state (F0 tokens). */
 const CLASE_ESTADO: Record<string, string> = {
@@ -426,7 +432,7 @@ export function ComprasScreen({
                               aria-label={`Confirmar ${c.correlativoInterno}`}
                               onClick={() => void confirmarFila(c)}
                               disabled={procesando !== null}
-                              className={CLASE_BOTON}
+                              className={CLASE_BOTON_PRIMARIO}
                             >
                               Confirmar
                             </button>
@@ -438,7 +444,7 @@ export function ComprasScreen({
                           aria-label={`Recibir ${c.correlativoInterno}`}
                           onClick={() => void recibirFila(c)}
                           disabled={procesando !== null}
-                          className={CLASE_BOTON}
+                          className={CLASE_BOTON_PRIMARIO}
                         >
                           Recibir
                         </button>
@@ -449,7 +455,7 @@ export function ComprasScreen({
                             type="button"
                             aria-label={`Cancelar ${c.correlativoInterno}`}
                             onClick={() => abrirCancelacion(c)}
-                            className={CLASE_BOTON}
+                            className={CLASE_BOTON_PELIGROSO}
                           >
                             Cancelar
                           </button>

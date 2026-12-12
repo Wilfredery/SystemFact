@@ -1,3 +1,9 @@
+## [0.65.0](https://github.com/Wilfredery/SystemFact/compare/v0.64.0...v0.65.0) (2026-12-12)
+
+### Features
+
+* **ui:** button colors identify the action (owner request: "adding color to identify the actions"). The destructive variant is now a SOLID red fill with its own foreground token (--danger-fg, light+dark, WCAG AA) instead of a pale 10% tint; a new destructive-outline variant replaces the ad-hoc text-danger overrides on row actions; the POS void-sale dialog lost its broken red-on-green pair (now solid destructive); unambiguous actions stopped being anonymous gray: Confirmar/Recibir (compras) and Nueva sucursal are green primaries, Desactivar/Anonimizar/Cancelar rows are red outlines, draft Cancel/Void rows too. Labels always carry the meaning; palette guards stay green (tokens only).
+
 ## [0.64.0](https://github.com/Wilfredery/SystemFact/compare/v0.63.2...v0.64.0) (2026-12-12)
 
 ### Features

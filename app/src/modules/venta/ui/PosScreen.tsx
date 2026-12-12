@@ -626,8 +626,8 @@ export function PosScreen({
             </Button>
             <Button
               type="button"
+              variant="destructive"
               size="pos"
-              className="text-danger"
               disabled={motivo.trim() === ""}
               onClick={() => {
                 if (anulacion === null) return;

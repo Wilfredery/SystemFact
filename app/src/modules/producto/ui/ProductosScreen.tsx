@@ -41,6 +41,9 @@ const MENSAJE_FALLO_ACCION = "No se pudo completar la acción. Intente de nuevo.
 
 const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
+// Semantic action colors (odd/tasks/button-color-semantics.md S6).
+const CLASE_BOTON_PELIGROSO =
+  "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
 const CLASE_BOTON =
   "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
 const CLASE_ALERTA =
@@ -323,7 +326,7 @@ export function ProductosScreen({
                             type="button"
                             aria-label={`Desactivar ${p.codigo}`}
                             onClick={() => abrirDesactivacion(p)}
-                            className={CLASE_BOTON}
+                            className={CLASE_BOTON_PELIGROSO}
                           >
                             Desactivar
                           </button>

@@ -29,7 +29,9 @@ const buttonVariants = cva(
           "bg-surface-raised text-ink hover:bg-surface-muted gap-1.5 aria-expanded:bg-surface-muted aria-expanded:text-ink",
         ghost: "hover:bg-surface-muted hover:text-ink aria-expanded:bg-surface-muted aria-expanded:text-ink",
         destructive:
-          "bg-danger/10 text-danger hover:bg-danger/20 focus-visible:border-danger/40 focus-visible:ring-danger/20",
+          "bg-danger text-danger-fg hover:bg-danger/90 focus-visible:border-danger/40 focus-visible:ring-danger/20",
+        "destructive-outline":
+          "border-danger/40 bg-surface text-danger hover:bg-danger/10 focus-visible:border-danger/40 focus-visible:ring-danger/20",
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {
