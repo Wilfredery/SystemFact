@@ -31,6 +31,16 @@ import {
   formatearEntero,
 } from "./format";
 import { formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 export type PanelOperativoProps =
   | {
@@ -54,10 +64,10 @@ export type PanelOperativoProps =
       readonly seleccion: SeleccionReporte;
     };
 
-const TH = "py-1 font-medium text-ink-muted";
-const TH_R = `${TH} text-right`;
-const TD = "py-1 text-ink";
-const TD_R = `${TD} text-right`;
+const TH = CLASE_TABLA_TH;
+const TH_R = CLASE_TABLA_TH_R;
+const TD = CLASE_TABLA_TD;
+const TD_R = CLASE_TABLA_TD_R;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
 
@@ -97,7 +107,9 @@ function Marco({
           Sin resultados para el filtro seleccionado.
         </p>
       ) : (
-        <table className="w-full text-left text-sm">{children}</table>
+        <div className={CLASE_TABLA_CONTENEDOR}>
+          <table className={CLASE_TABLA}>{children}</table>
+        </div>
       )}
 
       <div className="mt-4 flex items-center gap-3 text-sm">
@@ -142,7 +154,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         pagina={pagina}
         seleccion={seleccion}
       >
-        <thead className={TH}>
+        <thead className={CLASE_TABLA_CABECERA}>
           <tr>
             <th className={TH}>Fecha (SD)</th>
             <th className={TH_R}>Ventas</th>
@@ -151,7 +163,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         </thead>
         <tbody>
           {pagina.filas.map((f) => (
-            <tr key={f.fechaSD} className="border-t border-line">
+            <tr key={f.fechaSD} className={CLASE_TABLA_TR}>
               <td className={TD}>{f.fechaSD}</td>
               <td className={TD_R}>{formatearEntero(f.operaciones)}</td>
               <td className={TD_R}>{formatearMonto(f.neto)}</td>
@@ -173,7 +185,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         pagina={pagina}
         seleccion={seleccion}
       >
-        <thead className={TH}>
+        <thead className={CLASE_TABLA_CABECERA}>
           <tr>
             <th className={TH}>Producto</th>
             <th className={TH_R}>Unidades</th>
@@ -182,7 +194,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         </thead>
         <tbody>
           {pagina.filas.map((f) => (
-            <tr key={f.productoId} className="border-t border-line">
+            <tr key={f.productoId} className={CLASE_TABLA_TR}>
               <td className={TD}>{f.nombre}</td>
               <td className={TD_R}>{formatearCantidad(f.unidades)}</td>
               <td className={TD_R}>{formatearMonto(f.monto)}</td>
@@ -206,7 +218,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         pagina={pagina}
         seleccion={seleccion}
       >
-        <thead className={TH}>
+        <thead className={CLASE_TABLA_CABECERA}>
           <tr>
             <th className={TH}>Sucursal</th>
             <th className={TH}>Producto</th>
@@ -218,7 +230,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         </thead>
         <tbody>
           {pagina.filas.map((f) => (
-            <tr key={f.inventarioId} className="border-t border-line">
+            <tr key={f.inventarioId} className={CLASE_TABLA_TR}>
               <td className={TD}>{f.sucursalNombre}</td>
               <td className={TD}>{f.productoNombre}</td>
               <td className={TD_R}>{formatearCantidad(f.cantidad)}</td>
@@ -245,7 +257,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
       pagina={pagina}
       seleccion={seleccion}
     >
-      <thead className={TH}>
+      <thead className={CLASE_TABLA_CABECERA}>
         <tr>
           <th className={TH}>Estado</th>
           <th className={TH}>Tipo NCF</th>
@@ -260,7 +272,7 @@ export function PanelOperativo(props: PanelOperativoProps) {
         {pagina.filas.map((c) => (
           <tr
             key={`${c.estado}:${c.tipoNcf}`}
-            className="border-t border-line"
+            className={CLASE_TABLA_TR}
           >
             <td className={TD}>{c.estado}</td>
             <td className={TD}>{c.tipoNcf}</td>

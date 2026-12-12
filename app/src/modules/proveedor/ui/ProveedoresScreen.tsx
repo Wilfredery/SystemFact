@@ -23,6 +23,14 @@ import {
 } from "@/modules/proveedor/http/actions";
 import type { ProveedorDetalleDto, ProveedorDto } from "@/modules/proveedor/http/shared";
 import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
+import {
   DEBOUNCE_BUSQUEDA_MS,
   ESTADOS_PROVEEDOR,
   TAMANO_PAGINA,
@@ -246,35 +254,36 @@ export function ProveedoresScreen({
           No hay proveedores que coincidan con los filtros.
         </p>
       ) : (
-        <div
-          className="overflow-x-auto rounded-lg border border-line"
-          aria-busy={cargando}
-        >
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs uppercase text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR} aria-busy={cargando}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className="px-4 py-2">Nombre</th>
-                <th scope="col" className="px-4 py-2">RNC</th>
-                <th scope="col" className="px-4 py-2">Contacto</th>
-                <th scope="col" className="px-4 py-2">Teléfono</th>
-                <th scope="col" className="px-4 py-2">Tipo</th>
-                <th scope="col" className="px-4 py-2">Persona</th>
-                <th scope="col" className="px-4 py-2">Estado</th>
-                {puedeGestionar && <th scope="col" className="px-4 py-2">Acciones</th>}
+                <th scope="col" className={CLASE_TABLA_TH}>Nombre</th>
+                <th scope="col" className={CLASE_TABLA_TH}>RNC</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Contacto</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Teléfono</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Tipo</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Persona</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Estado</th>
+                {puedeGestionar && <th scope="col" className={CLASE_TABLA_TH}>Acciones</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {data.items.map((p) => (
-                <tr key={p.id} data-testid={`proveedor-fila-${p.id}`}>
-                  <td className="px-4 py-2 font-medium text-ink">
+                <tr
+                  key={p.id}
+                  data-testid={`proveedor-fila-${p.id}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
                     {p.nombre}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs">{p.rnc ?? "—"}</td>
-                  <td className="px-4 py-2">{p.contacto}</td>
-                  <td className="px-4 py-2">{p.telefono}</td>
-                  <td className="px-4 py-2">{etiquetaTipoProveedor(p.tipoProveedor)}</td>
-                  <td className="px-4 py-2">{etiquetaTipoPersona(p.tipoPersona)}</td>
-                  <td className="px-4 py-2">
+                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>{p.rnc ?? "—"}</td>
+                  <td className={CLASE_TABLA_TD}>{p.contacto}</td>
+                  <td className={CLASE_TABLA_TD}>{p.telefono}</td>
+                  <td className={CLASE_TABLA_TD}>{etiquetaTipoProveedor(p.tipoProveedor)}</td>
+                  <td className={CLASE_TABLA_TD}>{etiquetaTipoPersona(p.tipoPersona)}</td>
+                  <td className={CLASE_TABLA_TD}>
                     <span
                       className={`rounded px-2 py-1 text-xs font-medium ${
                         p.activo
@@ -286,8 +295,8 @@ export function ProveedoresScreen({
                     </span>
                   </td>
                   {puedeGestionar && (
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-2">
+                    <td className={`${CLASE_TABLA_TD} text-right`}>
+                      <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
                           aria-label={`Editar ${p.nombre}`}

@@ -13,6 +13,16 @@ import Link from "next/link";
 import type { DashboardVista } from "../domain/dashboard";
 import { formatearCantidad, formatearEntero } from "./format";
 import { formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 const CLASE_TILE =
   "rounded-lg border border-line bg-surface p-5";
@@ -74,28 +84,30 @@ export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
           {vista.topVendedores.length === 0 ? (
             <p className={CLASE_SUB}>Sin ventas confirmadas en el período.</p>
           ) : (
-            <table className="mt-3 w-full text-left text-sm">
-              <thead className="text-ink-muted">
-                <tr>
-                  <th className="py-1 font-medium">Producto</th>
-                  <th className="py-1 text-right font-medium">Unidades</th>
-                  <th className="py-1 text-right font-medium">Monto</th>
-                </tr>
-              </thead>
-              <tbody>
-                {vista.topVendedores.map((p) => (
-                  <tr key={p.productoId} className="border-t border-line">
-                    <td className="py-1 text-ink">{p.nombre}</td>
-                    <td className="py-1 text-right text-ink">
-                      {formatearCantidad(p.unidades)}
-                    </td>
-                    <td className="py-1 text-right text-ink">
-                      {formatearMonto(p.monto)}
-                    </td>
+            <div className={`mt-3 ${CLASE_TABLA_CONTENEDOR}`}>
+              <table className={CLASE_TABLA}>
+                <thead className={CLASE_TABLA_CABECERA}>
+                  <tr>
+                    <th className={CLASE_TABLA_TH}>Producto</th>
+                    <th className={CLASE_TABLA_TH_R}>Unidades</th>
+                    <th className={CLASE_TABLA_TH_R}>Monto</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {vista.topVendedores.map((p) => (
+                    <tr key={p.productoId} className={CLASE_TABLA_TR}>
+                      <td className={CLASE_TABLA_TD}>{p.nombre}</td>
+                      <td className={CLASE_TABLA_TD_R}>
+                        {formatearCantidad(p.unidades)}
+                      </td>
+                      <td className={CLASE_TABLA_TD_R}>
+                        {formatearMonto(p.monto)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </section>
       )}

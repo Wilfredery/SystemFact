@@ -25,11 +25,21 @@ import type { SeleccionReporte } from "./url";
 import { construirHref, construirHrefExportar } from "./url";
 import { formatearCantidad, formatearEntero } from "./format";
 import { formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_REGION,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
-const TH = "py-1 font-medium text-ink-muted";
-const TH_R = `${TH} text-right`;
-const TD = "py-1 text-ink";
-const TD_R = `${TD} text-right`;
+const TH = CLASE_TABLA_TH;
+const TH_R = CLASE_TABLA_TH_R;
+const TD = CLASE_TABLA_TD;
+const TD_R = CLASE_TABLA_TD_R;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
 const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
@@ -92,9 +102,9 @@ export function PanelRentabilidad({
       {pagina.filas.length === 0 ? (
         <p className="text-sm text-ink-muted">Sin resultados para el filtro seleccionado.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className={TH}>
+        <div className={CLASE_TABLA_REGION}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
                 <th scope="col" className={TH}>Producto</th>
                 <th scope="col" className={TH_R}>P. costo</th>
@@ -109,7 +119,7 @@ export function PanelRentabilidad({
             </thead>
             <tbody>
               {pagina.filas.map((f) => (
-                <tr key={f.productoId} className="border-t border-line">
+                <tr key={f.productoId} className={CLASE_TABLA_TR}>
                   <td className={TD}>{f.nombre}</td>
                   <td className={TD_R}>{formatearMonto(f.precioCosto)}</td>
                   <td className={TD_R}>{formatearMonto(f.precioSalida)}</td>

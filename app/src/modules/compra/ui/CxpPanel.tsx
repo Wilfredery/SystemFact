@@ -22,6 +22,16 @@ import type { consultarCxPAction } from "@/modules/reportes/http/actions.lectura
 import { formatearMonto } from "@/shared/ui/format/money";
 import { formatearFechaSD } from "@/shared/ui/format/date";
 import { etiquetaEstadoCompra } from "./compras-filtros";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 /** The page of open payables the report action returns. */
 type PaginaCxP = Extract<
@@ -29,10 +39,10 @@ type PaginaCxP = Extract<
   { ok: true }
 >["data"];
 
-const TH = "px-4 py-2 text-xs uppercase";
-const TH_R = `${TH} text-right`;
-const TD = "px-4 py-2";
-const TD_R = `${TD} tabular-nums`;
+const TH = CLASE_TABLA_TH;
+const TH_R = CLASE_TABLA_TH_R;
+const TD = CLASE_TABLA_TD;
+const TD_R = CLASE_TABLA_TD_R;
 const ENLACE =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink";
 
@@ -67,9 +77,9 @@ export function CxpPanel({
           No hay cuentas por pagar pendientes.
         </p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
                 <th scope="col" className={TH}>Documento</th>
                 <th scope="col" className={TH}>Proveedor</th>
@@ -81,9 +91,13 @@ export function CxpPanel({
                 <th scope="col" className={TH}>Estado</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {pagina.filas.map((f) => (
-                <tr key={f.compraId} data-testid={`cxp-fila-${f.compraId}`}>
+                <tr
+                  key={f.compraId}
+                  data-testid={`cxp-fila-${f.compraId}`}
+                  className={CLASE_TABLA_TR}
+                >
                   <td className={`${TD} font-mono text-xs`}>{f.compraId}</td>
                   <td className={`${TD} font-medium text-ink`}>
                     {f.proveedorNombre}

@@ -42,6 +42,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_REGION,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 import { TAMANO_PAGINA } from "./paginacion";
 
 const DEBOUNCE_BUSQUEDA_MS = 300;
@@ -229,37 +238,47 @@ export function InventarioScreen({
           className="overflow-x-auto rounded-lg border border-line"
           aria-busy={cargando}
         >
-          <Table>
-            <TableHeader className="bg-surface-muted text-xs uppercase">
+          <Table containerClassName={CLASE_TABLA_REGION}>
+            <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead scope="col" className="px-4">Código</TableHead>
-                <TableHead scope="col" className="px-4">Nombre</TableHead>
-                <TableHead scope="col" className="px-4">Categoría</TableHead>
-                <TableHead scope="col" className="px-4">Und.</TableHead>
-                <TableHead scope="col" className="px-4 text-right">Existencia</TableHead>
-                <TableHead scope="col" className="px-4 text-right">Stock mín.</TableHead>
-                <TableHead scope="col" className="px-4">Estado</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Código</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Nombre</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Categoría</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Und.</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH_R}>Existencia</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH_R}>Stock mín.</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Estado</TableHead>
                 {puedeAjustar && (
-                  <TableHead scope="col" className="px-4">Acciones</TableHead>
+                  <TableHead scope="col" className={`${CLASE_TABLA_TH} text-right`}>
+                    Acciones
+                  </TableHead>
                 )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.items.map((p) => (
-                <TableRow key={p.productoId} data-testid={`inventario-fila-${p.productoId}`}>
-                  <TableCell className="px-4 py-2 font-mono text-xs">{p.codigo}</TableCell>
-                  <TableCell className="px-4 py-2 font-medium text-ink">{p.nombre}</TableCell>
-                  <TableCell className="px-4 py-2">{p.categoria}</TableCell>
-                  <TableCell className="px-4 py-2">{p.unidadMedida}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">{p.cantidad}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">{p.stockMinimo}</TableCell>
-                  <TableCell className="px-4 py-2">
+                <TableRow
+                  key={p.productoId}
+                  data-testid={`inventario-fila-${p.productoId}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <TableCell className={`${CLASE_TABLA_TD} font-mono text-xs`}>
+                    {p.codigo}
+                  </TableCell>
+                  <TableCell className={`${CLASE_TABLA_TD} font-medium text-ink`}>
+                    {p.nombre}
+                  </TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>{p.categoria}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>{p.unidadMedida}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>{p.cantidad}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>{p.stockMinimo}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>
                     <Badge className={CLASE_ESTADO[p.estado]}>
                       {ETIQUETA_ESTADO[p.estado]}
                     </Badge>
                   </TableCell>
                   {puedeAjustar && (
-                    <TableCell className="px-4 py-2">
+                    <TableCell className={`${CLASE_TABLA_TD} text-right`}>
                       <MenuFila codigo={p.codigo} />
                     </TableCell>
                   )}

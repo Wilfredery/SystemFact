@@ -49,6 +49,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 /** The wireframe says "Tipo: Crédito"; everything else is a contado client. */
 function etiquetaTipoCliente(tipoCliente: string): string {
@@ -219,36 +228,40 @@ function HistorialPagos({
         )}
 
         {historial.length > 0 && (
-          <Table>
-            <TableHeader>
+          <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
+            <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead>Fecha</TableHead>
-                <TableHead>Tipo</TableHead>
-                <TableHead className="text-right">Monto</TableHead>
-                <TableHead>Método</TableHead>
-                <TableHead>Referencia</TableHead>
-                <TableHead>Usuario</TableHead>
-                <TableHead className="text-right">Recibo</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Fecha</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Tipo</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Monto</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Método</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Referencia</TableHead>
+                <TableHead className={CLASE_TABLA_TH}>Usuario</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Recibo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {historial.map((p) => (
-                <TableRow key={p.correlativoRecibo} data-testid={`detalle-pago-${p.correlativoRecibo}`}>
-                  <TableCell className="tabular-nums">
+                <TableRow
+                  key={p.correlativoRecibo}
+                  data-testid={`detalle-pago-${p.correlativoRecibo}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <TableCell className={`${CLASE_TABLA_TD} tabular-nums`}>
                     {formatearFechaSD(p.fecha)}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>
                     {ETIQUETA_TIPO_PAGO[p.tipo] ?? p.tipo}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className={CLASE_TABLA_TD_R}>
                     {formatearMonto(p.monto)}
                   </TableCell>
-                  <TableCell>{p.metodoPago}</TableCell>
-                  <TableCell className="text-ink-muted">
+                  <TableCell className={CLASE_TABLA_TD}>{p.metodoPago}</TableCell>
+                  <TableCell className={`${CLASE_TABLA_TD} text-ink-muted`}>
                     {p.referencia ?? "—"}
                   </TableCell>
-                  <TableCell>{p.usuarioNombre}</TableCell>
-                  <TableCell className="text-right tabular-nums">
+                  <TableCell className={CLASE_TABLA_TD}>{p.usuarioNombre}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>
                     {p.correlativoRecibo}
                   </TableCell>
                 </TableRow>

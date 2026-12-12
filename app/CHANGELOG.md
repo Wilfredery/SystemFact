@@ -1,3 +1,9 @@
+## [0.67.0](https://github.com/Wilfredery/SystemFact/compare/v0.66.0...v0.67.0) (2026-12-12)
+
+### Features
+
+* **ui:** the "quiet zebra" table system (owner-approved design `design/table-ux/01-quiet-zebra.html`, step A): ONE shared recipe (`components/ui/table-classes.ts`) for every list table — the table region scrolls internally under a viewport cap with a STICKY header, zebra striping (`even:` rows, artboard phase) plus hover confirmation, and alignment discipline (numbers right + tabular-nums, text left, actions right). Applied to clientes, productos, proveedores, compras + CxP, administracion (7 tables), auditoria, caja, cobros board + payment history, inventario + movimientos, and the four reportes panels. POS cart and print views do not opt in. `Table` primitive gains an additive optional `containerClassName` (default behavior pinned). Tokens only; palette guards green.
+
 ## [0.66.0](https://github.com/Wilfredery/SystemFact/compare/v0.65.0...v0.66.0) (2026-12-12)
 
 ### Features

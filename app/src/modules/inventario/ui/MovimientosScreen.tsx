@@ -33,6 +33,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_REGION,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 import { TAMANO_PAGINA } from "./paginacion";
 
 const DEBOUNCE_BUSQUEDA_MS = 300;
@@ -220,35 +229,39 @@ export function MovimientosScreen({
           className="overflow-x-auto rounded-lg border border-line"
           aria-busy={cargando}
         >
-          <Table>
-            <TableHeader className="bg-surface-muted text-xs uppercase">
+          <Table containerClassName={CLASE_TABLA_REGION}>
+            <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead scope="col" className="px-4">Fecha</TableHead>
-                <TableHead scope="col" className="px-4">Producto</TableHead>
-                <TableHead scope="col" className="px-4">Tipo</TableHead>
-                <TableHead scope="col" className="px-4 text-right">Cantidad movida</TableHead>
-                <TableHead scope="col" className="px-4 text-right">Cantidad anterior</TableHead>
-                <TableHead scope="col" className="px-4 text-right">Cantidad nueva</TableHead>
-                <TableHead scope="col" className="px-4">Usuario</TableHead>
-                <TableHead scope="col" className="px-4">Motivo</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Fecha</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Producto</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Tipo</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH_R}>Cantidad movida</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH_R}>Cantidad anterior</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH_R}>Cantidad nueva</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Usuario</TableHead>
+                <TableHead scope="col" className={CLASE_TABLA_TH}>Motivo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.items.map((m) => (
-                <TableRow key={m.id} data-testid={`movimiento-fila-${m.id}`}>
-                  <TableCell className="whitespace-nowrap px-4 py-2 tabular-nums">
+                <TableRow
+                  key={m.id}
+                  data-testid={`movimiento-fila-${m.id}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <TableCell className={`${CLASE_TABLA_TD} whitespace-nowrap tabular-nums`}>
                     {formatearFechaHoraSD(new Date(m.fecha))}
                   </TableCell>
-                  <TableCell className="px-4 py-2">
+                  <TableCell className={CLASE_TABLA_TD}>
                     <span className="font-mono text-xs">{m.productoCodigo}</span>{" "}
                     <span className="font-medium text-ink">{m.productoNombre}</span>
                   </TableCell>
-                  <TableCell className="px-4 py-2">{etiquetaTipoMovimiento(m.tipo)}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">{cantidadConSigno(m.cantidadMovida)}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">{m.cantidadAnterior}</TableCell>
-                  <TableCell className="px-4 py-2 text-right tabular-nums">{m.cantidadNueva}</TableCell>
-                  <TableCell className="px-4 py-2">{m.usuarioNombre ?? SIN_USUARIO}</TableCell>
-                  <TableCell className="px-4 py-2">{m.motivo}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>{etiquetaTipoMovimiento(m.tipo)}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>{cantidadConSigno(m.cantidadMovida)}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>{m.cantidadAnterior}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD_R}>{m.cantidadNueva}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>{m.usuarioNombre ?? SIN_USUARIO}</TableCell>
+                  <TableCell className={CLASE_TABLA_TD}>{m.motivo}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

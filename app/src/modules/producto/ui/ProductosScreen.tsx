@@ -24,6 +24,16 @@ import type { ProductoConsultaItem } from "@/modules/producto/application/produc
 import type { ProductoDetalleItem } from "@/modules/producto/application/obtener-producto";
 import { formatearMonto } from "@/shared/ui/format";
 import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
+import {
   DEBOUNCE_BUSQUEDA_MS,
   ESTADOS_PRODUCTO,
   construirQueryProductos,
@@ -260,35 +270,36 @@ export function ProductosScreen({
           No hay productos que coincidan con los filtros.
         </p>
       ) : (
-        <div
-          className="overflow-x-auto rounded-lg border border-line"
-          aria-busy={cargando}
-        >
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface-muted text-xs uppercase text-ink-muted">
+        <div className={CLASE_TABLA_CONTENEDOR} aria-busy={cargando}>
+          <table className={CLASE_TABLA}>
+            <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className="px-4 py-2">Código</th>
-                <th scope="col" className="px-4 py-2">Nombre</th>
-                <th scope="col" className="px-4 py-2">Categoría</th>
-                <th scope="col" className="px-4 py-2">Und.</th>
-                <th scope="col" className="px-4 py-2">ITBIS</th>
-                <th scope="col" className="px-4 py-2 text-right">Precio</th>
-                <th scope="col" className="px-4 py-2">Estado</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Código</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Nombre</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Categoría</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Und.</th>
+                <th scope="col" className={CLASE_TABLA_TH}>ITBIS</th>
+                <th scope="col" className={CLASE_TABLA_TH_R}>Precio</th>
+                <th scope="col" className={CLASE_TABLA_TH}>Estado</th>
                 {puedeGestionar && (
-                  <th scope="col" className="px-4 py-2">Acciones</th>
+                  <th scope="col" className={CLASE_TABLA_TH}>Acciones</th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {data.items.map((p) => (
-                <tr key={p.id} data-testid={`producto-fila-${p.id}`}>
-                  <td className="px-4 py-2 font-mono text-xs">{p.codigo}</td>
-                  <td className="px-4 py-2 font-medium text-ink">
+                <tr
+                  key={p.id}
+                  data-testid={`producto-fila-${p.id}`}
+                  className={CLASE_TABLA_TR}
+                >
+                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>{p.codigo}</td>
+                  <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
                     {p.nombre}
                   </td>
-                  <td className="px-4 py-2">{p.categoria}</td>
-                  <td className="px-4 py-2">{p.unidadMedida}</td>
-                  <td className="px-4 py-2">
+                  <td className={CLASE_TABLA_TD}>{p.categoria}</td>
+                  <td className={CLASE_TABLA_TD}>{p.unidadMedida}</td>
+                  <td className={CLASE_TABLA_TD}>
                     {p.tasaItbis}%
                     {!p.tasaVigente && (
                       <span className="text-xs text-warn">
@@ -296,10 +307,10 @@ export function ProductosScreen({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-2 text-right tabular-nums">
+                  <td className={CLASE_TABLA_TD_R}>
                     {formatearMonto(p.precioVenta)}
                   </td>
-                  <td className="px-4 py-2">
+                  <td className={CLASE_TABLA_TD}>
                     <span
                       className={`rounded px-2 py-1 text-xs font-medium ${
                         p.activo
@@ -311,8 +322,8 @@ export function ProductosScreen({
                     </span>
                   </td>
                   {puedeGestionar && (
-                    <td className="px-4 py-2">
-                      <div className="flex flex-wrap gap-2">
+                    <td className={`${CLASE_TABLA_TD} text-right`}>
+                      <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
                           aria-label={`Editar ${p.codigo}`}

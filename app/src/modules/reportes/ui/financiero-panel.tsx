@@ -25,6 +25,16 @@ import type { SeleccionReporte } from "./url";
 import { construirHref, construirHrefExportar } from "./url";
 import { formatearEntero } from "./format";
 import { formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 
 export type PanelFinancieroProps =
   | {
@@ -43,13 +53,13 @@ export type PanelFinancieroProps =
       readonly seleccion: SeleccionReporte;
     };
 
-const TH = "py-1 font-medium text-ink-muted";
-const TH_R = `${TH} text-right`;
-const TD = "py-1 text-ink";
-const TD_R = `${TD} text-right`;
+const TH = CLASE_TABLA_TH;
+const TH_R = CLASE_TABLA_TH_R;
+const TD = CLASE_TABLA_TD;
+const TD_R = CLASE_TABLA_TD_R;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
-const CELDA = "border-t border-line";
+const CELDA = CLASE_TABLA_TR;
 const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
 const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold text-ink";
 
@@ -107,7 +117,9 @@ function Marco({
       {pagina.filas.length === 0 ? (
         <p className="text-sm text-ink-muted">Sin resultados para el filtro seleccionado.</p>
       ) : (
-        <table className="w-full text-left text-sm">{children}</table>
+        <div className={CLASE_TABLA_CONTENEDOR}>
+          <table className={CLASE_TABLA}>{children}</table>
+        </div>
       )}
 
       <div className="mt-4 flex items-center gap-3 text-sm">
@@ -157,7 +169,7 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
         pagina={pagina}
         seleccion={seleccion}
       >
-        <thead className={TH}>
+        <thead className={CLASE_TABLA_CABECERA}>
           <tr>
             <th className={TH}>Factura</th>
             <th className={TH}>Cliente</th>
@@ -194,7 +206,7 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
         pagina={pagina}
         seleccion={seleccion}
       >
-        <thead className={TH}>
+        <thead className={CLASE_TABLA_CABECERA}>
           <tr>
             <th className={TH}>Compra</th>
             <th className={TH}>Proveedor</th>
@@ -254,38 +266,40 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
        pagina.resumen.montoAnterior === "0.00" ? (
         <p className="text-sm text-ink-muted">Sin resultados para el filtro seleccionado.</p>
       ) : (
-      <table className="w-full text-left text-sm">
-        <thead className={TH}>
-          <tr>
-            <th scope="col" className={TH}>Período</th>
-            <th scope="col" className={TH_R}>Ventas (RD$)</th>
-            <th scope="col" className={TH_R}>Variación (RD$)</th>
-            <th scope="col" className={TH_R}>Variación (%)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className={CELDA}>
-            <td className={`${TD} font-medium`}>Período actual</td>
-            <td className={TD_R}>{formatearMonto(pagina.resumen.montoActual ?? "0.00")}</td>
-            <td className={TD_R}>{signoMonto}{formatearMonto(varMonto)}</td>
-            <td className={TD_R}>{signoPct}{pct}%</td>
-          </tr>
-          <tr className={CELDA}>
-            <td className={TD}>Período anterior</td>
-            <td className={TD_R}>{formatearMonto(pagina.resumen.montoAnterior ?? "0.00")}</td>
-            <td className={`${TD_R} text-ink-muted`}>—</td>
-            <td className={`${TD_R} text-ink-muted`}>—</td>
-          </tr>
-          <tr className={`${CELDA} font-semibold`}>
-            <td className={`${TD} font-semibold`}>Total</td>
-            <td className={`${TD_R} font-semibold`}>
-              {formatearMonto(pagina.resumen.montoActual ?? "0.00")}
-            </td>
-            <td className={`${TD_R} font-semibold`}>{signoMonto}{formatearMonto(varMonto)}</td>
-            <td className={`${TD_R} font-semibold`}>{signoPct}{pct}%</td>
-          </tr>
-        </tbody>
-      </table>
+      <div className={CLASE_TABLA_CONTENEDOR}>
+        <table className={CLASE_TABLA}>
+          <thead className={CLASE_TABLA_CABECERA}>
+            <tr>
+              <th scope="col" className={TH}>Período</th>
+              <th scope="col" className={TH_R}>Ventas (RD$)</th>
+              <th scope="col" className={TH_R}>Variación (RD$)</th>
+              <th scope="col" className={TH_R}>Variación (%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className={CELDA}>
+              <td className={`${TD} font-medium`}>Período actual</td>
+              <td className={TD_R}>{formatearMonto(pagina.resumen.montoActual ?? "0.00")}</td>
+              <td className={TD_R}>{signoMonto}{formatearMonto(varMonto)}</td>
+              <td className={TD_R}>{signoPct}{pct}%</td>
+            </tr>
+            <tr className={CELDA}>
+              <td className={TD}>Período anterior</td>
+              <td className={TD_R}>{formatearMonto(pagina.resumen.montoAnterior ?? "0.00")}</td>
+              <td className={`${TD_R} text-ink-muted`}>—</td>
+              <td className={`${TD_R} text-ink-muted`}>—</td>
+            </tr>
+            <tr className={`${CELDA} font-semibold`}>
+              <td className={`${TD} font-semibold`}>Total</td>
+              <td className={`${TD_R} font-semibold`}>
+                {formatearMonto(pagina.resumen.montoActual ?? "0.00")}
+              </td>
+              <td className={`${TD_R} font-semibold`}>{signoMonto}{formatearMonto(varMonto)}</td>
+              <td className={`${TD_R} font-semibold`}>{signoPct}{pct}%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
       )}
 
       <p className="mt-4 text-xs text-ink-muted">Filtrado por empresa y sucursal activa</p>

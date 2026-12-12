@@ -1,16 +1,25 @@
 "use client"
 
 /** F0.2 — shadcn Table (base-nova vendored) bound to tokens: rows hover
- * `bg-surface-muted`, hairlines `border-line`, text `text-ink`/`text-ink-muted`. */
+ * `bg-surface-muted`, hairlines `border-line`, text `text-ink`/`text-ink-muted`.
+ *
+ * Table UX (odd/tasks/table-ux.md T2): `containerClassName` lets a list screen
+ * make the table region scroll INTERNALLY under a viewport cap, which is what
+ * makes the sticky header stick. It defaults to the previous container, so a
+ * consumer that does not pass it keeps today's behaviour (the POS cart does). */
 
 import * as React from "react"
 import { cn } from "cn"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  containerClassName,
+  ...props
+}: React.ComponentProps<"table"> & { containerClassName?: string }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn("relative w-full overflow-x-auto", containerClassName)}
     >
       <table
         data-slot="table"
