@@ -82,11 +82,13 @@ afterEach(() => {
 });
 
 describe("table classes — the shared recipe (S1, S3)", () => {
-  it("the region scrolls INTERNALLY: horizontal + vertical overflow under a viewport-capped height", () => {
+  it("tables size NATURALLY: one page scrollbar, horizontal overflow still handled (owner correction 2026-12-12)", () => {
     expect(CLASE_TABLA_CONTENEDOR).toContain("w-full");
     expect(CLASE_TABLA_CONTENEDOR).toContain("overflow-x-auto");
-    expect(CLASE_TABLA_CONTENEDOR).toContain("overflow-y-auto");
-    expect(CLASE_TABLA_CONTENEDOR).toContain("max-h-[calc(100vh-11rem)]");
+    // The vertical cap is gone: no table-level vertical scrollbar at any size —
+    // the page is the single vertical scroll context again.
+    expect(CLASE_TABLA_CONTENEDOR).not.toContain("overflow-y-auto");
+    expect(CLASE_TABLA_CONTENEDOR).not.toContain("max-h-");
     expect(CLASE_TABLA_CONTENEDOR).toContain("rounded-lg");
     expect(CLASE_TABLA_CONTENEDOR).toContain("border-line");
     expect(CLASE_TABLA_CONTENEDOR).toContain("bg-surface");
@@ -98,8 +100,9 @@ describe("table classes — the shared recipe (S1, S3)", () => {
     expect(CLASE_TABLA).toContain("text-sm");
   });
 
-  it("pins the header to the top of the scrolling region on the surface token", () => {
-    expect(CLASE_TABLA_CABECERA).toContain("sticky top-0 z-10 bg-surface");
+  it("the header band is opaque but does NOT sticky-capture the table (no internal scroll region)", () => {
+    expect(CLASE_TABLA_CABECERA).toContain("bg-surface");
+    expect(CLASE_TABLA_CABECERA).not.toContain("sticky");
   });
 
   it("styles headers once: small uppercase muted labels with a 2px hairline", () => {
@@ -202,6 +205,17 @@ describe("Table primitive — unchanged for consumers that do not opt in (S5)", 
     const region = optIn.container.querySelector('[data-slot="table-container"]');
     expect(region?.className).toContain("relative w-full overflow-x-auto");
     expect(region?.className).toContain("max-h-[calc(100vh-11rem)]");
+    unmount();
+
+    // The POS cart does NOT opt in and must never gain the (now retired)
+    // vertical cap either: natural height everywhere outside the opt-in.
+    const natural = render(
+      createElement(Table, null, createElement(TableBody, null, createElement(TableRow, null, createElement(TableCell, null, "x")))),
+    );
+    const naturalRegion = natural.container.querySelector('[data-slot="table-container"]');
+    expect(naturalRegion?.className).toBe("relative w-full overflow-x-auto");
+    expect(naturalRegion?.className).not.toContain("max-h-");
+    unmount();
   });
 });
 
@@ -217,22 +231,22 @@ describe("Clientes screen — the recipe is wired into a real table (S1, S2)", (
     );
   }
 
-  it("renders the sticky header, the zebra row and the internally scrolling region", () => {
+  it("renders the natural-height table with the zebra row and horizontal-only region", () => {
     montar();
 
     const cabecera = screen.getByRole("columnheader", { name: "Nombre" }).closest("thead");
     expect(cabecera).not.toBeNull();
-    expect(cabecera?.className).toContain("sticky");
-    expect(cabecera?.className).toContain("top-0");
     expect(cabecera?.className).toContain("bg-surface");
+    expect(cabecera?.className).not.toContain("sticky");
 
     const fila = screen.getByTestId("cliente-fila-4");
     expect(fila.className).toContain("even:bg-surface-muted");
     expect(fila.className).toContain("hover:bg-surface-raised");
 
     const region = fila.closest("table")?.parentElement;
-    expect(region?.className).toContain("max-h-[calc(100vh-11rem)]");
-    expect(region?.className).toContain("overflow-y-auto");
+    expect(region?.className).toContain("overflow-x-auto");
+    expect(region?.className).not.toContain("max-h-");
+    expect(region?.className).not.toContain("overflow-y-auto");
   });
 
   it("pins the first column: the header and the body first cell carry the sticky recipe", () => {
