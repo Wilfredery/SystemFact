@@ -20,6 +20,18 @@ describe("button variants: destructive semantics", () => {
     expect(classes).toContain("text-danger");
   });
 
+  it("warning is a solid amber fill via the registered warn pair (step 2 S7)", () => {
+    const classes = buttonVariants({ variant: "warning" });
+    expect(classes).toContain("bg-warn");
+    expect(classes).toContain("text-accent-fg");
+  });
+
+  it("info-outline exists for informational non-mutating actions (step 2 S7)", () => {
+    const classes = buttonVariants({ variant: "info-outline" });
+    expect(classes).toContain("border-link/40");
+    expect(classes).toContain("text-link");
+  });
+
   it("cva rejects an unknown variant instead of silently emitting the default", () => {
     // Guard so the new variant name can't drift unnoticed.
     const classes = buttonVariants({ variant: "destructive-outline" } as never);

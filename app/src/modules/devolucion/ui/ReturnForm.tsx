@@ -287,7 +287,7 @@ export function ReturnForm({
               type="submit"
               disabled={bloqueado}
               aria-label="Emitir nota de crédito"
-              className="rounded bg-warn px-3 py-2 text-sm font-semibold text-accent-fg disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded bg-warn px-3 py-2 text-sm font-semibold text-accent-fg hover:bg-warn/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {enviando ? "Emitiendo…" : "Emitir nota de crédito"}
             </button>

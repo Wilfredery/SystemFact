@@ -79,7 +79,7 @@ export default async function InventarioPage({
           <div className="flex items-center gap-3">
             <Link
               href="/inventario/movimientos"
-              className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-muted hover:text-ink select-none"}
+              className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-link/40 bg-surface px-4 text-sm font-medium text-link whitespace-nowrap transition-colors outline-none hover:bg-link/10 select-none"}
             >
               Ver historial de movimientos
             </Link>

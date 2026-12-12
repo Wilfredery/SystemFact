@@ -38,8 +38,17 @@ with blue/orange, delivered step by step (one PR per step).
 - T4 (S2-S6) Focused tests + full unit lane; update pinned class specs where they assert
   the old colors. [done: 2026-12-12 — 304 suites / 3614 tests pass, tsc clean, lint 0 errors
   (4 pre-existing warnings untouched by this change)]
-- T5 (all) PR, CI green, merge, version bump (touches app/src → bump required). [in progress]
-- T6 (S7) Step 2 PR: blue info + amber standardization. [pending — after T5 merges]
+- T5 (all) PR, CI green, merge, version bump (touches app/src → bump required).
+  [PR #352 open on feature/button-color-semantics (306d9ba, v0.65.0); CI fully green
+  2026-12-12 — 12/12 checks incl. CI gate, E2E smoke no-skips, CodeQL, dep audit;
+  merge pending owner (squash). After merge: deploy approval request — touches venta
+  screen → demo lane runs once; then owner visual check]
+- T6 (S7) Step 2 PR: blue info + amber standardization. [in progress — branch
+  feature/button-color-step2: `warning` + `info-outline` Button variants (RED→GREEN in
+  button-variants.spec.ts, 5/5), applied to Estado de cuenta/Detalle links (CxcBoard),
+  Ver detalle (compras), Ver historial (inventario), nota de crédito hover (ReturnForm),
+  Devolver outline (DevolverButton); focused 57 suites/545 tests, full lane 3616 tests,
+  tsc clean, lint 0 errors]
 
 ## Log
 
@@ -50,3 +59,15 @@ with blue/orange, delivered step by step (one PR per step).
   palette guard scans all app/src tsx for raw palette/hex.
 - L2 (2026-12-12): owner approved full plan, extended with blue/orange, step by step.
   Blue/orange belong to step 2 to keep one PR per step.
+- L3 (2026-12-12): implementation evidence — RED→GREEN on components/ui/__tests__/
+  button-variants.spec.ts (destructive solid + destructive-outline) and confirm-ui.spec.tsx
+  (void dialog bg-danger/text-danger-fg, not bg-accent); full lane 304 suites / 3614 tests;
+  tsc clean; lint 0 errors; pre-commit review PASSED; PR #352 CI 12/12 green.
+  Pre-existing warnings untouched (venta-ui.spec unused container, coverage reports, tools script).
+- L4 (2026-12-12): step-2 pre-commit review FAILED on a REAL pre-existing bug the file scan
+  surfaced: CxcBoardScreen's consultar()/mount fetch had no error handling — a transport throw
+  left the board on "Cargando…" forever. Fixed in this PR (RED→GREEN test in cobros-ui.spec.tsx):
+  try/catch reaches the error branch with the new module-local CONEXION_FALLIDA transport code
+  (cobros/http/validations.ts, mirroring the devolucion convention), cargando resets, and the
+  stale-response guard (ultimaSolicitud ref, ComprasScreen convention) covers navegación/search.
+  Mount effect keeps the PosScreen .then-callback convention (react-hooks/set-state-in-effect).

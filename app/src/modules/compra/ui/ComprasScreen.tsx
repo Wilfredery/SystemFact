@@ -59,6 +59,9 @@ const CLASE_BOTON =
   "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
 // Semantic action colors (odd/tasks/button-color-semantics.md S6): the primary
 // advance of the row and its destructive counterpart are identifiable at a glance.
+// Informational, non-mutating navigation (button-color-semantics.md S7, step 2).
+const CLASE_BOTON_INFO =
+  "min-h-11 rounded-md border border-link/40 px-4 text-sm font-medium text-link hover:bg-link/10 disabled:opacity-40";
 const CLASE_BOTON_PRIMARIO =
   "min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40";
 const CLASE_BOTON_PELIGROSO =
@@ -413,7 +416,7 @@ export function ComprasScreen({
                         type="button"
                         aria-label={`Ver detalle ${c.correlativoInterno}`}
                         onClick={() => void abrirDetalle(c)}
-                        className={CLASE_BOTON}
+                        className={CLASE_BOTON_INFO}
                       >
                         Ver detalle
                       </button>

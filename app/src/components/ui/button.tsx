@@ -32,6 +32,10 @@ const buttonVariants = cva(
           "bg-danger text-danger-fg hover:bg-danger/90 focus-visible:border-danger/40 focus-visible:ring-danger/20",
         "destructive-outline":
           "border-danger/40 bg-surface text-danger hover:bg-danger/10 focus-visible:border-danger/40 focus-visible:ring-danger/20",
+        warning:
+          "bg-warn text-accent-fg hover:bg-warn/90 focus-visible:border-warn/40 focus-visible:ring-warn/20",
+        "info-outline":
+          "border-link/40 bg-surface text-link hover:bg-link/10 focus-visible:border-link/40 focus-visible:ring-link/20",
         link: "text-link underline-offset-4 hover:underline",
       },
       size: {

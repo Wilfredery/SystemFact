@@ -45,10 +45,11 @@
  * NEVER computes money.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { consultarSaldoCxcAction } from "@/modules/cobros/http/actions";
+import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/validations";
 import type {
   ProximaAVencer,
   ResumenTableroCxc,
@@ -138,14 +139,27 @@ export function CxcBoardScreen() {
     setCargando(false);
   }
 
+  // Stale-response guard (same convention as ComprasScreen): only the LATEST
+  // read may touch state — a slow earlier response must never overwrite a newer
+  // page, and a thrown transport error must reach the error branch instead of
+  // leaving the board on "Cargando…" forever (pre-commit review finding).
+  const ultimaSolicitud = useRef(0);
+
   // One read for one server page; the payload carries the search ONLY when a
   // filter is applied (a blank search must never look like a filter on the wire).
   async function consultar(page: number, termino: string | null): Promise<void> {
-    aplicar(
-      await consultarSaldoCxcAction(
+    const llamada = ++ultimaSolicitud.current;
+    try {
+      const r = await consultarSaldoCxcAction(
         termino === null ? { page } : { page, busqueda: termino },
-      ),
-    );
+      );
+      if (llamada !== ultimaSolicitud.current) return;
+      aplicar(r);
+    } catch {
+      if (llamada !== ultimaSolicitud.current) return;
+      setError(`[${CONEXION_FALLIDA}] ${mensajeTransporte(CONEXION_FALLIDA)}`);
+      setCargando(false);
+    }
   }
 
   // Reload for handlers (after a committed collection) — the SAME server page and
@@ -159,7 +173,19 @@ export function CxcBoardScreen() {
   // external-system boundary), never synchronously in the effect body — the same
   // convention as `PosScreen`/`ReturnForm`.
   useEffect(() => {
-    void consultarSaldoCxcAction({ page: 1 }).then(aplicar);
+    // Same convention as PosScreen/ReturnForm: the state settles in the
+    // action's resolution callback, never synchronously in the effect body
+    // (react-hooks/set-state-in-effect). The guard still applies.
+    const llamada = ++ultimaSolicitud.current;
+    void consultarSaldoCxcAction({ page: 1 })
+      .then((r) => {
+        if (llamada === ultimaSolicitud.current) aplicar(r);
+      })
+      .catch(() => {
+        if (llamada !== ultimaSolicitud.current) return;
+        setError(`[${CONEXION_FALLIDA}] ${mensajeTransporte(CONEXION_FALLIDA)}`);
+        setCargando(false);
+      });
   }, []);
 
   async function navegarA(page: number): Promise<void> {
@@ -533,7 +559,7 @@ function FilaCobro({
             <Link
               href={`/cobros/estado-cuenta/${fila.clienteId}`}
               aria-label={`Estado de cuenta cliente ${fila.clienteId}`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={buttonVariants({ variant: "info-outline", size: "sm" })}
             >
               Estado de cuenta
             </Link>
@@ -542,7 +568,7 @@ function FilaCobro({
             <Link
               href={`/cobros/factura/${fila.facturaId}`}
               aria-label={`Ver detalle factura ${fila.facturaId}`}
-              className={buttonVariants({ variant: "outline", size: "sm" })}
+              className={buttonVariants({ variant: "info-outline", size: "sm" })}
             >
               Detalle
             </Link>

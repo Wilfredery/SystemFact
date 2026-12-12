@@ -1,3 +1,9 @@
+## [0.66.0](https://github.com/Wilfredery/SystemFact/compare/v0.65.0...v0.66.0) (2026-12-12)
+
+### Features
+
+* **ui:** button colors step 2 — blue and amber join the semantics (owner: "same orange and blue can be add", "step by step"). New warning variant (solid amber via the registered warn pair) and info-outline variant (blue outline for informational, non-mutating navigation) in the shared Button; Estado de cuenta / Detalle (cobros), Ver detalle (compras) and Ver historial (inventario) are now blue instead of anonymous gray; the nota de crédito button and the Devolver outline standardize on the warn pair with the same hover pattern as the red outline. Labels always carry the meaning; palette guards stay green.
+
 ## [0.65.0](https://github.com/Wilfredery/SystemFact/compare/v0.64.0...v0.65.0) (2026-12-12)
 
 ### Features
