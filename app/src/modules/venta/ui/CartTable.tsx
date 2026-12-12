@@ -116,6 +116,11 @@ export function CartTable({
                       aria-label={`Unit price for ${linea.nombre}`}
                       className="h-12 w-24 px-2 text-right"
                     />
+                    {keypadObjetivo !== null &&
+                      keypadObjetivo.campo === "precioUnitario" &&
+                      keypadObjetivo.productoId === linea.productoId && (
+                        <span className="text-xs text-link">⌨</span>
+                      )}
                   </TableCell>
                   {puedeDescontar && (
                     <TableCell className="py-2 pr-3">

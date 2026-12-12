@@ -659,6 +659,49 @@ describe("PosScreen numeric keypad (R-V23)", () => {
     expect(screen.getAllByRole("group", { name: "Numeric keypad" })).toHaveLength(1);
   });
 
+  // Keypad display (owner report 2026-12-12): a keypress is never silent — the
+  // display names the active target and mirrors its live value; with an empty
+  // cart it shows the explicit no-target state instead of dead keys.
+  describe("keypad display (owner report 2026-12-12)", () => {
+    it("names the targeted quantity and mirrors its live value", async () => {
+      await renderPos(false);
+      await buscarYAgregar();
+      fireEvent.focus(screen.getByLabelText("Quantity for Arroz"));
+      const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
+      fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
+      fireEvent.click(grupo.getByRole("button", { name: "2" }));
+      const display = screen.getByTestId("pos-keypad-display");
+      await waitFor(() =>
+        expect(within(display).getByText("Quantity — Arroz")).toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(within(display).getByText("2")).toBeInTheDocument(),
+      );
+    });
+
+    it("mirrors the money-received target as keys are pressed", async () => {
+      await renderPos(false);
+      await buscarYAgregar();
+      fireEvent.focus(screen.getByLabelText("Money received"));
+      const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
+      fireEvent.click(grupo.getByRole("button", { name: "1" }));
+      const display = screen.getByTestId("pos-keypad-display");
+      await waitFor(() =>
+        expect(within(display).getByText("Money received")).toBeInTheDocument(),
+      );
+      await waitFor(() =>
+        expect(within(display).getByText("1")).toBeInTheDocument(),
+      );
+    });
+
+    it("shows the explicit no-target state while the cart is empty", async () => {
+      await renderPos(false);
+      expect(screen.getByTestId("pos-keypad-display")).toHaveTextContent(
+        "no target",
+      );
+    });
+  });
+
   // Board 02 (S6): the drafts list renders COLLAPSED by default so the POS
   // screen matches the wireframe's clean state; a disclosure toggle expands it.
   describe("My drafts collapsed by default (S6)", () => {
