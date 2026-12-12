@@ -22,6 +22,18 @@ function renderShell(esAdmin: boolean) {
   );
 }
 
+describe("AuthShell viewport height (fluid-layout T7 owner report)", () => {
+  it("the shell fills the VIEWPORT (min-h-screen): the rail overlay must span the full column so hover shows all items on short-content pages", () => {
+    renderShell(true);
+    const shell = document.querySelector(".flex.min-h-screen.flex-col");
+    expect(shell).not.toBeNull();
+    // The regression: min-h-full resolved against an auto-height body → the rail
+    // gutter was content-tall and the expanded overlay clipped items 7–12
+    // (Proveedores→Auditoría) on short pages.
+    expect(shell?.className).not.toContain("min-h-full");
+  });
+});
+
 describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
   it("SEL-SLOT-05-A: the admin gets a REAL navigable link (not aria-disabled)", () => {
     renderShell(true);

@@ -46,7 +46,11 @@ export function AuthShell({
   readonly children: React.ReactNode;
 }) {
   return (
-    <div className="flex min-h-full flex-col">
+    // min-h-SCREEN (not min-h-full): the percentage resolves against an auto-height
+    // body and never stretches — the rail gutter stayed content-tall and the
+    // expanded overlay clipped items 7-12 on short-content pages (owner report,
+    // fluid-layout T7). 100vh is parent-independent.
+    <div className="flex min-h-screen flex-col">
       <header
         data-testid="app-shell-header"
         className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2"
