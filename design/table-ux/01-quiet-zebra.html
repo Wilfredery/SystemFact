@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Table UX — 01 Quiet zebra</title>
+<style>
+  /* Tokens copied from the ratified registry (design/system.md, globals.css 2026-12-12). */
+  :root {
+    --ink: #2b2b2b; --ink-muted: #666666; --surface: #ffffff; --surface-muted: #f2f2f2;
+    --surface-raised: #e8e8e8; --line: #e0e0e0; --accent: #2e7d32; --accent-fg: #ffffff;
+    --warn: #856404; --warn-bg: #fff3cd; --link: #0066cc; --danger: #8b0000;
+    --danger-fg: #ffffff; --success-bg: #e8f5e9; --success-fg: #1b5e20;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--surface-muted); color: var(--ink);
+    font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif; font-size: 14px;
+  }
+  main { max-width: 1160px; margin: 24px auto; padding: 24px; background: var(--surface);
+         border: 1px solid var(--line); border-radius: 12px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: var(--ink-muted); margin: 0 0 16px; }
+  .board { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .scroll { max-height: 430px; overflow: auto; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  caption { text-align: left; padding: 10px 14px 0; color: var(--ink-muted); font-size: 12px; }
+  thead th {
+    position: sticky; top: 0; z-index: 1; background: var(--surface);
+    text-align: left; font-weight: 600; font-size: 12.5px; color: var(--ink-muted);
+    padding: 10px 14px; border-bottom: 2px solid var(--line); white-space: nowrap;
+  }
+  tbody td { padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  /* Direction 01: zebra striping does the row tracking; hover confirms the row under the cursor. */
+  tbody tr:nth-child(even) { background: var(--surface-muted); }
+  tbody tr:hover { background: var(--surface-raised); }
+  tbody tr:focus-within { outline: 2px solid var(--link); outline-offset: -2px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.act, th.act { text-align: right; white-space: nowrap; }
+  .nombre { font-weight: 600; }
+  .meta { color: var(--ink-muted); font-size: 12px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .mora   { background: var(--warn-bg); color: var(--warn); }
+  .parcial{ background: var(--surface-raised); color: var(--ink); }
+  .pend   { background: var(--success-bg); color: var(--success-fg); }
+  a.btn, button.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    min-height: 36px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    text-decoration: none; cursor: pointer; border: 1px solid transparent; background: none;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-fg); }
+  .btn-primary:hover { filter: brightness(0.92); }
+  .btn-info { border-color: color-mix(in srgb, var(--link) 40%, transparent); color: var(--link); }
+  .btn-info:hover { background: color-mix(in srgb, var(--link) 10%, transparent); }
+  .btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--link) 50%, transparent); outline-offset: 1px; }
+  .pager { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px;
+           color: var(--ink-muted); font-size: 13px; border-top: 1px solid var(--line); }
+  .stickycol { position: sticky; left: 0; background: inherit; }
+  /* Small/effective-viewport section: horizontal scroll with the row identity pinned. */
+  .narrow { margin-top: 22px; }
+  .narrow h2 { font-size: 15px; margin: 0 0 8px; }
+  .narrow .scroll { max-height: none; overflow-x: auto; }
+  .narrow thead th { background: var(--surface-muted); }
+  .narrow td, .narrow th { min-width: 118px; }
+  .narrow .stickycol { box-shadow: inset -1px 0 0 var(--line); }
+  .note { color: var(--ink-muted); font-size: 12px; margin-top: 6px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cuentas por cobrar</h1>
+  <p class="sub">Dirección 01 — «Cebra silenciosa»: franjas alternadas marcan la fila, sin ruido vertical. Encabezado pegajoso, hover de confirmación, montos tabulares a la derecha.</p>
+
+  <div class="board">
+    <div class="scroll" tabindex="0" aria-label="Tabla de cuentas por cobrar, desplazable">
+      <table>
+        <caption>Saldo derivado de la consulta canónica única (ADR-017) — 25 por página</caption>
+        <thead>
+          <tr>
+            <th class="stickycol" scope="col">Cliente</th>
+            <th scope="col">Factura</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Próximo vencimiento</th>
+            <th class="num" scope="col">Días</th>
+            <th class="num" scope="col">Saldo pendiente</th>
+            <th class="act" scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="stickycol"><span class="nombre">Colmado La Esperanza</span><br><span class="meta">Crédito 30 días · desde 2026-03</span></td>
+            <td class="meta">FAC-000104<br>B0100000048</td>
+            <td><span class="badge mora">En mora</span></td>
+            <td>18 nov 2026</td>
+            <td class="num" style="color: var(--danger); font-weight:600;">24</td>
+            <td class="num"><strong>RD$ 18,450.00</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Ferretería El Progreso</span><br><span class="meta">Crédito 15 días · desde 2026-05</span></td>
+            <td class="meta">FAC-000107<br>B0100000049</td>
+            <td><span class="badge parcial">Parcial</span></td>
+            <td>9 dic 2026</td>
+            <td class="num">3</td>
+            <td class="num"><strong>RD$ 7,890.50</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Distribuidora Ramos</span><br><span class="meta">Contado · desde 2026-01</span></td>
+            <td class="meta">FAC-000108<br>B0100000050</td>
+            <td><span class="badge pend">Pendiente</span></td>
+            <td>27 dic 2026</td>
+            <td class="num">—</td>
+            <td class="num"><strong>RD$ 32,110.00</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Supermercado Nueva Vida</span><br><span class="meta">Crédito 30 días · desde 2026-02</span></td>
+            <td class="meta">FAC-000111<br>B0100000051</td>
+            <td><span class="badge mora">En mora</span></td>
+            <td>25 nov 2026</td>
+            <td class="num" style="color: var(--danger); font-weight:600;">17</td>
+            <td class="num"><strong>RD$ 11,200.00</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Papelería Creativa</span><br><span class="meta">Contado · desde 2026-06</span></td>
+            <td class="meta">FAC-000115<br>B0100000052</td>
+            <td><span class="badge pend">Pendiente</span></td>
+            <td>29 dic 2026</td>
+            <td class="num">—</td>
+            <td class="num"><strong>RD$ 4,075.75</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Ferretería El Progreso</span><br><span class="meta">Crédito 15 días · desde 2026-05</span></td>
+            <td class="meta">FAC-000116<br>B0100000053</td>
+            <td><span class="badge parcial">Parcial</span></td>
+            <td>12 dic 2026</td>
+            <td class="num">0</td>
+            <td class="num"><strong>RD$ 2,340.00</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+          <tr>
+            <td class="stickycol"><span class="nombre">Colmado La Esperanza</span><br><span class="meta">Crédito 30 días · desde 2026-03</span></td>
+            <td class="meta">FAC-000118<br>B0100000054</td>
+            <td><span class="badge mora">En mora</span></td>
+            <td>20 nov 2026</td>
+            <td class="num" style="color: var(--danger); font-weight:600;">22</td>
+            <td class="num"><strong>RD$ 9,860.25</strong></td>
+            <td class="act"><a class="btn btn-info" href="#">Estado de cuenta</a> <button class="btn btn-primary" type="button">Cobrar</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pager"><span>Mostrando 25 de 47 cuentas</span><span><button class="btn btn-info" type="button" disabled style="opacity:.5">Anterior</button> <button class="btn btn-info" type="button">Siguiente</button></span></div>
+  </div>
+
+  <div class="narrow">
+    <h2>Vista estrecha (viewport efectivo ≈1093px)</h2>
+    <div class="board">
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th class="stickycol" scope="col">Cliente</th>
+              <th scope="col">Estado</th>
+              <th class="num" scope="col">Saldo pendiente</th>
+              <th class="act" scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="stickycol"><span class="nombre">Colmado La Esperanza</span><br><span class="meta">FAC-000104 · 24 días</span></td>
+              <td><span class="badge mora">En mora</span></td>
+              <td class="num"><strong>RD$ 18,450.00</strong></td>
+              <td class="act"><button class="btn btn-primary" type="button">Cobrar</button></td>
+            </tr>
+            <tr>
+              <td class="stickycol"><span class="nombre">Ferretería El Progreso</span><br><span class="meta">FAC-000107 · 3 días</span></td>
+              <td><span class="badge parcial">Parcial</span></td>
+              <td class="num"><strong>RD$ 7,890.50</strong></td>
+              <td class="act"><button class="btn btn-primary" type="button">Cobrar</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="note">La primera columna queda fija mientras las demás se desplazan horizontalmente: la identidad de la fila nunca se pierde.</p>
+  </div>
+</main>
+</body>
+</html>
