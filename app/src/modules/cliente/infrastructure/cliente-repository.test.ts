@@ -4,6 +4,7 @@ import {
   crearClienteEnTx,
   actualizarClienteEnTx,
   desactivarClienteEnTx,
+  reactivarClienteEnTx,
   anonimizarClienteEnTx,
   tieneDocumentosFiscalesEnTx,
   bloquearClienteParaAnonimizarEnTx,
@@ -16,6 +17,7 @@ import {
   auditoriaParaExportarEnEmpresa,
 } from "./cliente-repository";
 import { CLIENTE_IDENTIFICACION_DUPLICADA } from "../domain/errors";
+import { ANONIMIZADO_CAMPO } from "../domain/anonimizacion";
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
@@ -208,7 +210,7 @@ describe("cliente-repository", () => {
       expect(res).toEqual({ updated: false, newVersion: 2 });
       expect(tx.cliente.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 3, empresaId: 1, version: 2 },
+          where: { id: 3, empresaId: 1, version: 2, activo: true },
         }),
       );
     });
@@ -247,8 +249,16 @@ describe("cliente-repository", () => {
       expect(res).toEqual({ deactivated: false });
       expect(tx.cliente.updateMany).toHaveBeenCalledWith({
         where: { id: 3, empresaId: 1, activo: true },
-        data: { activo: false },
+        data: { activo: false, version: { increment: 1 } },
       });
+    });
+
+    it("V2-4: deactivating bumps version so a reactivation lock is meaningful", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      await desactivarClienteEnTx(tx, 1, 3);
+      const arg = (tx.cliente.updateMany as jest.Mock).mock.calls[0][0];
+      expect(arg.data.version).toEqual({ increment: 1 });
     });
 
     it("returns deactivated=true when a row flips", async () => {
@@ -257,6 +267,62 @@ describe("cliente-repository", () => {
       expect(await desactivarClienteEnTx(tx, 1, 3)).toEqual({
         deactivated: true,
       });
+    });
+  });
+
+  describe("actualizarClienteEnTx (V2-4 activo guard)", () => {
+    it("edits only ACTIVE rows: activo=true is part of the WHERE, so an edit cannot land on a deactivated row", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      const res = await actualizarClienteEnTx(tx, 1, 3, 2, { identificacionFiscal: "131045677" });
+      expect(res).toEqual({ updated: false, newVersion: 2 });
+      const arg = (tx.cliente.updateMany as jest.Mock).mock.calls[0][0];
+      expect(arg.where).toEqual({ id: 3, empresaId: 1, version: 2, activo: true });
+    });
+  });
+
+  describe("reactivarClienteEnTx (V2-4)", () => {
+    it("write is scoped by empresaId, inactive state, version and non-CF, and bumps version", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+      expect(await reactivarClienteEnTx(tx, 1, 3, 7)).toEqual({ reactivado: true });
+      expect(tx.cliente.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 3,
+          empresaId: 1,
+          activo: false,
+          version: 7,
+          esConsumidorFinal: false,
+          NOT: { telefono: ANONIMIZADO_CAMPO, direccion: ANONIMIZADO_CAMPO },
+        },
+        data: { activo: true, version: 8 },
+      });
+    });
+
+    it("zero rows (stale version, already active, CF) → reactivado=false", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
+      expect(await reactivarClienteEnTx(tx, 1, 3, 7)).toEqual({ reactivado: false });
+    });
+
+    it("a P2002 on the partial unique maps to the duplicate code (race backstop)", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+          code: "P2002",
+          meta: { target: ["identificacionFiscal"] },
+          clientVersion: "0.0.0-test",
+        }),
+      );
+      await expect(reactivarClienteEnTx(tx, 1, 3, 7)).rejects.toMatchObject({
+        code: CLIENTE_IDENTIFICACION_DUPLICADA,
+      });
+    });
+
+    it("any other database error is not swallowed", async () => {
+      const tx = makeTx();
+      (tx.cliente.updateMany as jest.Mock).mockRejectedValue(new Error("boom"));
+      await expect(reactivarClienteEnTx(tx, 1, 3, 7)).rejects.toThrow("boom");
     });
   });
 

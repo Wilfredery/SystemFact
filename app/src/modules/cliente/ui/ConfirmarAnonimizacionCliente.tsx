@@ -6,9 +6,14 @@
  * Irreversible, so the dialog states exactly what is erased and what is kept
  * for each case. The server decides which case applies (fiscal documents) and
  * re-checks the role (Administrador only); a refusal keeps the dialog open with
- * the catalog message. The confirm button is disabled while sending.
+ * the catalog message. The confirm button is disabled while sending and until
+ * the admin types the client name (UX safeguard only: the server stays the
+ * authority). The dialog is mounted only while open, so the typed text starts
+ * empty every time.
  */
 
+import { useId, useState } from "react";
+import { coincideConfirmacionNombre } from "@/modules/cliente/domain/anonimizacion";
 import type { ClienteDto } from "@/modules/cliente/http/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +25,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+const CLASE_CONTROL =
+  "min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm text-ink";
 const CLASE_ALERTA =
   "rounded-md bg-danger/10 px-4 py-2 text-sm text-danger";
 
@@ -38,6 +45,14 @@ export function ConfirmarAnonimizacionCliente({
   onConfirmar,
   onCancelar,
 }: ConfirmarAnonimizacionClienteProps) {
+  const [escrito, setEscrito] = useState("");
+  const idCampo = useId();
+  const coincide = coincideConfirmacionNombre(escrito, cliente.nombre);
+
+  function confirmar() {
+    if (coincide && !enviando) onConfirmar();
+  }
+
   return (
     <Dialog
       open
@@ -45,7 +60,10 @@ export function ConfirmarAnonimizacionCliente({
         if (!abierto && !enviando) onCancelar();
       }}
     >
-      <DialogContent aria-label="Anonimizar cliente">
+      <DialogContent
+        aria-label="Anonimizar cliente"
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>Anonimizar cliente</DialogTitle>
           <DialogDescription>{cliente.nombre}</DialogDescription>
@@ -65,10 +83,30 @@ export function ConfirmarAnonimizacionCliente({
             y los reportes 607/608 ya emitidos los leen y no pueden alterarse.
           </p>
           <p>
-            <strong>Si el cliente tiene saldo pendiente de crédito</strong>, la anonimización no lo
-            cancela: el saldo sigue vigente y se podrá cobrar, porque el nombre y el RNC/cédula se
-            conservan. Revise el saldo antes de continuar.
+            <strong>La anonimización se rechaza mientras el cliente tenga saldo pendiente</strong>:
+            primero debe cobrarse o saldarse.
           </p>
+          <div className="space-y-1">
+            <label htmlFor={idCampo} className="block font-medium">
+              Escriba el nombre del cliente para confirmar
+            </label>
+            <input
+              id={idCampo}
+              type="text"
+              value={escrito}
+              onChange={(e) => setEscrito(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  confirmar();
+                }
+              }}
+              autoComplete="off"
+              disabled={enviando}
+              placeholder={cliente.nombre}
+              className={CLASE_CONTROL}
+            />
+          </div>
         </div>
         {error !== null && (
           <p role="alert" className={CLASE_ALERTA}>
@@ -79,7 +117,7 @@ export function ConfirmarAnonimizacionCliente({
           <Button type="button" variant="outline" onClick={onCancelar} disabled={enviando}>
             Cancelar
           </Button>
-          <Button type="button" variant="destructive" onClick={onConfirmar} disabled={enviando}>
+          <Button type="button" variant="destructive" onClick={confirmar} disabled={enviando || !coincide}>
             Anonimizar
           </Button>
         </DialogFooter>

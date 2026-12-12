@@ -10,6 +10,7 @@ import {
   type ClienteResult,
   type TipoCliente,
 } from "../domain/cliente";
+import { esMarcadorAnonimizacion } from "../domain/anonimizacion";
 import {
   CLIENTE_IDENTIFICACION_DUPLICADA,
   ClienteDomainError,
@@ -95,14 +96,22 @@ function construirPatchCliente(input: ActualizarClienteInput): ActualizarCliente
   }
   if (input.telefono !== undefined) {
     const telefono = input.telefono.trim();
-    if (telefono.length === 0 || telefono.length > 255) {
+    if (
+      telefono.length === 0 ||
+      telefono.length > 255 ||
+      esMarcadorAnonimizacion(telefono)
+    ) {
       throw new ClienteDomainError("VALIDATION_ERROR");
     }
     patch.telefono = telefono;
   }
   if (input.direccion !== undefined) {
     const direccion = input.direccion.trim();
-    if (direccion.length === 0 || direccion.length > 255) {
+    if (
+      direccion.length === 0 ||
+      direccion.length > 255 ||
+      esMarcadorAnonimizacion(direccion)
+    ) {
       throw new ClienteDomainError("VALIDATION_ERROR");
     }
     patch.direccion = direccion;

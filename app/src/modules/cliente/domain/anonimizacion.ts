@@ -60,6 +60,39 @@ export function esAnonimizable(cliente: Pick<Cliente, "esConsumidorFinal">): boo
   return !cliente.esConsumidorFinal;
 }
 
+/**
+ * Fold for comparisons of user text: NFD, strip combining marks, Spanish
+ * lower-casing, trim, collapse whitespace runs. Local on purpose (never imports
+ * another module's normalizer).
+ */
+function plegarTexto(valor: string): string {
+  return valor
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLocaleLowerCase("es")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+/**
+ * V2-1: the reserved placeholder literal (case-, accent- and trim-insensitive).
+ * `estaAnonimizado` reads this literal as the "already anonymized" marker, so no
+ * user-entered telefono/direccion may ever hold it.
+ */
+export function esMarcadorAnonimizacion(valor: string): boolean {
+  return plegarTexto(valor) === plegarTexto(ANONIMIZADO_CAMPO);
+}
+
+/**
+ * V2-6: typed confirmation for Anonimizar. True when the text the admin typed
+ * names the client (case, accent, NFC/NFD, outer and repeated spaces ignored).
+ * Blank never matches. UX safeguard only; the server action stays the authority.
+ */
+export function coincideConfirmacionNombre(typed: string, nombre: string): boolean {
+  const escrito = plegarTexto(typed);
+  return escrito.length > 0 && escrito === plegarTexto(nombre);
+}
+
 export function estaAnonimizado(
   cliente: Pick<Cliente, "activo" | "telefono" | "direccion">,
 ): boolean {

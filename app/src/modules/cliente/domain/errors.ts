@@ -3,10 +3,12 @@
  * Mirrors the Proveedor pattern: `const` codes + a union type + a message map,
  * versioned with this domain. Adapters/components must never invent codes.
  *
- * Twelve codes (design "Error catalog"): the ten proveedor-parity codes plus a
+ * Fourteen codes (design "Error catalog"): the ten proveedor-parity codes plus a
  * distinct Consumidor-Final-protection code, so reserved-row CRUD violations
  * are separable from ordinary duplicates, plus `CLIENTE_YA_ANONIMIZADO` (Ley
- * 172-13 idempotent anonymization). Message strings are frozen Spanish
+ * 172-13 idempotent anonymization), `CLIENTE_YA_ACTIVO` (idempotent
+ * reactivation) and `CLIENTE_TIENE_SALDO_PENDIENTE` (anonymization is refused
+ * while the client still owes money). Message strings are frozen Spanish
  * user copy; `messageFor` is the single source of truth.
  */
 
@@ -26,6 +28,8 @@ export const CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO =
   "CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO";
 
 export const CLIENTE_YA_ANONIMIZADO = "CLIENTE_YA_ANONIMIZADO";
+export const CLIENTE_YA_ACTIVO = "CLIENTE_YA_ACTIVO";
+export const CLIENTE_TIENE_SALDO_PENDIENTE = "CLIENTE_TIENE_SALDO_PENDIENTE";
 
 export type ClienteErrorCode =
   | typeof CLIENTE_IDENTIFICACION_DUPLICADA
@@ -39,7 +43,9 @@ export type ClienteErrorCode =
   | typeof SESION_INVALIDA
   | typeof VALIDATION_ERROR
   | typeof CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO
-  | typeof CLIENTE_YA_ANONIMIZADO;
+  | typeof CLIENTE_YA_ANONIMIZADO
+  | typeof CLIENTE_YA_ACTIVO
+  | typeof CLIENTE_TIENE_SALDO_PENDIENTE;
 
 const MESSAGES: Record<ClienteErrorCode, string> = {
   [CLIENTE_IDENTIFICACION_DUPLICADA]:
@@ -60,6 +66,9 @@ const MESSAGES: Record<ClienteErrorCode, string> = {
   [CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO]:
     "El registro de Consumidor Final es de solo lectura y no puede modificarse ni desactivarse",
   [CLIENTE_YA_ANONIMIZADO]: "Los datos personales del cliente ya fueron anonimizados",
+  [CLIENTE_YA_ACTIVO]: "El cliente ya se encuentra activo",
+  [CLIENTE_TIENE_SALDO_PENDIENTE]:
+    "El cliente todavía debe dinero. Debe cobrarse o saldarse antes de anonimizar sus datos",
 };
 
 /**

@@ -22,6 +22,7 @@ import {
   crearClienteAction,
   desactivarClienteAction,
   anonimizarClienteAction,
+  reactivarClienteAction,
   listarClientesAction,
   obtenerClienteAction,
 } from "@/modules/cliente/http/actions";
@@ -41,6 +42,7 @@ jest.mock("@/modules/cliente/http/actions", () => ({
   actualizarClienteAction: jest.fn(),
   desactivarClienteAction: jest.fn(),
   anonimizarClienteAction: jest.fn(),
+  reactivarClienteAction: jest.fn(),
   obtenerPermisosClienteAction: jest.fn(),
 }));
 
@@ -50,11 +52,13 @@ const mockCrear = jest.mocked(crearClienteAction);
 const mockActualizar = jest.mocked(actualizarClienteAction);
 const mockDesactivar = jest.mocked(desactivarClienteAction);
 const mockAnonimizar = jest.mocked(anonimizarClienteAction);
+const mockReactivar = jest.mocked(reactivarClienteAction);
 
 const FILTROS: FiltrosClientes = { busqueda: "", estado: "activos" };
 
 const ACME: ClienteDto = {
   id: 4,
+  anonimizado: false,
   nombre: "Acme SRL",
   telefono: "809-555-0000",
   direccion: "Av. 1",
@@ -137,6 +141,12 @@ async function elegirAccionFila(nombre: string, accion: string) {
   await abrirMenuFila(nombre);
   await act(async () => {
     fireEvent.click(screen.getByRole("menuitem", { name: accion }));
+  });
+}
+
+function escribirConfirmacion(dialogo: HTMLElement, texto: string): void {
+  fireEvent.change(within(dialogo).getByLabelText(/Escriba el nombre del cliente/), {
+    target: { value: texto },
   });
 }
 
@@ -604,11 +614,12 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     const dialogo = screen.getByRole("dialog");
     expect(within(dialogo).getByRole("heading", { name: "Anonimizar cliente" })).toBeInTheDocument();
     expect(dialogo.textContent).toContain("irreversible");
-    expect(dialogo.textContent).toContain("saldo pendiente de crédito");
+    expect(dialogo.textContent).toContain("se rechaza mientras el cliente tenga saldo pendiente");
     expect(dialogo.textContent).toContain("se borran su nombre, teléfono, dirección y RNC/cédula");
     expect(dialogo.textContent).toContain("Se conservan su nombre y su RNC/cédula");
     expect(mockAnonimizar).not.toHaveBeenCalled();
 
+    escribirConfirmacion(dialogo, "Acme SRL");
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Anonimizar" }));
     });
@@ -626,6 +637,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     await elegirAccionFila("Acme SRL", "Anonimizar");
     const dialogo = screen.getByRole("dialog");
     const boton = within(dialogo).getByRole("button", { name: "Anonimizar" });
+    escribirConfirmacion(dialogo, "Acme SRL");
     await act(async () => { fireEvent.click(boton); });
     expect(boton).toBeDisabled();
     await act(async () => { fireEvent.click(boton); });
@@ -643,6 +655,7 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
     });
     await elegirAccionFila("Acme SRL", "Anonimizar");
     const dialogo = screen.getByRole("dialog");
+    escribirConfirmacion(dialogo, "Acme SRL");
     await act(async () => {
       fireEvent.click(within(dialogo).getByRole("button", { name: "Anonimizar" }));
     });
@@ -650,5 +663,187 @@ describe("ClientesScreen — anonymize with confirmation (Ley 172-13)", () => {
       await within(dialogo).findByText("Los datos personales del cliente ya fueron anonimizados"),
     ).toBeInTheDocument();
     expect(mockListar).not.toHaveBeenCalled();
+  });
+});
+
+describe("ClientesScreen — anonymize typed confirmation (PR4 V2-6)", () => {
+  async function abrir() {
+    montar();
+    await elegirAccionFila("Acme SRL", "Anonimizar");
+    return screen.getByRole("dialog");
+  }
+  const botonConfirmar = (d: HTMLElement) =>
+    within(d).getByRole("button", { name: "Anonimizar" });
+
+  it("keeps the confirm button disabled until the typed text names the client", async () => {
+    const dialogo = await abrir();
+    expect(botonConfirmar(dialogo)).toBeDisabled();
+    escribirConfirmacion(dialogo, "Acme");
+    expect(botonConfirmar(dialogo)).toBeDisabled();
+    escribirConfirmacion(dialogo, "Acme SRL");
+    expect(botonConfirmar(dialogo)).toBeEnabled();
+    expect(mockAnonimizar).not.toHaveBeenCalled();
+  });
+
+  it("matches ignoring case, accents and extra spaces", async () => {
+    mockObtener.mockReset();
+    montar({
+      inicial: { ok: true, data: salida({ items: [{ ...ACME, nombre: "José Pérez" }], total: 1 }) },
+    });
+    await elegirAccionFila("José Pérez", "Anonimizar");
+    const dialogo = screen.getByRole("dialog");
+    escribirConfirmacion(dialogo, "  JOSE   perez ");
+    expect(botonConfirmar(dialogo)).toBeEnabled();
+  });
+
+  it("Enter submits only when the typed name matches", async () => {
+    mockAnonimizar.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 4, modo: "COMPLETA", conservados: [] },
+    });
+    resolverListado(salida({ items: [JUAN], total: 1 }));
+    const dialogo = await abrir();
+    const campo = within(dialogo).getByLabelText(/Escriba el nombre del cliente/);
+    escribirConfirmacion(dialogo, "Otro");
+    await act(async () => {
+      fireEvent.keyDown(campo, { key: "Enter" });
+    });
+    expect(mockAnonimizar).not.toHaveBeenCalled();
+    escribirConfirmacion(dialogo, "acme srl");
+    await act(async () => {
+      fireEvent.keyDown(campo, { key: "Enter" });
+    });
+    expect(mockAnonimizar).toHaveBeenCalledTimes(1);
+    expect(mockAnonimizar).toHaveBeenCalledWith({ id: 4 });
+  });
+
+  it("clears the typed text when the dialog is closed and reopened", async () => {
+    const dialogo = await abrir();
+    escribirConfirmacion(dialogo, "Acme SRL");
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await elegirAccionFila("Acme SRL", "Anonimizar");
+    const nuevo = screen.getByRole("dialog");
+    expect(within(nuevo).getByLabelText(/Escriba el nombre del cliente/)).toHaveValue("");
+    expect(botonConfirmar(nuevo)).toBeDisabled();
+  });
+
+  it("explains that anonymization is refused while the client owes money", async () => {
+    const dialogo = await abrir();
+    expect(dialogo.textContent).toContain("mientras el cliente tenga saldo pendiente");
+  });
+
+  it("shows the saldo-pendiente refusal verbatim and keeps the dialog open", async () => {
+    const mensaje =
+      "El cliente todavía debe dinero. Debe cobrarse o saldarse antes de anonimizar sus datos";
+    mockAnonimizar.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "CLIENTE_TIENE_SALDO_PENDIENTE", message: mensaje },
+    });
+    const dialogo = await abrir();
+    escribirConfirmacion(dialogo, "Acme SRL");
+    await act(async () => {
+      fireEvent.click(botonConfirmar(dialogo));
+    });
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(mensaje);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockListar).not.toHaveBeenCalled();
+  });
+});
+
+describe("ClientesScreen — reactivate with confirmation (PR4 D1)", () => {
+  const INACTIVO: ClienteDto = { ...ACME, activo: false, version: 7 };
+  const inicialInactivo = {
+    ok: true,
+    data: salida({ items: [INACTIVO], total: 1 }),
+  } as const;
+
+  async function abrir() {
+    montar({ inicial: inicialInactivo, filtros: { busqueda: "", estado: "inactivos" } });
+    await elegirAccionFila("Acme SRL", "Reactivar");
+    return screen.getByRole("dialog");
+  }
+
+  it("asks first with the name and RNC, then reactivates with {id, version} and refreshes", async () => {
+    mockReactivar.mockResolvedValueOnce({ ok: true, data: { ...INACTIVO, activo: true } });
+    resolverListado(salida({ items: [], total: 0 }));
+    const dialogo = await abrir();
+    expect(within(dialogo).getByRole("heading", { name: "Reactivar cliente" })).toBeInTheDocument();
+    expect(dialogo.textContent).toContain("Acme SRL");
+    expect(dialogo.textContent).toContain("131045677");
+    expect(mockReactivar).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Reactivar" }));
+    });
+
+    expect(mockReactivar).toHaveBeenCalledTimes(1);
+    expect(mockReactivar).toHaveBeenCalledWith({ id: 4, version: 7 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("status")).toHaveTextContent("Cliente reactivado.");
+    expect(mockListar).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats CLIENTE_YA_ACTIVO as success and refreshes", async () => {
+    mockReactivar.mockResolvedValueOnce({
+      ok: false,
+      error: { code: "CLIENTE_YA_ACTIVO", message: "El cliente ya se encuentra activo" },
+    });
+    resolverListado(salida({ items: [], total: 0 }));
+    const dialogo = await abrir();
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Reactivar" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("status")).toHaveTextContent("Cliente reactivado.");
+    expect(mockListar).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the dialog open with the server message for any other refusal", async () => {
+    mockReactivar.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: "CONCURRENCIA_CONFLICTO",
+        message: "El registro fue modificado por otro usuario. Recargue e intente de nuevo",
+      },
+    });
+    const dialogo = await abrir();
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Reactivar" }));
+    });
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "El registro fue modificado por otro usuario",
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(mockListar).not.toHaveBeenCalled();
+  });
+
+  it("disables the confirm button while sending (no double submit)", async () => {
+    let resolver: (v: Awaited<ReturnType<typeof reactivarClienteAction>>) => void = () => {};
+    mockReactivar.mockReturnValueOnce(new Promise((res) => { resolver = res; }));
+    const dialogo = await abrir();
+    const boton = within(dialogo).getByRole("button", { name: "Reactivar" });
+    await act(async () => { fireEvent.click(boton); });
+    expect(boton).toBeDisabled();
+    await act(async () => { fireEvent.click(boton); });
+    expect(mockReactivar).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolver({ ok: false, error: { code: "NO_AUTORIZADO", message: "Solo un administrador puede reactivar clientes" } });
+    });
+  });
+
+  it("an anonymized row offers neither Reactivar nor Anonimizar", async () => {
+    montar({
+      inicial: {
+        ok: true,
+        data: salida({ items: [{ ...INACTIVO, anonimizado: true }], total: 1 }),
+      },
+      filtros: { busqueda: "", estado: "inactivos" },
+    });
+    await abrirMenuFila("Acme SRL");
+    expect(screen.queryByRole("menuitem", { name: "Reactivar" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Anonimizar" })).toBeNull();
   });
 });

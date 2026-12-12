@@ -74,7 +74,7 @@ async function clienteEnDb(empresaId: number, identificacionFiscal: string) {
   const res = await pool.query(
     `select "activo", "nombre", "telefono" as telefono,
             "creditoHabilitado" as credito, "limiteCredito"::text as limite,
-            "plazoCreditoDias" as plazo, "version"
+            "plazoCreditoDias" as plazo, "version", "id"
        from "CLIENTE"
       where "empresaId" = $1 and "identificacionFiscal" = $2
       order by id desc`,
@@ -82,6 +82,7 @@ async function clienteEnDb(empresaId: number, identificacionFiscal: string) {
   );
   expect(res.rowCount, `CLIENTE row for ${identificacionFiscal}`).toBe(1);
   return res.rows[0] as {
+    id: number;
     activo: boolean;
     nombre: string;
     telefono: string;
@@ -90,6 +91,50 @@ async function clienteEnDb(empresaId: number, identificacionFiscal: string) {
     plazo: number;
     version: number;
   };
+}
+
+async function clientePorId(id: number) {
+  const res = await pool.query(
+    `select "activo", "nombre", "telefono", "direccion", "identificacionFiscal", "version"
+       from "CLIENTE" where "id" = $1`,
+    [id],
+  );
+  expect(res.rowCount, `CLIENTE row ${id}`).toBe(1);
+  return res.rows[0] as {
+    activo: boolean;
+    nombre: string;
+    telefono: string;
+    direccion: string;
+    identificacionFiscal: string | null;
+    version: number;
+  };
+}
+
+/** Audit rows of one client (reads only; the table is append-only). */
+async function auditoriasDeCliente(empresaId: number, id: number) {
+  const res = await pool.query(
+    `select "accion"::text as accion, "motivo", "valorNuevo"
+       from "MOVIMIENTO_AUDITORIA"
+      where "empresaId" = $1 and "entidad" = 'Cliente' and "idEntidad" = $2
+      order by "id" asc`,
+    [empresaId, String(id)],
+  );
+  return res.rows as { accion: string; motivo: string | null; valorNuevo: string | null }[];
+}
+
+/** Creates a throwaway client through the UI dialog and returns its search name. */
+async function crearClienteDesechable(page: Page, nombre: string, rnc: string): Promise<void> {
+  await page.getByRole("button", { name: "+ Nuevo cliente" }).click();
+  const crear = page.getByRole("dialog");
+  await crear.getByLabel("Nombre o razón social *").fill(nombre);
+  await crear.getByLabel("RNC / Cédula").fill(rnc);
+  await crear.getByLabel("Teléfono *").fill(TELEFONO_CREADO);
+  await crear.getByLabel("Dirección *").fill("Av. E2E 200");
+  await crear.getByLabel("Tipo de cliente *").selectOption("MINORISTA");
+  await crear.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Cliente creado.");
+  await buscar(page, nombre);
+  await expect(filaDelCliente(page, nombre)).toBeVisible();
 }
 
 // If the test dies before the deactivation, leave the created client inactive
@@ -196,6 +241,102 @@ test.describe("/clientes (clientes T1/T2)", () => {
     const despuesDesactivar = await clienteEnDb(empresaId, rnc);
     expect(despuesDesactivar.activo, "CLIENTE.activo after deactivate").toBe(false);
     expect(despuesDesactivar.limite, "the credit history is preserved").toBe(LIMITE_EDITADO);
+    creado = null; // already inactive: no cleanup needed
+  });
+
+  test("Administrador deactivates then reactivates a client from the menu; the database and the audit trail reflect it", async ({ page }) => {
+    const nombreUsuario = requireEnv("E2E_USER");
+    const password = requireEnv("E2E_PASSWORD");
+    const { empresaId } = await usuarioPrecond(pool, nombreUsuario);
+    const rnc = rncValido(Date.now() + 7);
+    const nombre = `Cliente E2E React ${Date.now()}`;
+    creado = { empresaId, identificacionFiscal: rnc };
+
+    await login(page, { user: nombreUsuario, password });
+    await irAClientes(page);
+    await crearClienteDesechable(page, nombre, rnc);
+    const id = (await clienteEnDb(empresaId, rnc)).id;
+
+    // An active client does not offer Reactivar.
+    await page.getByRole("button", { name: `Más acciones de ${nombre}` }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Exportar datos", "Desactivar", "Anonimizar"]);
+    await page.getByRole("menuitem", { name: "Desactivar" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
+    await expect(page.getByRole("status")).toHaveText("Cliente desactivado.");
+    expect((await clientePorId(id)).activo, "CLIENTE.activo after deactivate").toBe(false);
+
+    // Switch the list to the inactive filter and reactivate from the menu.
+    await page.getByLabel("Filtrar por estado").selectOption("inactivos");
+    await expect(filaDelCliente(page, nombre)).toBeVisible();
+    await page.getByRole("button", { name: `Más acciones de ${nombre}` }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Exportar datos", "Reactivar", "Anonimizar"]);
+    await page.getByRole("menuitem", { name: "Reactivar" }).click();
+    const confirmar = page.getByRole("dialog");
+    await expect(confirmar.getByRole("heading", { name: "Reactivar cliente" })).toBeVisible();
+    expect(await confirmar.textContent()).toContain(nombre);
+    expect((await clientePorId(id)).activo, "opening the dialog changes nothing").toBe(false);
+    await confirmar.getByRole("button", { name: "Reactivar" }).click();
+
+    await expect(page.getByRole("status")).toHaveText("Cliente reactivado.");
+    await expect(
+      filaDelCliente(page, nombre),
+      "the reactivated row leaves the inactive list",
+    ).toHaveCount(0);
+    const despues = await clientePorId(id);
+    expect(despues.activo, "CLIENTE.activo after reactivate").toBe(true);
+    expect(despues.nombre, "reactivation keeps the personal data").toBe(nombre);
+    expect(despues.identificacionFiscal, "reactivation keeps the RNC").toBe(rnc);
+
+    const auditoria = (await auditoriasDeCliente(empresaId, id)).filter(
+      (a) => a.motivo === "cliente.reactivado",
+    );
+    expect(auditoria, "one reactivation audit row").toHaveLength(1);
+    expect(auditoria[0].accion).toBe("ACTUALIZAR");
+    expect(auditoria[0].valorNuevo, "audit stores field names only, no PII").toBe('{"activo":null}');
+  });
+
+  test("Administrador anonymizes a client only after typing its name; the row is anonymized and its menu loses Anonimizar and Reactivar", async ({ page }) => {
+    const nombreUsuario = requireEnv("E2E_USER");
+    const password = requireEnv("E2E_PASSWORD");
+    const { empresaId } = await usuarioPrecond(pool, nombreUsuario);
+    const rnc = rncValido(Date.now() + 13);
+    const nombre = `Cliente E2E Anon ${Date.now()}`;
+    creado = { empresaId, identificacionFiscal: rnc };
+
+    await login(page, { user: nombreUsuario, password });
+    await irAClientes(page);
+    await crearClienteDesechable(page, nombre, rnc);
+    const id = (await clienteEnDb(empresaId, rnc)).id;
+
+    await page.getByRole("button", { name: `Más acciones de ${nombre}` }).click();
+    await page.getByRole("menuitem", { name: "Anonimizar" }).click();
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo.getByRole("heading", { name: "Anonimizar cliente" })).toBeVisible();
+    const confirmar = dialogo.getByRole("button", { name: "Anonimizar" });
+    const campo = dialogo.getByLabel(/Escriba el nombre del cliente/);
+
+    await expect(confirmar, "disabled before typing").toBeDisabled();
+    await campo.fill(`${nombre} X`);
+    await expect(confirmar, "disabled with a wrong name").toBeDisabled();
+    await campo.fill(nombre);
+    await expect(confirmar).toBeEnabled();
+    expect((await clientePorId(id)).nombre, "nothing is erased before confirming").toBe(nombre);
+    await confirmar.click();
+
+    await expect(page.getByRole("status")).toContainText("Cliente anonimizado");
+    const despues = await clientePorId(id);
+    expect(despues.nombre, "CLIENTE.nombre after anonymize").toBe("Cliente anonimizado");
+    expect(despues.activo, "CLIENTE.activo after anonymize").toBe(false);
+
+    // The anonymized row (inactive list) no longer offers Anonimizar or Reactivar.
+    // The search box still holds the OLD name (erased by the anonymization), so clear it first:
+    // otherwise the inactive list correctly finds nothing and the menu closes on the refetch.
+    await page.getByPlaceholder(/Buscar por nombre/).fill("");
+    await page.getByLabel("Filtrar por estado").selectOption("inactivos");
+    const fila = page.getByTestId(`cliente-fila-${id}`);
+    await expect(fila).toBeVisible();
+    await fila.getByRole("button", { name: /^Más acciones de / }).click();
+    await expect(page.getByRole("menuitem")).toHaveText(["Exportar datos"]);
     creado = null; // already inactive: no cleanup needed
   });
 

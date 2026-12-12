@@ -12,7 +12,10 @@ import {
   type Cliente,
   type TipoCliente,
 } from "../domain/cliente";
-import type { PatchAnonimizacion } from "../domain/anonimizacion";
+import {
+  ANONIMIZADO_CAMPO,
+  type PatchAnonimizacion,
+} from "../domain/anonimizacion";
 import {
   CLIENTE_IDENTIFICACION_DUPLICADA,
   ClienteDomainError,
@@ -277,8 +280,10 @@ export async function crearClienteEnTx(
 }
 
 /**
- * Optimistic-lock update: `UPDATE ... WHERE id AND empresaId AND version`. Zero
- * affected rows means a stale version → { updated: false } (mapped upstream to
+ * Optimistic-lock update: `UPDATE ... WHERE id AND empresaId AND version AND
+ * activo`. Editing is for ACTIVE rows only (V2-4): without `activo=true` an edit
+ * racing a deactivation could move a fiscal ID onto an inactive row. Zero
+ * affected rows means a stale version, an inactive row → { updated: false } (mapped upstream to
  * CONCURRENCIA_CONFLICTO); on success `version` bumps atomically. A concurrent
  * write onto a taken fiscal ID maps its P2002 to the duplicate code.
  */
@@ -292,7 +297,7 @@ export async function actualizarClienteEnTx(
   const newVersion = version + 1;
   try {
     const result = await tx.cliente.updateMany({
-      where: { id, empresaId, version },
+      where: { id, empresaId, version, activo: true },
       data: { ...patch, version: newVersion },
     });
     if (result.count === 0) return { updated: false, newVersion: version };
@@ -309,6 +314,7 @@ export async function actualizarClienteEnTx(
  * Soft deactivation: sets activo=false, never deletes. `activo: true` in the
  * WHERE makes it idempotent (a concurrent deactivate sees { deactivated:
  * false }); the partial unique releases the fiscal ID for reuse automatically.
+ * `version` is bumped (V2-4) so a reactivation lock taken on a stale view fails.
  */
 export async function desactivarClienteEnTx(
   tx: PrismaTx,
@@ -317,9 +323,46 @@ export async function desactivarClienteEnTx(
 ): Promise<{ deactivated: boolean }> {
   const result = await tx.cliente.updateMany({
     where: { id, empresaId, activo: true },
-    data: { activo: false },
+    data: { activo: false, version: { increment: 1 } },
   });
   return { deactivated: result.count > 0 };
+}
+
+/**
+ * Reactivation write (V2-4): `WHERE id AND empresaId AND activo=false AND version
+ * AND esConsumidorFinal=false`, setting activo=true and bumping `version`. Zero
+ * rows means a stale version, an already-active row, the protected CF row or a
+ * concurrent anonymization; the use case re-reads to tell them apart. A P2002 on
+ * the partial unique (an active client took the fiscal ID meanwhile) maps to the
+ * duplicate code; the caller must return immediately, the transaction is aborted.
+ */
+export async function reactivarClienteEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  id: number,
+  version: number,
+): Promise<{ reactivado: boolean }> {
+  try {
+    const result = await tx.cliente.updateMany({
+      where: {
+        id,
+        empresaId,
+        activo: false,
+        version,
+        esConsumidorFinal: false,
+        // Irreversible-data guard: an anonymized row is never revived, even
+        // when the caller holds the post-anonymization version.
+        NOT: { telefono: ANONIMIZADO_CAMPO, direccion: ANONIMIZADO_CAMPO },
+      },
+      data: { activo: true, version: version + 1 },
+    });
+    return { reactivado: result.count > 0 };
+  } catch (err) {
+    if (esDuplicadoFiscal(err)) {
+      throw new ClienteDomainError(CLIENTE_IDENTIFICACION_DUPLICADA);
+    }
+    throw err;
+  }
 }
 
 export async function contarClientesEnEmpresa(

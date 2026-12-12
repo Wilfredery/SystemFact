@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   desactivarClienteAction,
   anonimizarClienteAction,
+  reactivarClienteAction,
   listarClientesAction,
   obtenerClienteAction,
 } from "@/modules/cliente/http/actions";
@@ -50,6 +51,7 @@ import {
 import { AccionesCliente } from "./AccionesCliente";
 import { ClienteFormulario } from "./ClienteFormulario";
 import { ConfirmarDesactivacionCliente } from "./ConfirmarDesactivacionCliente";
+import { ConfirmarReactivacionCliente } from "./ConfirmarReactivacionCliente";
 import { ConfirmarAnonimizacionCliente } from "./ConfirmarAnonimizacionCliente";
 
 export type { EstadoCliente, FiltrosClientes } from "./clientes-filtros";
@@ -106,6 +108,9 @@ export function ClientesScreen({
   const [porDesactivar, setPorDesactivar] = useState<ClienteDto | null>(null);
   const [desactivando, setDesactivando] = useState(false);
   const [errorDesactivar, setErrorDesactivar] = useState<string | null>(null);
+  const [porReactivar, setPorReactivar] = useState<ClienteDto | null>(null);
+  const [reactivando, setReactivando] = useState(false);
+  const [errorReactivar, setErrorReactivar] = useState<string | null>(null);
   const [porAnonimizar, setPorAnonimizar] = useState<ClienteDto | null>(null);
   const [anonimizando, setAnonimizando] = useState(false);
   const [errorAnonimizar, setErrorAnonimizar] = useState<string | null>(null);
@@ -192,6 +197,37 @@ export function ClientesScreen({
       setErrorDesactivar(MENSAJE_FALLO_ACCION);
     } finally {
       setDesactivando(false);
+    }
+  }
+
+  function abrirReactivacion(cliente: ClienteDto) {
+    setMensaje(null);
+    setErrorReactivar(null);
+    setPorReactivar(cliente);
+  }
+
+  async function confirmarReactivacion() {
+    if (porReactivar === null || reactivando) return;
+    setReactivando(true);
+    setErrorReactivar(null);
+    try {
+      const r = await reactivarClienteAction({
+        id: porReactivar.id,
+        version: porReactivar.version,
+      });
+      // Already active (another admin got there first) is the state the admin
+      // asked for: success, and the refresh shows the real row.
+      if (!r.ok && r.error.code !== "CLIENTE_YA_ACTIVO") {
+        setErrorReactivar(r.error.message);
+        return;
+      }
+      setPorReactivar(null);
+      setMensaje("Cliente reactivado.");
+      await refrescar();
+    } catch {
+      setErrorReactivar(MENSAJE_FALLO_ACCION);
+    } finally {
+      setReactivando(false);
     }
   }
 
@@ -357,9 +393,12 @@ export function ClientesScreen({
                       <AccionesCliente
                         nombre={c.nombre}
                         activo={c.activo}
+                        anonimizado={c.anonimizado}
+                        esConsumidorFinal={c.esConsumidorFinal}
                         clienteId={c.id}
                         onEditar={() => void abrirEdicion(c.id)}
                         onDesactivar={() => abrirDesactivacion(c)}
+                        onReactivar={() => abrirReactivacion(c)}
                         onAnonimizar={() => abrirAnonimizacion(c)}
                       />
                     </td>
@@ -417,6 +456,16 @@ export function ClientesScreen({
           error={errorDesactivar}
           onConfirmar={() => void confirmarDesactivacion()}
           onCancelar={() => setPorDesactivar(null)}
+        />
+      )}
+
+      {porReactivar !== null && (
+        <ConfirmarReactivacionCliente
+          cliente={porReactivar}
+          enviando={reactivando}
+          error={errorReactivar}
+          onConfirmar={() => void confirmarReactivacion()}
+          onCancelar={() => setPorReactivar(null)}
         />
       )}
 

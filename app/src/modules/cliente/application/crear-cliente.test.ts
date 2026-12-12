@@ -145,6 +145,22 @@ describe("crearCliente", () => {
     expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["telefono", "ANONIMIZADO"],
+    ["telefono", "  anonimizado "],
+    ["direccion", "Anonimizadó"],
+    ["direccion", "anonimizado"],
+  ] as const)(
+    "V2-1: the reserved placeholder in %s (%j) → VALIDATION_ERROR with zero writes",
+    async (campo, valor) => {
+      const result = await crearCliente(makeTx(), ctx, { ...inputValido, [campo]: valor });
+      expect(result.ok === false && result.code).toBe(VALIDATION_ERROR);
+      expect(existeIdentificacionFiscalEnEmpresa).not.toHaveBeenCalled();
+      expect(crearClienteEnTx).not.toHaveBeenCalled();
+      expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
+    },
+  );
+
   it("CLIENTE-R-FISCAL: invalid check digit → IDENTIFICACION_FISCAL_INVALIDA, no write", async () => {
     const result = await crearCliente(makeTx(), ctx, {
       ...inputValido,

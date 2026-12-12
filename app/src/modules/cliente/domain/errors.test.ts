@@ -11,13 +11,15 @@ import {
   VALIDATION_ERROR,
   CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO,
   CLIENTE_YA_ANONIMIZADO,
+  CLIENTE_YA_ACTIVO,
+  CLIENTE_TIENE_SALDO_PENDIENTE,
   messageFor,
   ClienteDomainError,
 } from "./errors";
 import type { ClienteErrorCode } from "./errors";
 
 /**
- * Task 1.6: the catalog maps all twelve stable codes to non-empty Spanish
+ * Task 1.6: the catalog maps all fourteen stable codes to non-empty Spanish
  * messages and the domain error carries its code + optional details. The set of
  * codes is asserted by length so a future code without a message fails here.
  */
@@ -35,11 +37,13 @@ describe("cliente/domain/errors", () => {
     VALIDATION_ERROR,
     CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO,
     CLIENTE_YA_ANONIMIZADO,
+    CLIENTE_YA_ACTIVO,
+    CLIENTE_TIENE_SALDO_PENDIENTE,
   ];
 
-  it("declares exactly the twelve design codes, all distinct", () => {
-    expect(TODOS).toHaveLength(12);
-    expect(new Set(TODOS).size).toBe(12);
+  it("declares exactly the fourteen design codes, all distinct", () => {
+    expect(TODOS).toHaveLength(14);
+    expect(new Set(TODOS).size).toBe(14);
   });
 
   it.each(TODOS)("maps %s to a non-empty Spanish message", (code) => {
@@ -56,6 +60,15 @@ describe("cliente/domain/errors", () => {
     );
     expect(CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO).toBe(
       "CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO",
+    );
+  });
+
+  it("freezes the Spanish copy of the two reactivation-arc codes (PR4 V2-5/V2-7)", () => {
+    expect(CLIENTE_YA_ACTIVO).toBe("CLIENTE_YA_ACTIVO");
+    expect(messageFor(CLIENTE_YA_ACTIVO)).toBe("El cliente ya se encuentra activo");
+    expect(CLIENTE_TIENE_SALDO_PENDIENTE).toBe("CLIENTE_TIENE_SALDO_PENDIENTE");
+    expect(messageFor(CLIENTE_TIENE_SALDO_PENDIENTE)).toBe(
+      "El cliente todavía debe dinero. Debe cobrarse o saldarse antes de anonimizar sus datos",
     );
   });
 

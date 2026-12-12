@@ -1,5 +1,16 @@
 import { z } from "@/lib/zod";
 import { TIPO_CLIENTE } from "../domain/cliente";
+import { esMarcadorAnonimizacion } from "../domain/anonimizacion";
+
+// V2-1: telefono/direccion may never hold the reserved anonymization literal
+// (it is the "already anonymized" marker). Same VALIDATION_ERROR path as any
+// other malformed field.
+const zTextoLibre = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .refine((v) => !esMarcadorAnonimizacion(v));
 
 // Fiscal classification travels as its frozen literal; the zod enum mirrors the
 // domain union so loose strings die at the boundary.
@@ -16,8 +27,8 @@ const zTipoCliente = z.enum([
 // value (Consumidor Final / unverified), so the field is nullish.
 export const zCrearClienteInput = z.object({
   nombre: z.string().trim().min(1).max(255),
-  telefono: z.string().trim().min(1).max(255),
-  direccion: z.string().trim().min(1).max(255),
+  telefono: zTextoLibre,
+  direccion: zTextoLibre,
   identificacionFiscal: z.string().trim().min(1).max(255).nullish(),
   tipoCliente: zTipoCliente,
   // Credit fields are transport-bounded only; the cross-field credit⇒RNC rule
@@ -61,8 +72,8 @@ export const zActualizarClienteInput = z
     id: z.number().int().positive(),
     version: z.number().int().positive(),
     nombre: z.string().trim().min(1).max(255).optional(),
-    telefono: z.string().trim().min(1).max(255).optional(),
-    direccion: z.string().trim().min(1).max(255).optional(),
+    telefono: zTextoLibre.optional(),
+    direccion: zTextoLibre.optional(),
     identificacionFiscal: z.string().trim().min(1).max(255).nullable().optional(),
     tipoCliente: zTipoCliente.optional(),
     creditoHabilitado: z.boolean().optional(),
@@ -92,6 +103,15 @@ export const zDesactivarClienteInput = z.object({
 });
 
 export type DesactivarClienteInputDto = z.infer<typeof zDesactivarClienteInput>;
+
+// Reactivation locks on the row version the admin saw (V2-4): `version` comes
+// from the DTO, never from the server's re-read.
+export const zReactivarClienteInput = z.object({
+  id: z.number().int().positive(),
+  version: z.number().int().positive(),
+});
+
+export type ReactivarClienteInputDto = z.infer<typeof zReactivarClienteInput>;
 
 export const zAnonimizarClienteInput = z.object({
   id: z.number().int().positive(),

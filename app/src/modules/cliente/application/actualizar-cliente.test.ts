@@ -129,6 +129,20 @@ describe("actualizarCliente", () => {
     expect(actualizarClienteEnTx).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["telefono", "ANONIMIZADO"],
+    ["telefono", " anonimizado  "],
+    ["direccion", "Anonimizadó"],
+  ] as const)(
+    "V2-1: the reserved placeholder in %s (%j) → VALIDATION_ERROR with zero writes",
+    async (campo, valor) => {
+      const result = await actualizarCliente(tx, ctx, { id: 5, version: 2, [campo]: valor });
+      expect(result.ok === false && result.code).toBe("VALIDATION_ERROR");
+      expect(actualizarClienteEnTx).not.toHaveBeenCalled();
+      expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
+    },
+  );
+
   it("CLIENTE-R5: enabling credit while stored fiscal ID is null → zero writes", async () => {
     (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(
       makeCliente({ identificacionFiscal: null }),

@@ -2,7 +2,9 @@ import {
   ANONIMIZADO_CAMPO,
   ANONIMIZADO_NOMBRE,
   MOTIVO_AUDITORIA_ANONIMIZACION,
+  coincideConfirmacionNombre,
   esAnonimizable,
+  esMarcadorAnonimizacion,
   estaAnonimizado,
   planificarAnonimizacion,
 } from "./anonimizacion";
@@ -53,5 +55,60 @@ describe("cliente/domain/anonimizacion (Ley 172-13)", () => {
     expect(estaAnonimizado({ ...base, activo: true })).toBe(false);
     expect(estaAnonimizado({ ...base, telefono: "809-555-0000" })).toBe(false);
     expect(estaAnonimizado({ ...base, direccion: "Av. 1" })).toBe(false);
+  });
+
+  it("V2-1: an ACTIVE row that holds the literal is NOT classified anonymized", () => {
+    expect(
+      estaAnonimizado({ activo: true, telefono: ANONIMIZADO_CAMPO, direccion: ANONIMIZADO_CAMPO }),
+    ).toBe(false);
+  });
+
+  describe("esMarcadorAnonimizacion (V2-1: reserved literal)", () => {
+    it.each(["ANONIMIZADO", "anonimizado", "  Anonimizado  ", "ANONIMIZADÓ", "anonimizadó\t"])(
+      "%j is the reserved placeholder",
+      (valor) => {
+        expect(esMarcadorAnonimizacion(valor)).toBe(true);
+      },
+    );
+    it.each(["809-555-0000", "Av. 1", "anonimizados", "no anonimizado", ""])(
+      "%j is an ordinary value",
+      (valor) => {
+        expect(esMarcadorAnonimizacion(valor)).toBe(false);
+      },
+    );
+  });
+
+  describe("coincideConfirmacionNombre (V2-6: typed confirmation)", () => {
+    it("matches case-insensitively", () => {
+      expect(coincideConfirmacionNombre("acme srl", "Acme SRL")).toBe(true);
+    });
+    it("matches accent-insensitively, in both directions", () => {
+      expect(coincideConfirmacionNombre("jose perez", "José Pérez")).toBe(true);
+      expect(coincideConfirmacionNombre("José Pérez", "jose perez")).toBe(true);
+    });
+    it("treats NFC and NFD forms as the same text", () => {
+      const nfd = "Jose\u0301 Pe\u0301rez";
+      const nfc = "José Pérez";
+      expect(coincideConfirmacionNombre(nfd, nfc)).toBe(true);
+      expect(coincideConfirmacionNombre(nfc, nfd)).toBe(true);
+    });
+    it("trims and collapses repeated whitespace", () => {
+      expect(coincideConfirmacionNombre("  Acme   SRL ", "Acme SRL")).toBe(true);
+      expect(coincideConfirmacionNombre("Acme SRL", "Acme    SRL")).toBe(true);
+    });
+    it("a name made only of accented letters still needs the right letters", () => {
+      expect(coincideConfirmacionNombre("aeiou", "áéíóú")).toBe(true);
+      expect(coincideConfirmacionNombre("aeiuo", "áéíóú")).toBe(false);
+    });
+    it("a different or partial name does not match", () => {
+      expect(coincideConfirmacionNombre("Acme", "Acme SRL")).toBe(false);
+      expect(coincideConfirmacionNombre("Acme SRL 2", "Acme SRL")).toBe(false);
+    });
+    it("empty or blank typed text never matches, even for a blank name", () => {
+      expect(coincideConfirmacionNombre("", "Acme SRL")).toBe(false);
+      expect(coincideConfirmacionNombre("   ", "Acme SRL")).toBe(false);
+      expect(coincideConfirmacionNombre("", "")).toBe(false);
+      expect(coincideConfirmacionNombre("  ", "  ")).toBe(false);
+    });
   });
 });
