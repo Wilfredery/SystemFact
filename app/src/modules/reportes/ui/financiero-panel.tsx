@@ -29,6 +29,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -55,8 +57,10 @@ export type PanelFinancieroProps =
 
 const TH = CLASE_TABLA_TH;
 const TH_R = CLASE_TABLA_TH_R;
+const TH_FIJA = CLASE_TABLA_PRIMERA_CELDA;
 const TD = CLASE_TABLA_TD;
 const TD_R = CLASE_TABLA_TD_R;
+const TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
 const CELDA = CLASE_TABLA_TR;
@@ -171,7 +175,8 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
       >
         <thead className={CLASE_TABLA_CABECERA}>
           <tr>
-            <th className={TH}>Factura</th>
+            {/* The invoice is the row identity, so it stays pinned (T2 step B). */}
+            <th className={`${TH} ${TH_FIJA}`}>Factura</th>
             <th className={TH}>Cliente</th>
             <th className={TH}>Vence (SD)</th>
             <th className={TH_R}>Días</th>
@@ -182,7 +187,7 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
         <tbody>
           {pagina.filas.map((f) => (
             <tr key={f.facturaId} className={CELDA}>
-              <td className={TD}>{f.facturaId}</td>
+              <td className={`${TD} ${TD_FIJA}`}>{f.facturaId}</td>
               <td className={TD}>{f.clienteId}</td>
               <td className={TD}>{f.vencimiento}</td>
               <td className={TD_R}>{formatearEntero(f.diasVencido)}</td>
@@ -208,7 +213,8 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
       >
         <thead className={CLASE_TABLA_CABECERA}>
           <tr>
-            <th className={TH}>Compra</th>
+            {/* The purchase is the row identity, so it stays pinned (T2 step B). */}
+            <th className={`${TH} ${TH_FIJA}`}>Compra</th>
             <th className={TH}>Proveedor</th>
             <th className={TH}>Sucursal</th>
             <th className={TH}>Fecha (SD)</th>
@@ -221,7 +227,7 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
         <tbody>
           {pagina.filas.map((f) => (
             <tr key={f.compraId} className={CELDA}>
-              <td className={TD}>{f.compraId}</td>
+              <td className={`${TD} ${TD_FIJA}`}>{f.compraId}</td>
               <td className={TD}>{f.proveedorNombre}</td>
               <td className={TD}>{f.sucursalNombre}</td>
               <td className={TD}>{f.fechaSD}</td>

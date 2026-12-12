@@ -1,3 +1,9 @@
+## [0.68.0](https://github.com/Wilfredery/SystemFact/compare/v0.67.0...v0.68.0) (2026-12-12)
+
+### Features
+
+* **ui:** table system step B — the pinned row-identity column (owner-approved artboard `design/table-ux/01-quiet-zebra.html`, "Vista estrecha"): on every list table the first identifying column (Nombre, Código, Correlativo, Fecha-Hora...) stays FIXED while the other columns scroll horizontally — the row identity never gets lost at the small/effective viewport (~1093px). Zebra and hover keep painting through the pin (`bg-inherit` over an opaque row base, probe-verified in Chromium); the pin is unconditional (the artboard pins in both its demos; CSS cannot detect overflow). Tables with no horizontal overflow (3-4 short columns) were deliberately skipped. `CLASE_TABLA_TR` gains an explicit opaque `bg-surface` base so the pinned cell never goes see-through. 16 tables across 12 screens; POS cart and print views still untouched; palette guards green.
+
 ## [0.67.0](https://github.com/Wilfredery/SystemFact/compare/v0.66.0...v0.67.0) (2026-12-12)
 
 ### Features

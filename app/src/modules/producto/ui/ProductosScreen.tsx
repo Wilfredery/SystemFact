@@ -27,6 +27,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -274,7 +276,8 @@ export function ProductosScreen({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className={CLASE_TABLA_TH}>Código</th>
+                {/* The product code is the row identity, so it stays pinned (T2 step B). */}
+                <th scope="col" className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Código</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Nombre</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Categoría</th>
                 <th scope="col" className={CLASE_TABLA_TH}>Und.</th>
@@ -293,7 +296,7 @@ export function ProductosScreen({
                   data-testid={`producto-fila-${p.id}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>{p.codigo}</td>
+                  <td className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} font-mono text-xs`}>{p.codigo}</td>
                   <td className={`${CLASE_TABLA_TD} font-medium text-ink`}>
                     {p.nombre}
                   </td>

@@ -33,6 +33,8 @@ import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TH,
   CLASE_TABLA_TR,
@@ -83,8 +85,14 @@ export function AuditTable({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                {CABECERA.map((c) => (
-                  <th key={c} scope="col" className={CLASE_TABLA_TH}>
+                {CABECERA.map((c, indice) => (
+                  <th
+                    key={c}
+                    scope="col"
+                    className={
+                      indice === 0 ? `${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}` : CLASE_TABLA_TH
+                    }
+                  >
                     {c}
                   </th>
                 ))}
@@ -99,7 +107,8 @@ export function AuditTable({
                     data-testid={`auditoria-fila-${f.id}`}
                     className={`${CLASE_TABLA_TR} align-top`}
                   >
-                    <td className={`${CLASE_TABLA_TD} whitespace-nowrap font-mono text-xs text-ink`}>
+                    {/* The timestamp is the row identity, so it stays pinned (T2 step B). */}
+                    <td className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} whitespace-nowrap font-mono text-xs text-ink`}>
                       {formatearFechaHoraSD(f.fechaHora)}
                     </td>
                     <td className={`${CLASE_TABLA_TD} text-ink`}>

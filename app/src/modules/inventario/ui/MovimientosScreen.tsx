@@ -35,6 +35,8 @@ import {
 } from "@/components/ui/table";
 import {
   CLASE_TABLA_CABECERA,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_REGION,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
@@ -232,7 +234,8 @@ export function MovimientosScreen({
           <Table containerClassName={CLASE_TABLA_REGION}>
             <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead scope="col" className={CLASE_TABLA_TH}>Fecha</TableHead>
+                {/* The movement timestamp is the row identity, so it stays pinned (T2 step B). */}
+                <TableHead scope="col" className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Fecha</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH}>Producto</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH}>Tipo</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH_R}>Cantidad movida</TableHead>
@@ -249,7 +252,7 @@ export function MovimientosScreen({
                   data-testid={`movimiento-fila-${m.id}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <TableCell className={`${CLASE_TABLA_TD} whitespace-nowrap tabular-nums`}>
+                  <TableCell className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} whitespace-nowrap tabular-nums`}>
                     {formatearFechaHoraSD(new Date(m.fecha))}
                   </TableCell>
                   <TableCell className={CLASE_TABLA_TD}>

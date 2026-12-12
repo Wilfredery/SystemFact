@@ -44,6 +44,8 @@ import {
 } from "@/components/ui/table";
 import {
   CLASE_TABLA_CABECERA,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_REGION,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
@@ -241,7 +243,8 @@ export function InventarioScreen({
           <Table containerClassName={CLASE_TABLA_REGION}>
             <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
-                <TableHead scope="col" className={CLASE_TABLA_TH}>Código</TableHead>
+                {/* The product code is the row identity, so it stays pinned (T2 step B). */}
+                <TableHead scope="col" className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Código</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH}>Nombre</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH}>Categoría</TableHead>
                 <TableHead scope="col" className={CLASE_TABLA_TH}>Und.</TableHead>
@@ -262,7 +265,7 @@ export function InventarioScreen({
                   data-testid={`inventario-fila-${p.productoId}`}
                   className={CLASE_TABLA_TR}
                 >
-                  <TableCell className={`${CLASE_TABLA_TD} font-mono text-xs`}>
+                  <TableCell className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO} font-mono text-xs`}>
                     {p.codigo}
                   </TableCell>
                   <TableCell className={`${CLASE_TABLA_TD} font-medium text-ink`}>

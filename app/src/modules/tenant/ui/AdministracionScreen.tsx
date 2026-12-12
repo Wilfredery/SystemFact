@@ -81,6 +81,8 @@ import {
   CLASE_TABLA as CLASE_TABLA_BASE,
   CLASE_TABLA_CABECERA,
   CLASE_TABLA_CONTENEDOR,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
@@ -151,6 +153,11 @@ const CLASE_TH = CLASE_TABLA_TH;
 const CLASE_TH_R = CLASE_TABLA_TH_R;
 const CLASE_TD = CLASE_TABLA_TD;
 const CLASE_TD_R = CLASE_TABLA_TD_R;
+// Pinned row identity (T2 step B): only the tables whose FIRST column is the row
+// identity opt in — usuarios, sucursales. The micro-tables below (roles, empresa,
+// retenciones, ITBIS, NCF) have no horizontal overflow to justify a pin.
+const CLASE_TH_FIJA = CLASE_TABLA_PRIMERA_CELDA;
+const CLASE_TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const CLASE_FILA = CLASE_TABLA_TR;
 const CLASE_ALERTA =
   "rounded-md bg-danger/10 px-4 py-2 text-sm text-danger";
@@ -751,7 +758,7 @@ function TablaUsuarios({
           <table className={CLASE_TABLA_BASE}>
             <thead className={CLASE_CABECERA}>
               <tr>
-                <th scope="col" className={CLASE_TH}>Usuario</th>
+                <th scope="col" className={`${CLASE_TH} ${CLASE_TH_FIJA}`}>Usuario</th>
                 <th scope="col" className={CLASE_TH}>Nombre</th>
                 <th scope="col" className={CLASE_TH}>Roles</th>
                 <th scope="col" className={CLASE_TH}>Empresa/Sucursal</th>
@@ -766,7 +773,7 @@ function TablaUsuarios({
                   data-testid={`usuario-fila-${u.id}`}
                   className={CLASE_FILA}
                 >
-                  <td className={`${CLASE_TD} font-mono text-xs`}>{u.nombreUsuario}</td>
+                  <td className={`${CLASE_TD} ${CLASE_TD_FIJA} font-mono text-xs`}>{u.nombreUsuario}</td>
                   <td className={`${CLASE_TD} font-medium text-ink`}>{u.nombre}</td>
                   <td className={CLASE_TD}>{u.roles.join(" · ")}</td>
                   <td className={CLASE_TD}>{`${u.empresaNombre} / ${u.sucursalNombre}`}</td>
@@ -1009,7 +1016,7 @@ function TablaSucursales({
         <table className={CLASE_TABLA_BASE}>
           <thead className={CLASE_CABECERA}>
             <tr>
-              <th scope="col" className={CLASE_TH}>Nombre</th>
+              <th scope="col" className={`${CLASE_TH} ${CLASE_TH_FIJA}`}>Nombre</th>
               <th scope="col" className={CLASE_TH}>Dirección</th>
               <th scope="col" className={CLASE_TH}>Teléfono</th>
               <th scope="col" className={CLASE_TH}>Estado</th>
@@ -1023,7 +1030,7 @@ function TablaSucursales({
                 data-testid={`sucursal-fila-${s.id}`}
                 className={CLASE_FILA}
               >
-                <td className={`${CLASE_TD} font-medium text-ink`}>{s.nombre}</td>
+                <td className={`${CLASE_TD} ${CLASE_TD_FIJA} font-medium text-ink`}>{s.nombre}</td>
                 <td className={CLASE_TD}>{s.direccion}</td>
                 <td className={CLASE_TD}>{s.telefono}</td>
                 <td className={CLASE_TD}>

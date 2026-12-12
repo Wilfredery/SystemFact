@@ -47,12 +47,50 @@ export const CLASE_TABLA_TH_R = `${CLASE_TABLA_TH} text-right tabular-nums`;
  * artboard's `nth-child(even)` tint) and hover confirms the row under the
  * pointer; `focus-within` gives the row's controls a visible ring without
  * displacing the text.
+ *
+ * `bg-surface` is an EXPLICIT opaque base, not a visual change (the region is
+ * already on the surface token): it gives the pinned first cell something to
+ * inherit. Without it an odd row would be transparent and the columns scrolled
+ * underneath would show through `CLASE_TABLA_PRIMERA_CELDA_CUERPO`.
  */
 export const CLASE_TABLA_TR =
-  "even:bg-surface-muted hover:bg-surface-raised focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-link";
+  "bg-surface even:bg-surface-muted hover:bg-surface-raised focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-link";
 
 /** Body cell. */
 export const CLASE_TABLA_TD = "px-4 py-2 align-middle border-b border-line";
 
 /** Body cell for a numeric column. */
 export const CLASE_TABLA_TD_R = `${CLASE_TABLA_TD} text-right tabular-nums`;
+
+/**
+ * Pinned row-identity column, HEADER cell — STEP B of T2 (odd/tasks/table-ux.md),
+ * artboard `design/table-ux/01-quiet-zebra.html` section "Vista estrecha".
+ *
+ * The FIRST column stays put while the remaining columns scroll horizontally, so
+ * the row never loses its identity on the small/effective viewports (the owner's
+ * ≈1093px, which is ABOVE the `lg` breakpoint — a `max-lg:` gate would miss it).
+ *
+ * No viewport gate: the artboard applies `.stickycol` in the WIDE table too, and
+ * with no horizontal overflow `sticky left-0` is a layout no-op. Pinning is
+ * unconditional so 1366/1920 keep the same columns as before.
+ *
+ * `bg-surface` is opaque on purpose: the header scrolls over the body cells, and
+ * a translucent corner would show the columns passing underneath. The inset
+ * hairline (a runtime token, drawn as a box-shadow so it travels with the cell
+ * instead of depending on collapsed-border painting) replaces the artboard's
+ * `box-shadow: inset -1px 0 0 var(--line)`.
+ */
+export const CLASE_TABLA_PRIMERA_CELDA =
+  "sticky left-0 z-[5] bg-surface shadow-[inset_-1px_0_0_var(--line)]";
+
+/**
+ * Pinned row-identity column, BODY cell.
+ *
+ * `bg-inherit` resolves to the PARENT ROW's computed `background-color`, which is
+ * exactly how the artboard does it (`.stickycol { background: inherit; }`): the
+ * cell tracks `even:bg-surface-muted` and `hover:bg-surface-raised` of
+ * `CLASE_TABLA_TR` without re-declaring them, and it stays opaque because the row
+ * now carries an explicit `bg-surface`.
+ */
+export const CLASE_TABLA_PRIMERA_CELDA_CUERPO =
+  "sticky left-0 z-[5] bg-inherit shadow-[inset_-1px_0_0_var(--line)]";

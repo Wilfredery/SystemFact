@@ -28,6 +28,8 @@ import { formatearMonto } from "@/shared/ui/format";
 import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
+  CLASE_TABLA_PRIMERA_CELDA,
+  CLASE_TABLA_PRIMERA_CELDA_CUERPO,
   CLASE_TABLA_REGION,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
@@ -38,8 +40,10 @@ import {
 
 const TH = CLASE_TABLA_TH;
 const TH_R = CLASE_TABLA_TH_R;
+const TH_FIJA = CLASE_TABLA_PRIMERA_CELDA;
 const TD = CLASE_TABLA_TD;
 const TD_R = CLASE_TABLA_TD_R;
+const TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
 const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
@@ -106,7 +110,8 @@ export function PanelRentabilidad({
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
-                <th scope="col" className={TH}>Producto</th>
+                {/* The product is the row identity, so it stays pinned (T2 step B). */}
+                <th scope="col" className={`${TH} ${TH_FIJA}`}>Producto</th>
                 <th scope="col" className={TH_R}>P. costo</th>
                 <th scope="col" className={TH_R}>P. salida</th>
                 <th scope="col" className={TH_R}>Cant. vendida</th>
@@ -120,7 +125,7 @@ export function PanelRentabilidad({
             <tbody>
               {pagina.filas.map((f) => (
                 <tr key={f.productoId} className={CLASE_TABLA_TR}>
-                  <td className={TD}>{f.nombre}</td>
+                  <td className={`${TD} ${TD_FIJA}`}>{f.nombre}</td>
                   <td className={TD_R}>{formatearMonto(f.precioCosto)}</td>
                   <td className={TD_R}>{formatearMonto(f.precioSalida)}</td>
                   <td className={TD_R}>{formatearCantidad(f.unidadesVendidas)}</td>
