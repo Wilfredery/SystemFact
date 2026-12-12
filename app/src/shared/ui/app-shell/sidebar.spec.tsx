@@ -172,6 +172,11 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     // gated on data-open, so it applies ONLY while expanded), and the active
     // item auto-scrolls into view so the highlight is always reachable.
     expect(nav.className).toContain("md:data-[open=true]:overflow-y-auto");
+    // The scroll stays, the VISIBLE bar does not (owner question 2026-12-12):
+    // the bar inside the narrow rail is noise — wheel/trackpad scroll with the
+    // bar hidden (VS Code/Slack pattern), the cut-off tail item signals more.
+    expect(nav.className).toContain("[scrollbar-width:none]");
+    expect(nav.className).toContain("[&::-webkit-scrollbar]:hidden");
     fireEvent.mouseEnter(nav);
     expect(nav).toHaveAttribute("data-open", "true");
   });
