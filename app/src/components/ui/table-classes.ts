@@ -3,37 +3,41 @@
  * approved artboard `design/table-ux/01-quiet-zebra.html`).
  *
  * ONE recipe for every list table so the screens stop copy-pasting their own
- * header/row recipe and drift apart: the table sits in a region that scrolls
- * INTERNALLY (horizontal for the small/effective viewports, vertical under a
- * viewport-capped height) with a sticky header, zebra striping plus hover
- * confirmation, and the alignment discipline (numbers right + tabular, text
- * left, actions right).
+ * header/row recipe and drift apart: the table sits in a region that handles
+ * HORIZONTAL overflow (small/effective viewports, pinned identity column)
+ * while the table sizes NATURALLY to its content — the page is the single
+ * vertical scrollbar (owner correction 2026-12-12: the internal vertical cap
+ * put a second scrollbar on nearly every list and was retired). Zebra striping
+ * plus hover confirmation and the alignment discipline (numbers right +
+ * tabular, text left, actions right) stay.
  *
  * Token classes only: no raw Tailwind palette, no arbitrary color, no `dark:`
  * variant (the F0 system is light-only; `src/shared/ui/__tests__/palette-global.spec.ts`).
  */
 
 /**
- * The scroll region around a table: `overflow-y-auto` under a viewport cap is
- * what makes the sticky header stick, and it also sidesteps the role-dependent
- * application header height (no per-role top offset is needed).
+ * The scroll region around a table. OWNER CORRECTION (2026-12-12): the vertical
+ * cap is RETIRED — with 25 rows per page the viewport cap put a second (table)
+ * scrollbar on nearly every list at the owner's screen heights, competing with
+ * the page scrollbar. Tables size naturally again: the page is the single
+ * vertical scroll context at every screen size; this region only handles
+ * HORIZONTAL overflow (with the pinned identity column from step B).
  */
 export const CLASE_TABLA_CONTENEDOR =
-  "relative w-full overflow-x-auto overflow-y-auto max-h-[calc(100vh-11rem)] rounded-lg border border-line bg-surface";
+  "relative w-full overflow-x-auto rounded-lg border border-line bg-surface";
 
 /**
  * The scroll region WITHOUT the frame — for screens that already draw the
- * border/background themselves (`overflow-x-auto rounded-lg border border-line`)
- * and only need the internal scrolling behaviour.
+ * border/background themselves and only need the horizontal overflow handling.
  */
-export const CLASE_TABLA_REGION =
-  "relative w-full overflow-x-auto overflow-y-auto max-h-[calc(100vh-11rem)]";
+export const CLASE_TABLA_REGION = "relative w-full overflow-x-auto";
 
 /** The table itself; the `w-full text-left text-sm` base keeps the fluid pins. */
 export const CLASE_TABLA = "w-full text-left text-sm border-collapse";
 
-/** The header stays visible while the region scrolls. */
-export const CLASE_TABLA_CABECERA = "sticky top-0 z-10 bg-surface";
+/** The header band: opaque over the table frame. NOT sticky — stickiness
+ *  required the retired internal vertical scroll (owner correction above). */
+export const CLASE_TABLA_CABECERA = "bg-surface";
 
 /** Header cell: small uppercase muted label over a 2px hairline. */
 export const CLASE_TABLA_TH =

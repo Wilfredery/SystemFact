@@ -1,3 +1,9 @@
+## [0.68.1](https://github.com/Wilfredery/SystemFact/compare/v0.68.0...v0.68.1) (2026-12-12)
+
+### Bug Fixes
+
+* **ui:** tables size naturally again — the table-level vertical cap is retired (owner report: every list grew a second scrollbar that competed with the page scrollbar at common screen heights). The page is the single vertical scroll context at every size; horizontal overflow handling and the pinned identity column stay; the sticky header retires with the cap (stickiness required that internal scroll). Zebra, hover, alignment discipline and the pinned column are unchanged.
+
 ## [0.68.0](https://github.com/Wilfredery/SystemFact/compare/v0.67.0...v0.68.0) (2026-12-12)
 
 ### Features

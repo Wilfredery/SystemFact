@@ -44,7 +44,26 @@ option that has best view for the users"; process chosen: "Design-first (canvas)
   "Cargando factura…" forever and a slow mount fetch could overwrite a post-payment saldo.
   Fixed RED→GREEN (cobros-ui.spec.tsx): ultimaSolicitud guard + CONEXION_FALLIDA catch,
   mirroring CxcBoardScreen; shared transport message neutralized ("la información").
-  Full lane re-run: 3632 tests green]
+  Full lane re-run: 3632 tests green.
+- L5 (2026-12-12): STEP B DEPLOYED AND VERIFIED. PR #355 CI 12/12 → owner approved
+  (merge+deploy chain) → squash-merged as master ad8f3a7 (v0.68.0) → master CI green →
+  check:legal-entity 4/4 → vercel deploy --prod live → prod smoke 12 passed / 0 failed /
+  0 skipped (47.2s, run 48938359113) → demo lane run 48938546167 5/5 (CSP walk 22 pages
+  clean, 0 skipped) → DB counters B01 53 (47 left), B02 159 (41 left), B04 246,
+  vigencia 2027-12-31. TABLE FEATURE DELIVERED end to end; remaining: owner visual check
+  at 1366/1920 (T7) — tables, buttons, sidebar, POS included.
+- L6 (2026-12-12): OWNER CORRECTION after seeing it live: "each one has scroll bar and
+  doesnt looks good... tables looks completely depends of the screen sizes". Parent's
+  judgment accepted by the owner's directive: the internal vertical cap is RETIRED —
+  with 25 rows/page it put a second (table) scrollbar on nearly every list at the
+  owner's screen heights, competing with the page scrollbar. Tables size naturally
+  again (page = the single vertical scroll context); horizontal overflow handling and
+  the pinned identity column (step B) stay; the sticky header is retired with the cap
+  (stickiness required that internal scroll — the honest trade). RED→GREEN in
+  table-classes.spec.ts (3 assertions rewritten to natural-height expectations + POS
+  cart natural-height pin); full lane 3632 tests, tsc clean, lint 0 errors. Local E2E
+  not run on this machine (local Supabase stack not provisioned) — the PR's CI lane
+  runs the full E2E suite against the runner as usual.
 - T3 (S5) Focused tests + full unit lane + palette guards per PR; version bump. [pending]
 - T4 (S5) Deploy approval request, prod smoke counts, owner visual check. [pending]
 
