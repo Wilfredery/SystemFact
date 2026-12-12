@@ -30,9 +30,15 @@ const CLASE_TITULO = "text-sm font-medium text-ink-muted";
 const CLASE_VALOR = "mt-1 text-2xl font-semibold text-ink";
 const CLASE_SUB = "mt-1 text-xs text-ink-muted";
 
+// Fluid KPI reflow (owner request 2026-12-12): the tiles flow in ONE grid so
+// "Inventario valorizado" always sits beside "CxC — saldo pendiente" (2-col rows
+// at sm/lg — the owner's effective viewport and the 1366 laptop), the four tiles
+// share a single line at xl, and the top-products table participates in the same
+// grid (3/4 width beside the link at xl, full width at sm/lg where a 3-column
+// table needs the room) instead of being pinned full-width.
 export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {vista.ventasDia !== null && (
         <section className={CLASE_TILE} aria-label="Ventas del día">
           <p className={CLASE_TITULO}>Ventas del día</p>
@@ -77,7 +83,7 @@ export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
 
       {vista.topVendedores !== null && (
         <section
-          className={`${CLASE_TILE} sm:col-span-2 lg:col-span-3`}
+          className={`${CLASE_TILE} sm:col-span-2 xl:col-span-3`}
           aria-label="Productos más vendidos"
         >
           <p className={CLASE_TITULO}>Productos más vendidos (mes)</p>
@@ -112,7 +118,7 @@ export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
         </section>
       )}
 
-      <div className="sm:col-span-2 lg:col-span-3">
+      <div className="sm:col-span-2 xl:col-span-1 flex items-center">
         <Link
           href="/reportes"
           className="inline-flex items-center justify-center rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink transition hover:bg-surface-muted"

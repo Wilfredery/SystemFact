@@ -1,3 +1,10 @@
+## [0.68.3](https://github.com/Wilfredery/SystemFact/compare/v0.68.2...v0.68.3) (2026-12-12)
+
+### Bug Fixes
+
+* **dashboard:** the KPI grid reflows with the viewport — "Inventario valorizado" now sits beside "CxC — saldo pendiente" at the 2-column rows (sm/lg, the owner's effective ≈1093px viewport and the 1366 laptop) and all four tiles share one line at xl; "Productos más vendidos (mes)" joins the same grid (¾ width beside the "Ir a Reportes" button at xl, full width at sm/lg) instead of being pinned full-width. Verified in-browser with computed styles at 1093×600, 1366×768 and 1920×1080.
+* **venta:** the POS numeric keypad gets a live display — it shows the active target (quantity / unit price / money received, with the product name) and its current value on every keystroke, and with an empty cart it states "no target — add a product to the cart first" instead of silently doing nothing. The unit-price cell now also shows the keypad-target marker (quantity already had it). Keypad composition into the cart model and the preview recompute are unchanged (R-V23).
+
 ## [0.68.2](https://github.com/Wilfredery/SystemFact/compare/v0.68.1...v0.68.2) (2026-12-12)
 
 ### Bug Fixes

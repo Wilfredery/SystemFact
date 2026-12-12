@@ -135,6 +135,32 @@ export function PosScreen({
         ? { campo: "cantidad" as const, productoId: lineas[0].productoId }
         : null)
     : keypadObjetivo;
+  // Keypad display (owner report 2026-12-12): the shared keypad had NO visible
+  // surface of its own — a keypress landed silently inside a cart input, and
+  // with an empty cart (targetKey null) keys did nothing with zero feedback.
+  // The display states the active target and its live value on every render.
+  type ObjetivoDisplay =
+    | { estado: "sin-destino" }
+    | { estado: "activo"; etiqueta: string; valor: string };
+  const objetivoDisplay: ObjetivoDisplay = (() => {
+    if (targetKey === null) return { estado: "sin-destino" };
+    if (targetKey.campo === "vuelto") {
+      return {
+        estado: "activo",
+        etiqueta: "Money received",
+        valor: dineroRecibido,
+      };
+    }
+    const linea = lineas.find((l) => l.productoId === targetKey.productoId);
+    return {
+      estado: "activo",
+      etiqueta:
+        targetKey.campo === "cantidad"
+          ? `Quantity — ${linea?.nombre ?? `#${targetKey.productoId}`}`
+          : `Unit price — ${linea?.nombre ?? `#${targetKey.productoId}`}`,
+      valor: linea?.[targetKey.campo] ?? "",
+    };
+  })();
   function aplicarTecla(tecla: TeclaNumerica): void {
     if (targetKey === null) return;
     if (targetKey.campo === "vuelto") {
@@ -576,7 +602,31 @@ export function PosScreen({
         >
           {/* One keypad instance (D4): target picked by input focus or the
               visible row affordance inside CartTable; edits recompose the value
-              with the same regexes the domain validates, re-running the preview. */}
+              with the same regexes the domain validates, re-running the preview.
+              The display above the keys mirrors the active target and value —
+              a keypress is never silent (owner report 2026-12-12). */}
+          {/* No role="status": the screen keeps ONE live region (the action
+              message) — the display is visual feedback, not announcements. */}
+          <div
+            data-testid="pos-keypad-display"
+            aria-label="Keypad display"
+            className="rounded-lg border border-line bg-surface-muted px-4 py-3"
+          >
+            {objetivoDisplay.estado === "sin-destino" ? (
+              <p className="text-xs text-ink-muted">
+                The keypad has no target — add a product to the cart first.
+              </p>
+            ) : (
+              <>
+                <p className="text-xs font-medium text-ink-muted">
+                  {objetivoDisplay.etiqueta}
+                </p>
+                <p className="mt-1 text-right text-2xl font-semibold tabular-nums text-ink">
+                  {objetivoDisplay.valor === "" ? "—" : objetivoDisplay.valor}
+                </p>
+              </>
+            )}
+          </div>
           <NumericKeypad onTecla={aplicarTecla} />
         </div>
       </div>
