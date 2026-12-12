@@ -1,3 +1,9 @@
+## [0.68.2](https://github.com/Wilfredery/SystemFact/compare/v0.68.1...v0.68.2) (2026-12-12)
+
+### Bug Fixes
+
+* **ui:** the expanded sidebar keeps its scroll but no longer shows the scrollbar (owner question: "is it necessary that the scrollbar appears in the sidebar?"). The scroll itself is necessary — 12 items do not fit the short effective viewport, and without it the tail items are unreachable (the v0.63.2 bug) — but the visible bar inside the narrow rail is noise: hidden via scrollbar-width/-ms-overflow-style/webkit rules (VS Code/Slack pattern); wheel and trackpad scrolling, the cut-off tail item and the active-item auto-scroll all still communicate the overflow.
+
 ## [0.68.1](https://github.com/Wilfredery/SystemFact/compare/v0.68.0...v0.68.1) (2026-12-12)
 
 ### Bug Fixes

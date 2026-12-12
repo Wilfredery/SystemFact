@@ -85,3 +85,10 @@ hover-expand overlay. Design-first: artboards approved by the owner before code.
   keypad+cash block beside totals at xl+. Cobros tables: table-fixed full-width
   at lg+. Sidebar: 64px icon rail, hover overlay 240px (JS + :hover fallback),
   focus-visible + Escape close, aria-expanded, main untouched.
+- L8 (2026-12-12): owner asked whether the sidebar scrollbar is necessary. Answer: the
+  SCROLL is (12 items ≈530px vs ≈600px effective height — without it the tail items are
+  unreachable, the v0.63.2 bug), the VISIBLE BAR is not. The expanded overlay now hides
+  the scrollbar while keeping wheel/trackpad scrolling (VS Code/Slack pattern):
+  `[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden` on the
+  nav (harmless while collapsed: overflow-hidden). RED→GREEN in sidebar.spec.tsx; full
+  lane 3632 tests; tsc clean; lint 0 errors. PR shipped as v0.68.2.
