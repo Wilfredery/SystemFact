@@ -15,6 +15,7 @@
  * tenant/role scope and maps a missing/foreign number to `PAGO_NO_ENCONTRADO`.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { consultarReciboAction } from "@/modules/cobros/http/actions";
@@ -77,7 +78,7 @@ export function ReciboReprintScreen({ correlativo }: { readonly correlativo: num
             if (typeof window !== "undefined") window.print();
           }}
           aria-label="Imprimir recibo"
-          className="rounded bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg"
+          className={buttonVariants({ variant: "default" })}
         >
           Imprimir
         </button>

@@ -105,3 +105,17 @@ body {
   color: var(--ink);
   font-family: var(--font-source-sans), sans-serif;
 }
+
+/* Tailwind 4 preflight no longer gives buttons a pointer cursor (ux-buttons S1).
+   Base layer: any utility class (e.g. cursor-default) still overrides it. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}

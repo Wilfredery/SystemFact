@@ -14,6 +14,7 @@
  * dark-mode overrides).
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listarMovimientosInventarioAction } from "@/modules/inventario/http/actions";
 import type { ListarMovimientosOutput } from "@/modules/inventario/application/listar-movimientos-inventario";
@@ -213,7 +214,7 @@ export function MovimientosScreen({
             type="button"
             aria-label="Quitar filtro de producto"
             onClick={() => void consultar({ ...filtros, productoCodigo: "" }, 1)}
-            className="inline-flex min-h-9 min-w-9 items-center justify-center rounded-md border border-line text-ink hover:bg-surface-muted"
+            className={buttonVariants({ variant: "outline", size: "icon" })}
           >
             <span aria-hidden="true">✕</span>
           </button>

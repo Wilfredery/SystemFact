@@ -177,7 +177,8 @@ describe("Board 09 S4/S6 — filters", () => {
       screen.getByLabelText("Hasta"),
       screen.getByLabelText("Texto libre"),
     ]) {
-      expect(el.className).toContain("min-h-11");
+      // 44px floor: either a min-h-11 control or the shared Button primitive (h-11).
+      expect(el.className).toMatch(/(^|\s)(min-)?h-11(\s|$)/);
     }
   });
 

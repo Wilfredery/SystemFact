@@ -21,6 +21,7 @@
  * purchase DOMAIN calculators (`compra-form-utils`), never by float math.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useEffect, useRef, useState } from "react";
 import { formatInTimeZone } from "date-fns-tz";
 import {
@@ -567,7 +568,7 @@ export function CompraFormulario({
                         aria-label={`Quitar línea ${numero}`}
                         onClick={() => quitarLinea(linea.clave)}
                         onFocus={cerrarTeclado}
-                        className="min-h-8 rounded-md border border-line px-2 text-sm"
+                        className={buttonVariants({ variant: "outline", size: "icon" })}
                       >
                         ✕
                       </button>
@@ -760,7 +761,7 @@ function BuscadorProducto({
                   setTexto("");
                   setResultados([]);
                 }}
-                className="w-full rounded-md border border-line px-3 py-1 text-left text-sm"
+                className="min-h-11 w-full rounded-md border border-line px-3 py-1 text-left text-sm text-ink outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50"
               >
                 {nombreProducto(p)}
               </button>

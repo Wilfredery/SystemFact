@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonVariants } from "@/components/ui/button";
 import "./globals.css";
 
 /**
@@ -32,7 +33,7 @@ export default function GlobalError({
           <button
             type="button"
             onClick={reset}
-            className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg"
+            className={buttonVariants({ variant: "default" })}
           >
             Intentar de nuevo
           </button>

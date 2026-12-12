@@ -18,6 +18,7 @@
  * money.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Decimal } from "decimal.js";
@@ -154,7 +155,7 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
                         }
                         aria-label={`Cobrar factura ${f.facturaId}`}
                         aria-haspopup="dialog"
-                        className="shrink-0 rounded border border-line px-2 py-1 text-xs font-medium text-ink hover:bg-surface-muted"
+                        className={buttonVariants({ variant: "outline", size: "sm" })}
                       >
                         Cobrar
                       </button>

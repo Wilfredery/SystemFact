@@ -24,6 +24,7 @@
  * rows (the `ultimaSolicitud` stale guard, same rule as Compras).
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -137,13 +138,10 @@ const MENSAJE_FALLO_SUCURSALES = "No se pudieron cargar las sucursales. Intente 
 
 const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
-const CLASE_BOTON =
-  "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
+const CLASE_BOTON = buttonVariants({ variant: "outline" });
 // Semantic action colors (odd/tasks/button-color-semantics.md S6).
-const CLASE_BOTON_PRIMARIO =
-  "min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40";
-const CLASE_BOTON_PELIGROSO =
-  "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
+const CLASE_BOTON_PRIMARIO = buttonVariants({ variant: "default" });
+const CLASE_BOTON_PELIGROSO = buttonVariants({ variant: "destructive-outline" });
 // Table UX — quiet zebra (odd/tasks/table-ux.md T2): the wrapper, the sticky
 // header and the cell/row family all come from the ONE shared recipe, so the
 // seven tables of this screen cannot drift apart again.
