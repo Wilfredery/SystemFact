@@ -1,3 +1,10 @@
+## [0.63.1](https://github.com/Wilfredery/SystemFact/compare/v0.63.0...v0.63.1) (2026-12-11)
+
+### Bug Fixes
+
+* **ui:** the expanded sidebar overlay clipped items 7-12 (Proveedores→Auditoria) on short-content pages — the shell's min-h-full resolved against an auto-height body and never stretched (owner report with screenshot: proveedores/clientes/productos/inventario/administracion). The shell now fills the viewport (min-h-screen); measured on a prod build: nav 707px at 1366x768, all 12 items visible on hover.
+* **ui:** the streaming fallback ((app)/loading.tsx) was a bare "Cargando…" text flash on every navigation — it is now a layout-shaped skeleton (heading + KPI strip + table rows) matching the common page anatomy, with a motion-safe pulse (prefers-reduced-motion users get a static skeleton) and a screen-reader label.
+
 ## [0.63.0](https://github.com/Wilfredery/SystemFact/compare/v0.62.0...v0.63.0) (2026-12-11)
 
 ### Features
