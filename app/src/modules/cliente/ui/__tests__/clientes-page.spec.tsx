@@ -69,6 +69,7 @@ const mockContexto = jest.mocked(getCurrentTenantContext);
 
 const ACME: ClienteDto = {
   id: 4,
+  anonimizado: false,
   nombre: "Acme SRL",
   telefono: "809-555-0000",
   direccion: "Av. 1",

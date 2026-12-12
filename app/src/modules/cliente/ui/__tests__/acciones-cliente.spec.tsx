@@ -17,21 +17,28 @@ jest.mock("@floating-ui/dom", () => ({
 
 afterEach(cleanup);
 
-function montar(activo = true) {
+function montar(
+  activo = true,
+  extra: { anonimizado?: boolean; esConsumidorFinal?: boolean } = {},
+) {
   const onEditar = jest.fn();
   const onDesactivar = jest.fn();
   const onAnonimizar = jest.fn();
+  const onReactivar = jest.fn();
   render(
     <AccionesCliente
       nombre="Acme SRL"
       activo={activo}
+      anonimizado={extra.anonimizado ?? false}
+      esConsumidorFinal={extra.esConsumidorFinal ?? false}
       clienteId={4}
       onEditar={onEditar}
       onDesactivar={onDesactivar}
       onAnonimizar={onAnonimizar}
+      onReactivar={onReactivar}
     />,
   );
-  return { onEditar, onDesactivar, onAnonimizar };
+  return { onEditar, onDesactivar, onAnonimizar, onReactivar };
 }
 
 const disparador = () => screen.getByRole("button", { name: "Más acciones de Acme SRL" });
@@ -85,8 +92,49 @@ describe("AccionesCliente", () => {
     expect(screen.queryByRole("menuitem", { name: "Desactivar" })).toBeNull();
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
       "Exportar datos",
+      "Reactivar",
       "Anonimizar",
     ]);
+  });
+
+  it("an anonymized client offers only Exportar datos (no Reactivar, no Anonimizar)", async () => {
+    montar(false, { anonimizado: true });
+    await abrirConClic();
+    expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
+      "Exportar datos",
+    ]);
+  });
+
+  it("an inactive Consumidor Final never offers Reactivar", async () => {
+    montar(false, { esConsumidorFinal: true });
+    await abrirConClic();
+    expect(screen.queryByRole("menuitem", { name: "Reactivar" })).toBeNull();
+  });
+
+  it("an active client never offers Reactivar", async () => {
+    montar(true);
+    await abrirConClic();
+    expect(screen.queryByRole("menuitem", { name: "Reactivar" })).toBeNull();
+  });
+
+  it("Reactivar calls only its callback and closes the menu", async () => {
+    const cb = montar(false);
+    await abrirConClic();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Reactivar" }));
+    });
+    expect(cb.onReactivar).toHaveBeenCalledTimes(1);
+    expect(cb.onAnonimizar).not.toHaveBeenCalled();
+    expect(cb.onDesactivar).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("Anonimizar stays last and destructive when Reactivar is present", async () => {
+    montar(false);
+    await abrirConClic();
+    const items = screen.getAllByRole("menuitem");
+    expect(items[items.length - 1]).toHaveTextContent("Anonimizar");
+    expect(items[items.length - 1].className).toContain("text-danger");
   });
 
   it("Desactivar calls only its callback and closes the menu", async () => {

@@ -3,7 +3,8 @@
 /**
  * Row actions of a client (owner S3): a joined split button. The main control is
  * `Editar`; the chevron opens a menu with Exportar datos, Desactivar (only for
- * active clients) and, last and in red, Anonimizar. The menu never acts on its
+ * active clients), Reactivar (only for inactive, non-anonymized, non-Consumidor
+ * Final clients) and, last and in red, Anonimizar (hidden once anonymized). The menu never acts on its
  * own: Desactivar and Anonimizar only call the callbacks that open the existing
  * confirmation dialogs, and the server re-checks the role on every action.
  */
@@ -22,16 +23,22 @@ import {
 export function AccionesCliente({
   nombre,
   activo,
+  anonimizado,
+  esConsumidorFinal,
   clienteId,
   onEditar,
   onDesactivar,
+  onReactivar,
   onAnonimizar,
 }: {
   readonly nombre: string;
   readonly activo: boolean;
+  readonly anonimizado: boolean;
+  readonly esConsumidorFinal: boolean;
   readonly clienteId: number;
   readonly onEditar: () => void;
   readonly onDesactivar: () => void;
+  readonly onReactivar: () => void;
   readonly onAnonimizar: () => void;
 }) {
   return (
@@ -62,10 +69,17 @@ export function AccionesCliente({
           {activo && (
             <DropdownMenuItem onClick={onDesactivar}>Desactivar</DropdownMenuItem>
           )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={onAnonimizar}>
-            Anonimizar
-          </DropdownMenuItem>
+          {!activo && !anonimizado && !esConsumidorFinal && (
+            <DropdownMenuItem onClick={onReactivar}>Reactivar</DropdownMenuItem>
+          )}
+          {!anonimizado && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={onAnonimizar}>
+                Anonimizar
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

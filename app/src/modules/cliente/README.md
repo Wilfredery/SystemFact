@@ -10,7 +10,7 @@ storage-only seams — no sale or CxC behavior lives here yet.
 
 | Layer | Path | Owns |
 |---|---|---|
-| `domain/` | `cliente.ts`, `anonimizacion.ts`, `errors.ts` | Pure entity + `TipoCliente`, fiscal-ID normalization, credit defaults (`0.00` / `30`) and limits (`≥0` / `>0`), the cross-field `validarReglasCredito` (credit ⇒ valid fiscal ID, R5), and the twelve-code error catalog with stable Spanish messages. No Prisma/Next/React/Supabase. |
+| `domain/` | `cliente.ts`, `anonimizacion.ts`, `errors.ts` | Pure entity + `TipoCliente`, fiscal-ID normalization, credit defaults (`0.00` / `30`) and limits (`≥0` / `>0`), the cross-field `validarReglasCredito` (credit ⇒ valid fiscal ID, R5), and the fourteen-code error catalog with stable Spanish messages. No Prisma/Next/React/Supabase. |
 | `application/` | `crear-cliente.ts`, `obtener-cliente.ts`, `listar-clientes.ts`, `actualizar-cliente.ts`, `desactivar-cliente.ts`, `anonimizar-cliente.ts`, `consumidor-final.ts` | Typed use cases (success/business-error): create (defaults + credit rule + duplicate probe, version 1), optimistic-lock update (credit rule on the *merged* effective state), detail, bounded paginated listing (25/cap 100, CF-excluded, name/fiscal-digit search), guarded soft deactivate (ventas probe + idempotency + CF-protection), and the reserved 5b `getOrCreateConsumidorFinalEnTx` seam (fetch→insert→catch→refetch). |
 | `infrastructure/` | `cliente-repository.ts` | Tenant-filtered Prisma only: active-only + CF-excluded `buildWhere`, active-only duplicate probe (P2002 → `CLIENTE_IDENTIFICACION_DUPLICADA`), optimistic `updateMany` (`{updated:false}` → `CONCURRENCIA_CONFLICTO`), idempotent soft-deactivate, real `Venta` `tieneVentasNoCanceladas` guard, in-transaction audit. Money crosses as `Decimal(12,2)` strings / `decimal.js` `Decimal`, never a float. |
 | `http/` | `validation.ts`, `actions.ts` | Zod transport shapes only (no fiscal/credit *format* logic) + thin Server Actions (tenant ctx → `withTenantTransaction` → role gate → use case → DTO). |
@@ -56,11 +56,12 @@ controls is never the security boundary.
 
 ## Error catalog (`domain/errors.ts`)
 
-Twelve stable codes, each with a frozen Spanish `messageFor` (no ad-hoc strings
+Fourteen stable codes, each with a frozen Spanish `messageFor` (no ad-hoc strings
 in adapters): `CLIENTE_IDENTIFICACION_DUPLICADA`, `IDENTIFICACION_FISCAL_INVALIDA`,
 `CLIENTE_NO_ENCONTRADO`, `CLIENTE_YA_INACTIVO`, `CLIENTE_TIENE_VENTAS`,
 `CONCURRENCIA_CONFLICTO`, `CREDITO_REQUIERE_FISCAL_IDENTIDAD`, `NO_AUTORIZADO`,
-`SESION_INVALIDA`, `VALIDATION_ERROR`, `CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO`, `CLIENTE_YA_ANONIMIZADO`.
+`SESION_INVALIDA`, `VALIDATION_ERROR`, `CLIENTE_CONSUMIDOR_FINAL_PROTEGIDO`, `CLIENTE_YA_ANONIMIZADO`, `CLIENTE_YA_ACTIVO` (idempotent reactivation),
+`CLIENTE_TIENE_SALDO_PENDIENTE` (anonymization refused while the client owes money).
 
 ## Consumidor Final provisioning
 
@@ -154,8 +155,42 @@ module and the sale-time client form write them).
 
 Audit: one `ACTUALIZAR` row with field NAMES only and the fixed reason
 `cliente.anonimizado.ley-172-13` (S3). Idempotency needs no migration: the
-placeholder state is the marker. UI: "Anonimizar" row button (managers) with a
-Spanish confirmation dialog that states what is erased and what is kept.
+placeholder state is the marker. UI: "Anonimizar" menu item (managers; hidden once
+the client is anonymized) with a Spanish confirmation dialog that states what is
+erased and what is kept.
+
+**Typed confirmation (PR4 V2-6).** The dialog has a text field and the confirm
+button stays disabled until the typed text names the client
+(`coincideConfirmacionNombre`: case, accents, NFC/NFD and extra spaces ignored;
+Enter submits only on a match; the text starts empty every time the dialog opens).
+This is a UX safeguard against a mis-click on an irreversible action, NOT a
+security control: the server action is unchanged and remains the authority.
+
+**Pending-balance guard (V2-7, owner decision 2026-12-12).** Anonymization is
+refused with `CLIENTE_TIENE_SALDO_PENDIENTE` while the client still owes money
+(derived balance, ADR-017, read through a narrow cobros port inside the
+transaction after the row lock). The dialog says so and shows the server message
+verbatim when it is refused.
+
+**Known limitation (L8).** RLS on `FACTURA`/`VENTA` filters by the acting branch,
+so the saldo guard (like the existing fiscal-document and active-sales probes) only
+sees documents of the branch of the acting admin. An admin of branch A1 could
+anonymize a client whose only unpaid invoice lives in branch A2. Same limit as
+before this PR (no worse); the fix needs an empresa-wide read (SECURITY DEFINER
+function, migration) and is scheduled as follow-up T5 / PR 5.
+
+## Reactivation (PR4 D1)
+
+`reactivarCliente` (action `reactivarClienteAction({ id, version })`, Administrador
+only, `withTenantTransaction`, subscription verified) turns a deactivated client
+back to `activo=true`. Refused: Consumidor Final, anonymized rows
+(`CLIENTE_YA_ANONIMIZADO`), a duplicate active RNC/cédula, credit rules broken by
+legacy data, a stale `version` (`CONCURRENCIA_CONFLICTO`). An already-active client
+returns `CLIENTE_YA_ACTIVO`, which the UI treats as success and refreshes. Credit
+settings are kept exactly as they were. Audit: one `ACTUALIZAR` row with reason
+`cliente.reactivado` and field names only (`{"activo":null}`), no PII.
+UI: "Reactivar" menu item only for inactive, non-anonymized, non-Consumidor-Final
+rows, opening a plain confirm dialog (name + RNC, no typing).
 
 
 ## Personal-data export (Ley 172-13 access right, data-lifecycle S5)

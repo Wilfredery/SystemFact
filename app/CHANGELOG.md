@@ -1,3 +1,13 @@
+## [0.71.0](https://github.com/Wilfredery/SystemFact/compare/v0.70.0...v0.71.0) (2026-12-12)
+
+### Features
+
+* **clientes:** deactivated clients can now be reactivated from the row menu (`Reactivar`, admin-only, with a plain confirmation). An anonymized client is never offered Reactivar or Anonimizar, and the server refuses both. Anonymization now asks you to type the client name before the button enables (UX safeguard; the server stays the authority) and is refused while the client still owes money. The menu rules are: Exportar datos always, Desactivar for active clients, Reactivar for deactivated non-anonymized clients, Anonimizar for non-anonymized clients.
+
+### Bug Fixes
+
+* **clientes:** the reserved `ANONIMIZADO` text is rejected in phone and address, so the anonymized state can no longer be forged by typing it on a real client (which would have made it impossible to reactivate or fully anonymize); deactivating a client now bumps its version and the edit write refuses inactive rows, closing an edit-vs-deactivate race; the anonymize dialog fits and scrolls on short screens (verified at 1093×600, 1366×768, 1920×1080 and 1093×480). Known limit, tracked for the next PR: the document and balance probes only see the acting branch (row-level security), so a client whose only invoice sits in another branch is not yet protected.
+
 ## [0.70.0](https://github.com/Wilfredery/SystemFact/compare/v0.69.0...v0.70.0) (2026-12-12)
 
 ### Features
