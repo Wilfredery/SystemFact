@@ -14,6 +14,7 @@
  * owns the typed refusal.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useRef, useState } from "react";
 import { consultarConfiguracionAction } from "@/modules/tenant/http/actions.administracion";
 import { editarTasasItbisAction } from "@/modules/tenant/http/actions.configuracion";
@@ -30,8 +31,7 @@ import { mensajeErrorGestion } from "./administracion-tabs";
 // them and widening the screen module's surface).
 const CLASE_ALERTA =
   "rounded-md border border-danger bg-danger/10 px-4 py-3 text-sm text-danger";
-const CLASE_BOTON =
-  "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
+const CLASE_BOTON = buttonVariants({ variant: "outline" });
 const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
 

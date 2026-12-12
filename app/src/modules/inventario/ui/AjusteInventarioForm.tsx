@@ -288,7 +288,7 @@ export function AjusteInventarioForm({
                 <button
                   type="button"
                   onClick={() => elegirProducto(p)}
-                  className="flex min-h-11 w-full items-center justify-between gap-4 px-3 py-2 text-left text-sm text-ink"
+                  className="flex min-h-11 w-full items-center justify-between gap-4 px-3 py-2 text-left text-sm text-ink outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-link/50"
                 >
                   <span>
                     {p.codigo} — {p.nombre}

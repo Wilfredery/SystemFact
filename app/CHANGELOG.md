@@ -1,3 +1,9 @@
+## [0.68.4](https://github.com/Wilfredery/SystemFact/compare/v0.68.3...v0.68.4) (2026-12-12)
+
+### Bug Fixes
+
+* **ui:** every enabled button now shows the pointer cursor and every disabled one shows not-allowed (Tailwind 4 stopped setting a button cursor; one global base-layer rule restores it, and the Button primitive no longer hides the disabled cursor with pointer-events-none). The raw buttons that had no hover, no focus ring or a sub-44px hit area (Clientes, Productos, Proveedores, Compras, Administración, Auditoría, Devolución, Estado de cuenta, Movimientos, Ajuste, print buttons, error panels, dashboard sign-out, drafts header) now go through the shared button variants or carry the same hover/focus/disabled tokens, with their semantic colors unchanged. Verified in-browser with computed styles at 1093×600, 1366×768 and 1920×1080 (cursor, color, height).
+
 ## [0.68.3](https://github.com/Wilfredery/SystemFact/compare/v0.68.2...v0.68.3) (2026-12-12)
 
 ### Bug Fixes

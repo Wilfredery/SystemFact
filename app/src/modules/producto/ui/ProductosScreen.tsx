@@ -13,6 +13,7 @@
  * read-only list; the write actions re-check the role on the server regardless.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   consultarProductosAction,
@@ -54,10 +55,8 @@ const MENSAJE_FALLO_ACCION = "No se pudo completar la acción. Intente de nuevo.
 const CLASE_CONTROL =
   "min-h-11 rounded-md border border-line bg-surface px-3 text-sm text-ink";
 // Semantic action colors (odd/tasks/button-color-semantics.md S6).
-const CLASE_BOTON_PELIGROSO =
-  "min-h-11 rounded-md border border-danger/40 px-4 text-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-40";
-const CLASE_BOTON =
-  "min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40";
+const CLASE_BOTON_PELIGROSO = buttonVariants({ variant: "destructive-outline" });
+const CLASE_BOTON = buttonVariants({ variant: "outline" });
 const CLASE_ALERTA =
   "rounded-md bg-danger/10 px-4 py-2 text-sm text-danger";
 
@@ -260,7 +259,7 @@ export function ProductosScreen({
           <button
             type="button"
             onClick={abrirCreacion}
-            className="min-h-11 rounded-md bg-accent px-5 text-sm font-medium text-accent-fg"
+            className={buttonVariants({ variant: "default" })}
           >
             + Nuevo producto
           </button>

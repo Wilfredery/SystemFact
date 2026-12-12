@@ -46,7 +46,7 @@ export default async function DashboardPage() {
         <form action={logoutAction}>
           <button
             type="submit"
-            className="flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium text-ink transition hover:bg-surface-muted"
+            className="flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium text-ink outline-none transition hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cerrar sesión
           </button>

@@ -21,6 +21,7 @@
  * no stack traces or Prisma internals.
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { obtenerVentaAction } from "@/modules/venta/http/actions";
 import { devolverVentaAction } from "@/modules/devolucion/http/actions";
@@ -178,7 +179,7 @@ export function ReturnForm({
           onClick={onClose}
           disabled={enviando}
           aria-label="Cerrar formulario de devolución"
-          className="rounded border border-line px-2 py-1 text-xs text-ink-muted disabled:cursor-not-allowed disabled:opacity-50"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           Cerrar
         </button>
@@ -287,7 +288,7 @@ export function ReturnForm({
               type="submit"
               disabled={bloqueado}
               aria-label="Emitir nota de crédito"
-              className="rounded bg-warn px-3 py-2 text-sm font-semibold text-accent-fg hover:bg-warn/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className={buttonVariants({ variant: "warning" })}
             >
               {enviando ? "Emitiendo…" : "Emitir nota de crédito"}
             </button>

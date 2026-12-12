@@ -8,6 +8,7 @@
  * errors, as a reference code the operator can find in the logs (AGENTS.md: no internals to the client).
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 
 export function ErrorPanel({
@@ -36,7 +37,7 @@ export function ErrorPanel({
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex min-h-11 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-fg"
+          className={buttonVariants({ variant: "default" })}
         >
           Intentar de nuevo
         </button>

@@ -21,6 +21,7 @@
 
 "use client";
 
+import { buttonVariants } from "@/components/ui/button";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -257,7 +258,7 @@ export function AuditFilters({
           type="submit"
           aria-label="Aplicar filtros"
           disabled={pendiente}
-          className="min-h-11 rounded-md bg-accent px-4 text-sm font-medium text-accent-fg disabled:opacity-40"
+          className={buttonVariants({ variant: "default" })}
         >
           {pendiente ? "Aplicando…" : "Aplicar"}
         </button>
@@ -271,7 +272,7 @@ export function AuditFilters({
               await router.push("/auditoria");
             });
           }}
-          className="min-h-11 rounded-md border border-line px-4 text-sm font-medium text-ink disabled:opacity-40"
+          className={buttonVariants({ variant: "outline" })}
         >
           Limpiar
         </button>

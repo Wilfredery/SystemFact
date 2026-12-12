@@ -24,6 +24,7 @@
  * screen-only (`no-print`).
  */
 
+import { buttonVariants } from "@/components/ui/button";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Decimal } from "decimal.js";
@@ -201,7 +202,7 @@ function FacturaDocumento({ data }: { readonly data: FacturaParaImpresionDto }) 
           }}
           aria-label="Imprimir factura"
           data-testid="factura-boton-imprimir"
-          className="rounded bg-accent px-3 py-1.5 text-xs font-semibold text-accent-fg"
+          className={buttonVariants({ variant: "default" })}
         >
           Imprimir
         </button>

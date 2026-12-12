@@ -80,7 +80,7 @@ export function DraftList({
           onClick={() => setAbierto((v) => !v)}
           aria-expanded={abierto}
           aria-controls="my-drafts-list"
-          className="flex w-full items-center justify-between text-left"
+          className="flex w-full items-center justify-between rounded-md text-left text-ink outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50"
         >
           <CardTitle className="text-sm font-semibold">My drafts</CardTitle>
           <span className="text-xs text-ink-muted">
