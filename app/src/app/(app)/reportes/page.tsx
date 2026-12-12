@@ -81,7 +81,7 @@ export default async function ReportesPage({ searchParams }: PageProps) {
         desde cada panel de resultados.
       </p>
 
-      <ReportSelector seleccionInicial={seleccion} />
+      <ReportSelector seleccionInicial={seleccion} rolesUsuario={ctx.roles ?? []} />
 
       <div className="mt-8">
         <PanelReporte seleccion={seleccion} />
@@ -198,7 +198,7 @@ const REGISTRO_REPORTES: Partial<Record<ReporteId, EntradaReporte>> = {
  * (a TXT download that re-runs the identical server-side gate, EXP-4) — both are special
  * cases outside the registry. Every other report consults through its registered thin action
  * (the single server-side gate + tenant read) and renders its typed panel or, on a refusal,
- * a plain message. A not-yet-wired report renders an honest "próximamente" (no query). This
+ * a plain message. This
  * is a DISPATCH-ONLY selection: it performs no role/company/branch check (DB-2 lives in the
  * actions); the route is never hidden and no export control renders on a denial (EXP-4/EXP-5).
  */
@@ -234,12 +234,9 @@ async function PanelReporte({
     );
   }
 
-  // Not-yet-wired report — honest placeholder, no query.
-  return (
-    <p className="rounded-lg border border-dashed border-line p-6 text-center text-sm text-ink-muted">
-      Este reporte se habilita en una entrega posterior.
-    </p>
-  );
+  // Every catalog id is implemented (pinned by the categorias domain test); an id outside
+  // the registry is a programming error, so render nothing rather than a stale placeholder.
+  return null;
 }
 
 /**

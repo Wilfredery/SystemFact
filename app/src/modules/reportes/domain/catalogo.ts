@@ -153,3 +153,71 @@ export function esReporteImplementado(id: ReporteId): boolean {
 export function entradaDeCatalogo(id: ReporteId): EntradaCatalogo | undefined {
   return CATALOGO_REPORTES.find((e) => e.id === id);
 }
+
+/** Stable ids of the selector categories (client state only; never a URL param). */
+export const CATEGORIA_REPORTE_ID = {
+  VENTAS_PRODUCTOS: "ventas-productos",
+  INVENTARIO: "inventario",
+  COBROS_PAGOS: "cobros-pagos",
+  ANALISIS: "analisis",
+  FISCAL: "fiscal",
+} as const;
+export type CategoriaReporteId =
+  (typeof CATEGORIA_REPORTE_ID)[keyof typeof CATEGORIA_REPORTE_ID];
+
+/** One selector category: its label, a one-sentence plain subtitle and its report ids. */
+export interface CategoriaReporte {
+  readonly id: CategoriaReporteId;
+  readonly etiqueta: string;
+  readonly subtitulo: string;
+  readonly ids: readonly ReporteId[];
+}
+
+/**
+ * The selector categories in display order. Every catalog id belongs to exactly one
+ * category (pinned by a domain test). Presentation grouping only: it grants nothing, the
+ * role gate stays in `roles.ts` and, authoritatively, in the server actions.
+ */
+export const CATEGORIAS_REPORTE: readonly CategoriaReporte[] = [
+  {
+    id: CATEGORIA_REPORTE_ID.VENTAS_PRODUCTOS,
+    etiqueta: "Ventas y productos",
+    subtitulo: "Lo que vendiste y lo que más se vende.",
+    ids: [REPORTE_ID.VENTAS, REPORTE_ID.PRODUCTOS, REPORTE_ID.FACTURAS],
+  },
+  {
+    id: CATEGORIA_REPORTE_ID.INVENTARIO,
+    etiqueta: "Inventario",
+    subtitulo: "Cuánta mercancía tienes y cuánto vale.",
+    ids: [REPORTE_ID.INVENTARIO],
+  },
+  {
+    id: CATEGORIA_REPORTE_ID.COBROS_PAGOS,
+    etiqueta: "Cobros y pagos",
+    subtitulo: "Quién te debe y a quién le debes.",
+    ids: [REPORTE_ID.CXC, REPORTE_ID.CXP],
+  },
+  {
+    id: CATEGORIA_REPORTE_ID.ANALISIS,
+    etiqueta: "Análisis",
+    subtitulo: "Tendencias, comparaciones y ganancia.",
+    ids: [REPORTE_ID.DASHBOARD, REPORTE_ID.COMPARATIVA, REPORTE_ID.RENTABILIDAD],
+  },
+  {
+    id: CATEGORIA_REPORTE_ID.FISCAL,
+    etiqueta: "Impuestos (DGII)",
+    subtitulo: "ITBIS, IT-1 y formatos DGII.",
+    ids: [
+      REPORTE_ID.ITBIS,
+      REPORTE_ID.IT1,
+      REPORTE_ID.DGII_606,
+      REPORTE_ID.DGII_607,
+      REPORTE_ID.DGII_608,
+    ],
+  },
+];
+
+/** The category that owns a report id (`undefined` only for an id outside the catalog). */
+export function categoriaDeReporte(id: ReporteId): CategoriaReporte | undefined {
+  return CATEGORIAS_REPORTE.find((c) => c.ids.includes(id));
+}
