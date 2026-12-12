@@ -117,6 +117,9 @@ describe("isExempt (S3: los globs exentos de AGENTS.md)", () => {
     "app/tools/ci/check-conventional-commits.ts",
     // Enmienda 2026-11-19: helpers de los carriles de navegador.
     "app/e2e/utils/venta-pos.ts",
+    // Enmienda 2026-12-12: artboards/designos de gentle-design (no tocan el build).
+    "design/table-ux/01-quiet-zebra.html",
+    "design/table-ux/design.json",
     "app/e2e-prod/session-smoke.spec.ts",
     "app/e2e-prod-demo/pos.ts",
     "app/e2e-prod-demo/fixtures.ts",
@@ -158,6 +161,7 @@ describe("isExempt (S3: los globs exentos de AGENTS.md)", () => {
       "**/*.spec.ts",
       "**/*.spec.tsx",
       "app/tools/**",
+      "design/**",
       "app/e2e/**",
       "app/e2e-prod/**",
       "app/e2e-prod-demo/**",
