@@ -14,8 +14,8 @@
  * map and only extend it with new ids — the matrix never fragments.
  */
 
-import type { ReporteId } from "./catalogo";
-import { REPORTE_ID } from "./catalogo";
+import type { CategoriaReporte, ReporteId } from "./catalogo";
+import { CATEGORIAS_REPORTE, REPORTE_ID } from "./catalogo";
 
 /** The persisted `ROL.nombre` values reportes cares about (matches the seeded catalog). */
 export const ROL = {
@@ -36,6 +36,8 @@ export const FAMILIA_CXC: readonly ReporteId[] = [REPORTE_ID.CXC];
  */
 export const ROLES_POR_REPORTE: Readonly<Partial<Record<ReporteId, readonly string[]>>> =
   {
+    // Matrix row = the FULL dashboard (Administrador only). A Cobrador still sees two CxC
+    // tiles inside it through `alcanceDashboard`/`tilesPermitidos` (DB-2), not through this row.
     [REPORTE_ID.DASHBOARD]: [ROL.ADMINISTRADOR],
     [REPORTE_ID.VENTAS]: [ROL.ADMINISTRADOR],
     [REPORTE_ID.PRODUCTOS]: [ROL.ADMINISTRADOR],
@@ -68,6 +70,20 @@ export function rolPermitidoParaReporte(
 ): boolean {
   const permitidos = rolesPermitidosParaReporte(id);
   return rolesUsuario.some((r) => permitidos.includes(r));
+}
+
+/**
+ * The selector categories reduced to the reports the roles may read; categories left with
+ * no report are dropped. Presentation only: the server action gate stays authoritative.
+ * Lives here (not in `catalogo.ts`) because `roles.ts` already imports the catalog.
+ */
+export function categoriasVisibles(
+  rolesUsuario: readonly string[],
+): readonly CategoriaReporte[] {
+  return CATEGORIAS_REPORTE.map((c) => ({
+    ...c,
+    ids: c.ids.filter((id) => rolPermitidoParaReporte(rolesUsuario, id)),
+  })).filter((c) => c.ids.length > 0);
 }
 
 // --- Dashboard tile gate (DB-2) ---

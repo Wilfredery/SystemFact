@@ -1,3 +1,9 @@
+## [0.70.0](https://github.com/Wilfredery/SystemFact/compare/v0.69.0...v0.70.0) (2026-12-12)
+
+### Features
+
+* **reportes:** reports are organised by category (owner idea): a chip row — Todos, Ventas y productos, Inventario, Cobros y pagos, Análisis, Impuestos (DGII) — with a one-line plain-language subtitle for the selected category, and the report tabs below show only that category, each with its short description. The selector now also hides the reports a role cannot read (a Cobrador sees only Cobros y pagos > CxC; an Operador or Despachador sees a plain "no reports for your role" note); the server permission gate is unchanged and still authoritative, and the `?reporte=` deep link is unchanged. Removed the unreachable "próximamente" marker and fallback (a domain test now proves every catalog report is implemented) and corrected the dashboard row comment in the role matrix. Verified in-browser at 1093×600, 1366×768 and 1920×1080 (chips and tabs ≥44px, pointer cursor, no horizontal overflow) plus the reportes E2E.
+
 ## [0.69.0](https://github.com/Wilfredery/SystemFact/compare/v0.68.4...v0.69.0) (2026-12-12)
 
 ### Features

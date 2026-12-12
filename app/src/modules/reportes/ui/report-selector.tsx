@@ -15,33 +15,17 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { buttonVariants } from "@/components/ui/button";
 import {
   CATALOGO_REPORTES,
-  esReporteImplementado,
-  type FamiliaReporte,
+  categoriaDeReporte,
+  type CategoriaReporteId,
   type ReporteId,
 } from "../domain/catalogo";
 import { PRESETS_PERIODICO, type PresetPeriodico } from "../domain/reporte-filtro";
-import { ETIQUETA_FAMILIA } from "./format";
+import { categoriasVisibles } from "../domain/roles";
+import { DESCRIPCION_REPORTE, ETIQUETA_FAMILIA } from "./format";
 import { construirHref, type SeleccionReporte } from "./url";
-
-/** Group the catalog by family, preserving catalog order, for the sectioned selector. */
-function porFamilias(): { familia: FamiliaReporte; ids: ReporteId[] }[] {
-  const orden: FamiliaReporte[] = [
-    "DASHBOARD",
-    "OPERACIONAL",
-    "FINANCIERO",
-    "COMPARATIVO",
-    "RENTABILIDAD",
-    "FISCAL",
-  ];
-  return orden
-    .map((familia) => ({
-      familia,
-      ids: CATALOGO_REPORTES.filter((e) => e.familia === familia).map((e) => e.id),
-    }))
-    .filter((g) => g.ids.length > 0);
-}
 
 const ETIQUETA_PRESET: Record<PresetPeriodico, string> = {
   HOY: "Hoy",
@@ -50,22 +34,30 @@ const ETIQUETA_PRESET: Record<PresetPeriodico, string> = {
   ANIO: "Este año",
 };
 
-/** A report is "próximamente" (panel lands in a later slice) unless it's wired (A dashboard, B operational). */
-function esDisponible(id: ReporteId): boolean {
-  return esReporteImplementado(id);
-}
+/** `null` is the "Todos" chip: every report the roles can read. */
+type CategoriaActiva = CategoriaReporteId | null;
 
 export function ReportSelector({
   seleccionInicial,
+  rolesUsuario,
 }: {
   readonly seleccionInicial: SeleccionReporte;
+  readonly rolesUsuario: readonly string[];
 }) {
   const router = useRouter();
   const [pendiente, iniciar] = useTransition();
   const [reporte, setReporte] = useState<ReporteId>(seleccionInicial.reporte);
   const [preset, setPreset] = useState<string>(seleccionInicial.filtro.preset ?? "");
 
-  const grupos = porFamilias();
+  const categorias = categoriasVisibles(rolesUsuario);
+  const [categoria, setCategoria] = useState<CategoriaActiva>(() => {
+    const propia = categoriaDeReporte(seleccionInicial.reporte);
+    return propia !== undefined && categorias.some((c) => c.id === propia.id) ? propia.id : null;
+  });
+
+  const categoriaActual = categorias.find((c) => c.id === categoria);
+  const idsVisibles: readonly ReporteId[] =
+    categoriaActual !== undefined ? categoriaActual.ids : categorias.flatMap((c) => c.ids);
   const actual = CATALOGO_REPORTES.find((e) => e.id === reporte);
 
   function navegar(nuevoReporte: ReporteId, nuevoPreset: string): void {
@@ -82,33 +74,57 @@ export function ReportSelector({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Reportes disponibles">
-        {grupos.map((g) =>
-          g.ids.map((id) => (
+      {categorias.length === 0 ? (
+        <p className="text-sm text-ink-muted">No hay reportes disponibles para su rol.</p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Categorías de reportes">
             <button
-              key={id}
               type="button"
-              role="tab"
-              aria-selected={id === reporte}
-              disabled={pendiente}
-              onClick={() => {
-                setReporte(id);
-                navegar(id, id === reporte ? preset : "");
-              }}
-              className={
-                id === reporte
-                  ? "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg disabled:opacity-40"
-                  : "rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink hover:bg-surface-muted disabled:opacity-40"
-              }
+              aria-pressed={categoria === null}
+              onClick={() => setCategoria(null)}
+              className={buttonVariants({ variant: categoria === null ? "default" : "outline" })}
             >
-              {CATALOGO_REPORTES.find((e) => e.id === id)?.etiqueta ?? id}
-              {!esDisponible(id) && (
-                <span className="ml-1 text-xs opacity-60">·</span>
-              )}
+              Todos
             </button>
-          )),
-        )}
-      </div>
+            {categorias.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={categoria === c.id}
+                onClick={() => setCategoria(c.id)}
+                className={buttonVariants({ variant: categoria === c.id ? "default" : "outline" })}
+              >
+                {c.etiqueta}
+              </button>
+            ))}
+          </div>
+          <p className="text-sm text-ink-muted">
+            {categoriaActual?.subtitulo ?? "Todos los reportes que puede consultar."}
+          </p>
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Reportes disponibles">
+            {idsVisibles.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={id === reporte}
+                disabled={pendiente}
+                onClick={() => {
+                  setReporte(id);
+                  navegar(id, id === reporte ? preset : "");
+                }}
+                className={`${buttonVariants({
+                  variant: id === reporte ? "default" : "outline",
+                })} h-auto min-h-11 flex-col items-start gap-0.5 py-2 text-left whitespace-normal`}
+              >
+                <span>{CATALOGO_REPORTES.find((e) => e.id === id)?.etiqueta ?? id}</span>
+                <span className="text-xs font-normal opacity-80">{DESCRIPCION_REPORTE[id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {actual !== undefined && (
         <div className="rounded-lg border border-line bg-surface p-4">
