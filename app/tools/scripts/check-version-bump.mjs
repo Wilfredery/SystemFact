@@ -42,6 +42,10 @@ export const EXEMPT_GLOBS = [
   "**/*.spec.ts",
   "**/*.spec.tsx",
   "app/tools/**",
+  // Enmienda del owner 2026-12-12: los artboards de gentle-design (design/<slug>/)
+  // no pueden cambiar lo que producción sirve — igual que docs/ y odd/; la lista
+  // original es anterior a que el proyecto tuviera carpeta design/.
+  "design/**",
   // Enmienda del owner 2026-11-19: los tres carriles de navegador (e2e local,
   // prod smoke y demo lane) no pueden cambiar lo que producción sirve — ni
   // sus specs (ya exentos por extensión) ni sus helpers .ts.
