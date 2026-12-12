@@ -53,7 +53,7 @@ export function AuthShell({
     <div className="flex min-h-screen flex-col">
       <header
         data-testid="app-shell-header"
-        className="flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2"
+        className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2"
       >
         <p className="text-sm font-medium text-ink">
           {empresaNombre} · Sucursal {sucursalNombre}

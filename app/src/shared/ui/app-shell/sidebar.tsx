@@ -235,7 +235,7 @@ export function SidebarNav({ items }: { readonly items: readonly SidebarItemDef[
         aria-label="Navegación principal"
         data-open={abierto}
         {...interaccionOverlay}
-        className="group flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:absolute md:inset-y-0 md:left-0 md:z-40 md:w-16 md:overflow-hidden md:data-[open=true]:overflow-y-auto md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
+        className="group flex flex-col gap-2 border-b border-line bg-surface-muted p-3 md:sticky md:top-[60px] md:z-40 md:h-[calc(100vh-60px)] md:w-16 md:overflow-hidden md:data-[open=true]:overflow-y-auto md:border-b-0 md:border-r md:bg-surface md:px-0 md:transition-[width] md:data-[open=true]:w-60 md:data-[open=true]:px-3 md:motion-safe:duration-150"
       >
         <ul ref={listaRef} className="flex flex-col gap-2">
           {items.map((item) => (

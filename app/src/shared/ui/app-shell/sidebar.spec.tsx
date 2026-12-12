@@ -149,12 +149,15 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(nav).toHaveAttribute("data-open", "true");
   });
 
-  it("the overlay never shifts content: the nav is absolutely positioned over the rail gutter", () => {
+  it("the overlay never shifts content: the expanded rail paints OVER the gutter (z-40, w-60 > w-16)", () => {
     renderRail();
     const nav = screen.getByRole("navigation", { name: "Navegación principal" });
-    // Overlay contract: absolute at md+ so expansion paints OVER the content.
-    expect(nav.className).toContain("md:absolute");
+    // Overlay contract: sticky in the gutter; the EXPANSION (w-60) is wider than
+    // the gutter (w-16) and paints over the content with z-40 — no layout shift.
+    expect(nav.className).toContain("md:sticky");
     expect(nav.className).toContain("md:z-40");
+    expect(nav.className).toContain("md:w-16");
+    expect(nav.className).toContain("md:data-[open=true]:w-60");
     // The gutter the rail occupies without it (the spacer holds the layout).
     expect(nav.parentElement?.className).toContain("md:w-16");
   });
@@ -179,5 +182,18 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(link.className).toContain("md:justify-center");
     // Expanded: icon + label left-aligned (the reading layout).
     expect(link.className).toContain("md:group-data-[open=true]:justify-start");
+  });
+
+  it("the rail FOLLOWS the scroll (sticky below the sticky header) — on long pages navigation stays reachable", () => {
+    renderRail();
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    // Sticky at the header's height: while the content scrolls, the rail stays
+    // pinned under the header (owner request: "the sidebar go down if we scroll
+    // down"). The height fills the rest of the viewport; the expanded list
+    // scrolls internally on short screens (v0.63.2).
+    expect(nav.className).toContain("md:sticky");
+    expect(nav.className).toContain("md:top-[60px]");
+    expect(nav.className).toContain("md:h-[calc(100vh-60px)]");
+    expect(nav.className).not.toContain("md:absolute");
   });
 });
