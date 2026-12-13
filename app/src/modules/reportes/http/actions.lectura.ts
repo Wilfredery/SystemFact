@@ -32,7 +32,11 @@ import { consultarRentabilidad } from "../application/rentabilidad";
 import {
   consultarCasillasIT1,
   consultarResumenITBIS,
+  esReporteTxtFiscal,
+  generarTxtReporte,
 } from "../application/fiscal";
+import { esReporteId } from "../domain/catalogo";
+import { REPORTE_NO_AUTORIZADO, messageFor } from "../domain/errors";
 import type { CasillasIT1, ResumenITBIS } from "../domain/fiscal";
 import type { CxcAgingFila } from "../domain/aging";
 import type { ComparativaFila, CxpFila } from "../domain/financiero";
@@ -264,4 +268,24 @@ export async function consultarCasillasIT1Action(
   input?: unknown,
 ): Promise<ActionResult<CasillasIT1>> {
   return consultarReporteFiscal(input, consultarCasillasIT1);
+}
+
+/**
+ * FIS-6 — how many TXT files a DGII period splits into (606/607/608). A read-only adapter over the
+ * SAME dispatcher the `/reportes/exportar-txt` route calls (`generarTxtReporte`), so the count carries
+ * the identical role gate, widen and predicate as the download itself (EXP-4); the panel uses it to link
+ * every part. An id that is not a DGII TXT format is denied before any read.
+ */
+export async function consultarCantidadArchivosTxtDgiiAction(
+  reporte: unknown,
+  input?: unknown,
+): Promise<ActionResult<{ readonly cantidadArchivos: number }>> {
+  if (!esReporteId(reporte) || !esReporteTxtFiscal(reporte)) {
+    return fail(REPORTE_NO_AUTORIZADO, messageFor(REPORTE_NO_AUTORIZADO));
+  }
+  return consultarReporteFiscal(input, async (tx, ctx, filtro) => {
+    const result = await generarTxtReporte(tx, ctx, reporte, filtro);
+    if (!result.ok) return result;
+    return { ok: true, data: { cantidadArchivos: result.data.cantidadArchivos } };
+  });
 }
