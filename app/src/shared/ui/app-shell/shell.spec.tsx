@@ -77,12 +77,14 @@ describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
       screen.getAllByRole("link").map((a) => a.textContent ?? "");
     const { unmount } = renderShell(true);
     expect(screen.getByRole("link", { name: "Auditoría" })).toHaveAttribute("href", "/auditoria");
-    const admin = etiquetas().filter((e) => e !== "Auditoría" && e !== "Cambiar sucursal");
+    expect(screen.getByRole("link", { name: "Suscripción" })).toHaveAttribute("href", "/suscripcion");
+    const admin = etiquetas().filter((e) => e !== "Auditoría" && e !== "Suscripción" && e !== "Cambiar sucursal");
     unmount();
 
     renderShell(false);
     expect(screen.queryByRole("link", { name: "Auditoría" })).not.toBeInTheDocument();
     expect(screen.queryByText("Auditoría")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Suscripción" })).not.toBeInTheDocument();
     expect(etiquetas()).toEqual(admin);
     expect(admin).toHaveLength(11);
   });

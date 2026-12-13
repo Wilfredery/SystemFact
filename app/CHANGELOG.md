@@ -1,3 +1,9 @@
+## [0.71.5](https://github.com/Wilfredery/SystemFact/compare/v0.71.4...v0.71.5) (2026-12-13)
+
+### Bug Fixes
+
+* **menu:** the Suscripción screen (plan, data download, cancel or withdraw cancellation) existed at `/suscripcion` but had no entry in the side menu, so it could only be reached by typing the address. The menu now shows "Suscripción" for administrators, after Auditoría. The screen and its rules are unchanged.
+
 ## [0.71.4](https://github.com/Wilfredery/SystemFact/compare/v0.71.3...v0.71.4) (2026-12-13)
 
 ### Bug Fixes

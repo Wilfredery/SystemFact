@@ -32,6 +32,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Reportes", href: "/reportes" },
   { label: "Administración", href: "/administracion" },
   { label: "Auditoría", href: "/auditoria", soloAdmin: true },
+  { label: "Suscripción", href: "/suscripcion", soloAdmin: true },
 ];
 
 export function AuthShell({
