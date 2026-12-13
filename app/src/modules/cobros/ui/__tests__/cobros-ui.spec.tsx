@@ -619,6 +619,31 @@ describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
 });
 
 describe("Estado de cuenta (R-C7 derived facts, mixed-state customer)", () => {
+  it("prints only the statement: Imprimir calls window.print once, actions are no-print", async () => {
+    mockEstado.mockResolvedValue({ ok: true, data: [fila({ facturaId: 1 })] });
+    const { container } = render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const css = [...container.querySelectorAll("style")].map((x) => x.textContent ?? "").join("\n");
+    expect(css).toContain("@media print");
+    expect(css).toContain(".estado-print-doc");
+    expect(css).toContain("no-print");
+    expect(container.querySelector(".estado-print-doc")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Cobrar factura 1" }).className).toContain("no-print");
+
+    const printSpy = jest.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByTestId("estado-cuenta-imprimir"));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+  });
+
+  it("an empty statement offers nothing to print", async () => {
+    mockEstado.mockResolvedValue({ ok: true, data: [] });
+    render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+    expect(screen.queryByTestId("estado-cuenta-imprimir")).toBeNull();
+  });
+
   it("renders each VIGENTE invoice's derived totals and excludes other customers", async () => {
     mockEstado.mockResolvedValue({
       ok: true,
@@ -682,6 +707,49 @@ describe("Receipt reprint (R-C4 non-fiscal)", () => {
     expect(screen.getByTestId("recibo-monto").textContent).toMatch(/1,500\.00/);
     // Explicit non-fiscal banner (R-C4).
     expect(screen.getByTestId("recibo-reprint").textContent).toContain("no fiscal");
+  });
+
+  const RECIBO_OK = {
+    ok: true as const,
+    data: {
+      correlativoRecibo: 42,
+      tipo: "COBRO" as const,
+      estado: "APLICADO",
+      monto: "1500.00",
+      metodoPago: "EFECTIVO",
+      fecha: "2026-02-01T10:00:00.000Z",
+      autorizadoPor: null,
+      facturaId: 77,
+      facturaNcf: "B0100000077",
+      clienteNombre: "Ferretería del Valle",
+      usuarioNombre: "Ana",
+      empresaNombre: "Abarrotes SS",
+    },
+  };
+
+  it("ships print isolation: only the receipt prints, the toolbar does not", async () => {
+    mockRecibo.mockResolvedValue(RECIBO_OK);
+    const { container } = render(<ReciboReprintScreen correlativo={42} />);
+    await settle();
+
+    const css = [...container.querySelectorAll("style")].map((s) => s.textContent ?? "").join("\n");
+    expect(css).toContain("@media print");
+    expect(css).toContain("@page");
+    expect(css).toContain(".recibo-print-doc");
+    expect(css).toContain("no-print");
+    expect(screen.getByTestId("recibo-reprint").className).toContain("recibo-print-doc");
+    expect(screen.getByRole("button", { name: "Imprimir recibo" }).parentElement?.className).toContain("no-print");
+  });
+
+  it("the print button calls window.print once and nothing else", async () => {
+    mockRecibo.mockResolvedValue(RECIBO_OK);
+    render(<ReciboReprintScreen correlativo={42} />);
+    await settle();
+
+    const printSpy = jest.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByRole("button", { name: "Imprimir recibo" }));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
   });
 
   it("maps a missing/foreign number to the PAGO_NO_ENCONTRADO catalog code", async () => {
