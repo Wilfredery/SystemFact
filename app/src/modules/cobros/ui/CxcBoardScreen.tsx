@@ -92,6 +92,12 @@ import {
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
 
+/** Tighter horizontal cell padding for THIS board only (0.71.4): with px-4 the
+ *  8-column table + inline action buttons needs ~1007px, more than the 957px the
+ *  owner's 1093px viewport leaves, so the buttons wrapped into a second line
+ *  (row 114px tall). px-3 lets them stay on one line (row 62px). */
+const COMPACTA = "px-3";
+
 /** Which invoice is open in the shared confirmation modal (one at a time). */
 type CobroAbierto = {
   readonly facturaId: number;
@@ -218,9 +224,9 @@ export function CxcBoardScreen() {
   // available width at every resolution (the dead-space fix).
   if (cargando || error !== null || servida === null) {
     return (
-      <main className="w-full px-6 py-10 xl:px-10">
-        <h1 className="mb-1 text-2xl font-semibold text-ink">Cuentas por cobrar</h1>
-        <p className="mb-6 text-sm text-ink-muted">
+      <main className="w-full px-6 py-6 xl:px-10">
+        <h1 className="mb-1 text-xl font-semibold text-ink">Cuentas por cobrar</h1>
+        <p className="mb-4 text-sm text-ink-muted">
           Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
         </p>
         {cargando ? (
@@ -241,13 +247,22 @@ export function CxcBoardScreen() {
   const enMora = paginar(tablero.enMora, servida);
 
   return (
-    <main className="w-full px-6 py-10 xl:px-10">
-      <h1 className="mb-1 text-2xl font-semibold text-ink">Cuentas por cobrar</h1>
-      <p className="mb-6 text-sm text-ink-muted">
-        Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
-      </p>
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <main className="w-full px-6 py-4 xl:px-10">
+    <div className="flex flex-col gap-3">
+      {/* Short-screen density (0.71.4, owner's effective 1093x600): title and the
+          KPI line share one row, search and receipt reprint share the next, so
+          the table starts high enough for its first Cobrar button to show
+          without a page scroll. Nothing was dropped, only re-laid. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-xl font-semibold text-ink">Cuentas por cobrar</h1>
+          <p className="text-xs text-ink-muted">
+            Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
+          </p>
+        </div>
+        <ResumenTablero resumen={servida.resumen} />
+      </div>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <form
           role="search"
           aria-label="Buscar en cuentas por cobrar"
@@ -255,18 +270,16 @@ export function CxcBoardScreen() {
             e.preventDefault();
             void buscar();
           }}
-          className="flex flex-wrap items-end gap-2"
+          className="flex flex-wrap items-center gap-2"
         >
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="cxc-busqueda">Buscar cliente o factura</Label>
-            <Input
-              id="cxc-busqueda"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              placeholder="Nombre del cliente o # de factura"
-              className="w-72"
-            />
-          </div>
+          <Label htmlFor="cxc-busqueda">Buscar cliente o factura</Label>
+          <Input
+            id="cxc-busqueda"
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            placeholder="Nombre del cliente o # de factura"
+            className="w-72"
+          />
           <Button type="submit">Buscar</Button>
           {busqueda !== null && (
             <Button
@@ -286,8 +299,6 @@ export function CxcBoardScreen() {
         </form>
         <ReimpresorRecibo />
       </div>
-
-      <ResumenTablero resumen={servida.resumen} />
 
       {/* One board-level page navigation: the CUT is server-side, so the
           sections share the page cursor (R-C9) instead of paginating their
@@ -323,8 +334,8 @@ export function CxcBoardScreen() {
         </nav>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <div className="flex min-w-0 flex-col gap-6">
+      <div className="grid gap-3 2xl:grid-cols-[2fr_1fr]">
+        <div className="flex min-w-0 flex-col gap-3">
           <SeccionCobros
             titulo="En mora"
             tono="mora"
@@ -369,7 +380,7 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
   return (
     <section
       aria-label="Resumen de cuentas por cobrar"
-      className="grid gap-3 sm:grid-cols-3"
+      className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line"
     >
       <TarjetaKpi
         etiqueta="Total pendiente"
@@ -400,17 +411,12 @@ function TarjetaKpi({
   readonly testId: string;
 }) {
   return (
-    <Card size="sm" className="gap-1">
-      <CardHeader>
-        <CardDescription>{etiqueta}</CardDescription>
-        <CardTitle
-          data-testid={testId}
-          className="text-base font-semibold tabular-nums"
-        >
-          {valor}
-        </CardTitle>
-      </CardHeader>
-    </Card>
+    <div className="flex flex-col">
+      <span className="text-xs text-ink-muted">{etiqueta}</span>
+      <span data-testid={testId} className="text-sm font-semibold tabular-nums text-ink">
+        {valor}
+      </span>
+    </div>
   );
 }
 
@@ -480,6 +486,19 @@ function SeccionCobros({
   readonly pagina: ReturnType<typeof paginar<SaldoCxCVistaTablero>>;
   readonly onAbrir: (fila: CobroAbierto) => void;
 }) {
+  if (pagina.total === 0) {
+    // An empty bucket is ONE slim line (title + count + message).
+    return (
+      <Card aria-label={titulo} size="sm" className="py-2">
+        <div className="flex flex-wrap items-baseline gap-x-2 px-3">
+          <span className="text-sm font-semibold text-ink">{titulo}</span>
+          <span className="text-xs text-ink-muted">({pagina.total})</span>
+          <span className="text-sm text-ink-muted">Sin cuentas en esta categoría.</span>
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card aria-label={titulo} size="sm">
       <CardHeader>
@@ -491,23 +510,19 @@ function SeccionCobros({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        {pagina.total === 0 && (
-          <p className="text-sm text-ink-muted">Sin cuentas en esta categoría.</p>
-        )}
-
         {pagina.total > 0 && (
           <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
             <TableHeader className={CLASE_TABLA_CABECERA}>
               <TableRow>
                 {/* The client is the row identity, so it stays pinned (T2 step B). */}
-                <TableHead className={`${CLASE_TABLA_TH} ${CLASE_TABLA_PRIMERA_CELDA}`}>Cliente</TableHead>
-                <TableHead className={CLASE_TABLA_TH_R}>Días</TableHead>
-                <TableHead className={CLASE_TABLA_TH}>Vence</TableHead>
-                <TableHead className={CLASE_TABLA_TH_R}>Total</TableHead>
-                <TableHead className={CLASE_TABLA_TH_R}>Cobrado</TableHead>
-                <TableHead className={CLASE_TABLA_TH_R}>Saldo</TableHead>
-                <TableHead className={CLASE_TABLA_TH}>Estado</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH} text-right`}>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} ${CLASE_TABLA_PRIMERA_CELDA}`}>Cliente</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Días</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA}`}>Vence</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Total</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Cobrado</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Saldo</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA}`}>Estado</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} text-right`}>
                   <span className="sr-only">Acciones</span>
                 </TableHead>
               </TableRow>
@@ -540,33 +555,33 @@ function FilaCobro({
 }) {
   return (
     <TableRow data-testid={`cxc-fila-${fila.facturaId}`} className={CLASE_TABLA_TR}>
-        <TableCell className={`${CLASE_TABLA_TD} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO}`}>
+        <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA} ${CLASE_TABLA_PRIMERA_CELDA_CUERPO}`}>
           <p className="font-medium text-ink">
             {fila.clienteNombre}
           </p>
           <p className="text-xs text-ink-muted">Factura #{fila.facturaId}</p>
         </TableCell>
-        <TableCell className={CLASE_TABLA_TD_R}>
+        <TableCell className={`${CLASE_TABLA_TD_R} ${COMPACTA}`}>
           {etiquetaDiasTranscurridos(fila.dias)}
         </TableCell>
-        <TableCell className={`${CLASE_TABLA_TD} tabular-nums`}>
+        <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA} tabular-nums`}>
           {formatearFechaSD(fila.vencimiento)}
         </TableCell>
-        <TableCell className={CLASE_TABLA_TD_R}>
+        <TableCell className={`${CLASE_TABLA_TD_R} ${COMPACTA}`}>
           {formatearMonto(fila.total)}
         </TableCell>
-        <TableCell className={CLASE_TABLA_TD_R}>
+        <TableCell className={`${CLASE_TABLA_TD_R} ${COMPACTA}`}>
           {formatearMonto(fila.cobrosAplicados)}
         </TableCell>
-        <TableCell className={`${CLASE_TABLA_TD_R} font-medium`}>
+        <TableCell className={`${CLASE_TABLA_TD_R} ${COMPACTA} font-medium`}>
           {formatearMonto(fila.saldoPendiente)}
         </TableCell>
-        <TableCell className={CLASE_TABLA_TD}>
+        <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA}`}>
           <Badge className={CLASE_TONO[tono]}>
             {fila.enMora ? "En mora" : ETIQUETA_ESTADO[fila.estadoPago]}
           </Badge>
         </TableCell>
-        <TableCell className={`${CLASE_TABLA_TD} text-right`}>
+        <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA} text-right`}>
           <div className="flex flex-wrap justify-end gap-2">
             <Link
               href={`/cobros/estado-cuenta/${fila.clienteId}`}
@@ -624,20 +639,18 @@ function ReimpresorRecibo() {
           router.push(`/cobros/recibo/${n}`);
         }
       }}
-      className="flex items-end gap-2"
+      className="flex items-center gap-2"
       aria-label="Reimprimir recibo"
     >
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="recibo-correlativo">Reimprimir recibo #</Label>
-        <Input
-          id="recibo-correlativo"
-          value={correlativo}
-          inputMode="numeric"
-          aria-label="Número de recibo a reimprimir"
-          onChange={(e) => setCorrelativo(e.target.value)}
-          className="w-28"
-        />
-      </div>
+      <Label htmlFor="recibo-correlativo">Reimprimir recibo #</Label>
+      <Input
+        id="recibo-correlativo"
+        value={correlativo}
+        inputMode="numeric"
+        aria-label="Número de recibo a reimprimir"
+        onChange={(e) => setCorrelativo(e.target.value)}
+        className="w-28"
+      />
       <Button type="submit" variant="outline" aria-label="Abrir recibo">
         Abrir
       </Button>

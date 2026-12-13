@@ -1,3 +1,9 @@
+## [0.71.4](https://github.com/Wilfredery/SystemFact/compare/v0.71.3...v0.71.4) (2026-12-13)
+
+### Bug Fixes
+
+* **cobros:** the receivables table now shows all its columns, including the row buttons (Estado de cuenta, Detalle, Cobrar), at laptop sizes without sideways scrolling. Before, the "Próximas a vencer" panel took a third of the width from 1024px up, squeezing the table to about 614px at 1093px wide (it needs about 884px), so the Cobrar button sat off-screen. Now the panel sits below the table until 1536px wide and beside it from there. The table also starts much higher on short screens: the title and the three totals share one row, search and receipt reprint share the next, empty groups (En mora, Parciales, Pendientes) shrink to one line, and the table cells are a little tighter so the three row buttons stay on one line. At 1093x600 the first Cobrar button now shows without scrolling the page (and the header plus first row fit at 1093x480). Measured at 1093x600, 1093x480, 1366x768, 1536x864 and 1920x1080. No data, balance or other screen change.
+
 ## [0.71.3](https://github.com/Wilfredery/SystemFact/compare/v0.71.2...v0.71.3) (2026-12-13)
 
 ### Bug Fixes
