@@ -15,6 +15,7 @@
  */
 
 import { z } from "@/lib/zod";
+import { VISTAS_TABLERO } from "../domain/vista-tablero";
 
 /** Stable transport codes (not part of the domain business catalog). */
 export const VALIDATION_ERROR = "VALIDATION_ERROR";
@@ -93,11 +94,18 @@ export type RegistrarReembolsoDto = z.infer<typeof zRegistrarReembolsoInput>;
 // a hostile payload cannot build an unbounded LIKE pattern. The SERVER normalizes
 // it (`normalizarBusquedaCxc`: trim, collapse, case-fold, LIKE-escape) and a
 // blank value means "no filter" — Zod owns the SHAPE, never the normalization.
+// The bucket filter (cobros-bucket-filter S2/S8) rides the same read as an ENUM:
+// the four view names, built from the domain's `VISTAS_TABLERO` tuple so the route
+// parse and this grammar can never drift. Absent → TODAS semantics (every
+// pre-existing caller omits it); any other value is rejected HERE, before a
+// session or DB read, and the enum member is what the repository maps to a fixed
+// `Prisma.sql` fragment — the raw URL value is never interpolated into SQL.
 export const zConsultarSaldoCxcInput = z
   .object({
     page: z.number().optional(),
     pageSize: z.number().optional(),
     busqueda: z.string().max(200).optional(),
+    vista: z.enum(VISTAS_TABLERO).optional(),
   })
   .optional();
 

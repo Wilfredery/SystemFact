@@ -36,6 +36,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { SaldoCxcFila } from "../domain/pago";
+import type { VistaTableroCxc } from "../domain/vista-tablero";
 import {
   limitePaginaSql,
   type Paginacion,
@@ -195,13 +196,16 @@ export interface FilaCxcTablero extends SaldoCxcFila {
 }
 
 /**
- * The board page's narrowed read intent: the SD clock the Días column needs and
- * the ALREADY-NORMALIZED search term (`normalizarBusquedaCxc` → `null` = no
- * filter). Paging still rides `Paginacion` (R-C9: LIMIT/OFFSET in SQL).
+ * The board page's narrowed read intent: the SD clock the Días column needs, the
+ * ALREADY-NORMALIZED search term (`normalizarBusquedaCxc` → `null` = no filter) and
+ * the bucket the board is serving (cobros-bucket-filter S2; `TODAS` = no filter).
+ * Paging still rides `Paginacion` (R-C9: LIMIT/OFFSET in SQL).
  */
 export interface FiltroTableroCxc {
   readonly now: Date;
   readonly busqueda: string | null;
+  /** The bucket the board serves; `TODAS` composes the `TRUE` fragment. */
+  readonly vista: VistaTableroCxc;
 }
 
 /**
@@ -222,18 +226,66 @@ function busquedaWhereSql(busqueda: string | null): Prisma.Sql {
 }
 
 /**
+ * The board's bucket predicate (cobros-bucket-filter S2/S6/S8) — the ONE SQL
+ * encoding of the vista rule, mapped from the closed enum onto a CONSTANT
+ * `Prisma.sql` fragment. The user-derived value is never interpolated (S8: the
+ * `switch` returns a fixed fragment; `vista` itself reaches Postgres as a value
+ * nowhere).
+ *
+ * It composes UNCONDITIONALLY as `... AND ${fragmento}` right after the
+ * outstanding predicate, so EVERY value — `TODAS` included — must be valid SQL on
+ * its own: `TODAS` is the literal `TRUE` (an empty fragment would produce
+ * `... AND ORDER BY ...` and fail with 42601 on every default load).
+ *
+ * The PARCIAL/PENDIENTE split mirrors `clasificarTableroCxc` precedence exactly
+ * (mora wins over the split; settled rows never reach here — the outstanding
+ * predicate already drops them):
+ *   • EN_MORA   → `vencido`
+ *   • PARCIAL   → `NOT vencido AND aplicado`
+ *   • PENDIENTE → `NOT vencido AND NOT aplicado`
+ * `vencido` reuses `diasVencidoSql(now, plazoClienteSql()) > 0` — the same mora
+ * term the KPI count applies — and `aplicado` is `cobrosAplicados > 0`.
+ *
+ * The SQL/TS equivalence of these fragments is pinned by the tablero integration
+ * suite over seeded rows (a unit test cannot prove Postgres semantics).
+ */
+export function fragmentoVistaTablero(
+  vista: VistaTableroCxc,
+  ahora: Date,
+): Prisma.Sql {
+  const vencido = Prisma.sql`${diasVencidoSql(ahora, plazoClienteSql())} > 0`;
+  const aplicado = Prisma.sql`s."cobrosAplicados"::numeric > 0`;
+  switch (vista) {
+    case "EN_MORA":
+      return vencido;
+    case "PARCIAL":
+      return Prisma.sql`(NOT (${vencido}) AND ${aplicado})`;
+    case "PENDIENTE":
+      return Prisma.sql`(NOT (${vencido}) AND NOT ${aplicado})`;
+    case "TODAS":
+      return Prisma.sql`TRUE`;
+  }
+}
+
+/**
  * The board's SERVED set: the canonical fragment narrowed to the OUTSTANDING
  * receivables (`cobrosAplicados < total`), enriched with the client NAME and the
  * SD-past-emission day count (board-03 S10), optionally narrowed by the
- * normalized search term (S12), with the pinned `fechaEmision DESC,
+ * normalized search term (S12) and by the bucket fragment of the vista the board
+ * is serving (cobros-bucket-filter S2), with the pinned `fechaEmision DESC,
  * "facturaId" DESC` order re-applied by the WRAPPER (identical to the canonical
  * order — the inner alias IS the canonical `f."id"`) and the page cut executed
  * in SQL via the shared `limitePaginaSql` tail (D1 OFFSET, D2 pin) — the R-C9
- * cut is untouched. The filter re-encodes ONLY the `clasificarEstadoPago` PAGADA
- * threshold: rows the pure classifier would call PAGADA (applied ≥ total, raw or
- * via nota-de-débito re-inflation) can never appear, and every remaining row
- * derives PENDIENTE or PARCIAL — whose parity is pinned by the tablero
- * integration suite (R-C9).
+ * cut is untouched and the bucket filter never touches it (page-boundary parity
+ * stays pinned by the tablero integration suite).
+ *
+ * Two predicates re-encode the pure classifiers in SQL, and they do it through
+ * SHARED, parity-tested fragments only: the `clasificarEstadoPago` PAGADA
+ * threshold (rows the pure classifier would call PAGADA — applied ≥ total, raw
+ * or via nota-de-débito re-inflation — can never appear) and the
+ * `clasificarTableroCxc` bucket rule via {@link fragmentoVistaTablero}. Both are
+ * pinned against their TS counterparts by the tablero integration suite (R-C9,
+ * cobros-bucket-filter S6); nothing else about mora/estado is re-derived here.
  *
  * The `dias` column reuses the SAME SD day expression the aging order pins
  * (`diasVencidoSql` with a `0`-day term ⇒ days since emission): `date − date` in
@@ -256,6 +308,7 @@ export async function consultarSaldoCxcTableroEnTx(
       AND c."empresaId" = ${ctx.empresaId}
     WHERE s."cobrosAplicados"::numeric < s."total"::numeric
       AND ${busquedaWhereSql(opts.busqueda)}
+      AND ${fragmentoVistaTablero(opts.vista, opts.now)}
     ORDER BY s."fechaEmision" DESC, s."facturaId" DESC
     ${limitePaginaSql(opts.pag)}`;
 }
@@ -272,6 +325,14 @@ export interface SaldoCxcConteo {
   readonly enMora: number;
   /** Σ open balance of the en-mora subset, as `Decimal(12,2)` text. */
   readonly saldoEnMora: string;
+  /**
+   * How many of the filtered set are NOT in mora with cobros applied — the PARCIAL
+   * bucket (cobros-bucket-filter S3). Counted by the SAME statement as `enMora`, so
+   * the chip, the KPI and the page metadata can never disagree.
+   */
+  readonly parciales: number;
+  /** How many of the filtered set are NOT in mora with no cobros applied — PENDIENTE at due date. */
+  readonly pendientesAlDia: number;
 }
 
 /**
@@ -284,8 +345,14 @@ export interface SaldoCxcConteo {
  * `enMora` re-encodes the {@link enMora} rule as `diasVencido > 0`, where
  * `diasVencido` is the age-pinned SD day expression over the client's own
  * `plazoCreditoDias` (0 when absent) — exactly the term `derivarVista` resolves
- * for the JS flag, so the KPI count and the rows' badges cannot disagree. Money
- * is summed NUMERICALLY and crosses as `Decimal(12,2)` text (the canonical
+ * for the JS flag, so the KPI count and the rows' badges cannot disagree.
+ *
+ * The two bucket columns (cobros-bucket-filter S3) ride the SAME statement, built
+ * from the SAME {@link fragmentoVistaTablero} fragments the page selection applies
+ * — `parciales` and `pendientesAlDia` — so the chip counts, the KPI strip and the
+ * bucket pagination metadata cannot drift apart and no second query is added.
+ *
+ * Money is summed NUMERICALLY and crosses as `Decimal(12,2)` text (the canonical
  * columns are text — summing them lexicographically would be wrong).
  */
 export async function contarSaldoCxcEnTx(
@@ -294,7 +361,11 @@ export async function contarSaldoCxcEnTx(
   filtro: FiltroTableroCxc,
 ): Promise<SaldoCxcConteo> {
   const pendiente = Prisma.sql`s."cobrosAplicados"::numeric < s."total"::numeric`;
-  const mora = Prisma.sql`${diasVencidoSql(filtro.now, plazoClienteSql())} > 0`;
+  // ONE bucket vocabulary: the count columns and the page filter share the
+  // fragments, so a bucket cannot be counted one way and served another.
+  const mora = fragmentoVistaTablero("EN_MORA", filtro.now);
+  const parcial = fragmentoVistaTablero("PARCIAL", filtro.now);
+  const pendienteAlDia = fragmentoVistaTablero("PENDIENTE", filtro.now);
   const rows = await tx.$queryRaw<
     {
       total: number;
@@ -302,6 +373,8 @@ export async function contarSaldoCxcEnTx(
       saldoPendienteTotal: string;
       enMora: number;
       saldoEnMora: string;
+      parciales: number;
+      pendientesAlDia: number;
     }[]
   >`
     SELECT
@@ -309,7 +382,9 @@ export async function contarSaldoCxcEnTx(
       COUNT(*) FILTER (WHERE ${pendiente})::int                          AS "pendientes",
       COALESCE(SUM(s."saldoPendiente"::numeric) FILTER (WHERE ${pendiente}), 0)::numeric(12, 2)::text AS "saldoPendienteTotal",
       COUNT(*) FILTER (WHERE ${pendiente} AND ${mora})::int              AS "enMora",
-      COALESCE(SUM(s."saldoPendiente"::numeric) FILTER (WHERE ${pendiente} AND ${mora}), 0)::numeric(12, 2)::text AS "saldoEnMora"
+      COALESCE(SUM(s."saldoPendiente"::numeric) FILTER (WHERE ${pendiente} AND ${mora}), 0)::numeric(12, 2)::text AS "saldoEnMora",
+      COUNT(*) FILTER (WHERE ${pendiente} AND ${parcial})::int           AS "parciales",
+      COUNT(*) FILTER (WHERE ${pendiente} AND ${pendienteAlDia})::int    AS "pendientesAlDia"
     FROM (${saldoCxcFragmentoCanonico(ctx)}) s
     LEFT JOIN "CLIENTE" c
       ON c."id" = s."clienteId"
@@ -322,6 +397,8 @@ export async function contarSaldoCxcEnTx(
       saldoPendienteTotal: "0.00",
       enMora: 0,
       saldoEnMora: "0.00",
+      parciales: 0,
+      pendientesAlDia: 0,
     }
   );
 }

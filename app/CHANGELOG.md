@@ -1,3 +1,9 @@
+## [0.72.0](https://github.com/Wilfredery/SystemFact/compare/v0.71.5...v0.72.0) (2026-12-13)
+
+### Features
+
+* **cobros:** the receivables board gains a bucket filter: chips above the table (Todas / En mora / Parciales / Pendientes) show ONE table at a time instead of three stacked sections, each chip carrying the whole-company count of its bucket (narrowed by the active search only). The filter runs in the SQL query — server-side — and pagination counts only the selected bucket, so a bucket never advertises an empty page. The filter state lives in the URL (`?vista=`), so a filtered view can be bookmarked or shared; anything else than a valid value falls back to "Todas". Default "Todas" renders the board exactly as before, and the "Próximas a vencer" panel and the totals strip ignore the filter. No balance formula, role or data change; the board keeps its branch scope as today.
+
 ## [0.71.5](https://github.com/Wilfredery/SystemFact/compare/v0.71.4...v0.71.5) (2026-12-13)
 
 ### Bug Fixes

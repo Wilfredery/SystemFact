@@ -15,10 +15,21 @@
  * classifies the PAGE's rows client-side with the pure `clasificarTableroCxc`.
  *
  * Accepted behavior change (design risk #3, stated in the PR description): the
- * per-bucket counts (and rows) are PAGE-SCOPED — the three sections render the
- * current server page's classification, so a bucket's total is how many of THAT
- * page's rows fall in it. The KPI strip is NOT: `resumen` is a global FILTER
- * aggregate over the whole filtered set (board-03 S11), never the served page.
+ * per-bucket counts of the SECTIONS are PAGE-SCOPED — each section renders the
+ * current server page's classification, so a section's count is how many of THAT
+ * page's rows fall in it (the header qualifies it as page-scoped for exactly that
+ * reason). The KPI strip is NOT: `resumen` is a global FILTER aggregate over the
+ * whole filtered set (board-03 S11), never the served page.
+ *
+ * Bucket filter (cobros-bucket-filter S1-S7): the board serves ONE bucket at a
+ * time — Todas / En mora / Parciales / Pendientes — selected with a labelled
+ * `aria-pressed` chip group. The narrowing happens in SQL (the `?vista=` value
+ * rides `consultarSaldoCxcAction`, the repository maps it onto a fixed fragment),
+ * never by hiding sections client-side; the chip counts are the TENANT-wide
+ * figures the same count statement as the KPI strip returns (`contadores`), so the
+ * numbers on screen are one coherent set. The selection is URL state: the route
+ * shell parses `?vista=` and hands it as the MOUNT-ONLY `vistaInicial`, after which
+ * the client owns it and a chip click writes the current route's querystring back.
  *
  * Board-03 surfaces:
  *   • S10 — every row shows the CLIENT NAME and Días (SD calendar days since
@@ -47,10 +58,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { consultarSaldoCxcAction } from "@/modules/cobros/http/actions";
 import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/validations";
 import type {
+  ContadoresTableroCxc,
   ProximaAVencer,
   ResumenTableroCxc,
   SaldoCxCVistaPagina,
@@ -58,7 +70,15 @@ import type {
 } from "@/modules/cobros/application/consultar-saldo-cxc";
 import type { EstadoPagoDerivado } from "@/modules/cobros/domain/pago";
 import type { ProximidadVencimiento } from "@/modules/cobros/domain/en-mora";
-import { clasificarTableroCxc, etiquetaDiasTranscurridos, paginar } from "./board";
+import {
+  CONTADOR_DE_VISTA,
+  ETIQUETA_VISTA,
+  VISTAS_TABLERO,
+  clasificarTableroCxc,
+  etiquetaDiasTranscurridos,
+  paginar,
+  type VistaTableroCxc,
+} from "./board";
 import { formatearFechaSD, formatearMonto } from "@/shared/ui/format";
 import { ModalRegistrarPago } from "./ModalRegistrarPago";
 import { Badge } from "@/components/ui/badge";
@@ -133,7 +153,24 @@ const CLASE_TONO: Record<"pendiente" | "parcial" | "mora", string> = {
 /** The board's section tones, in render order (En mora → Parciales → Pendientes). */
 type Tono = keyof typeof CLASE_TONO;
 
-export function CxcBoardScreen() {
+/** The tone of a bucket-only view (TODAS renders the three sections instead). */
+const TONO_VISTA: Record<Exclude<VistaTableroCxc, "TODAS">, Tono> = {
+  EN_MORA: "mora",
+  PARCIAL: "parcial",
+  PENDIENTE: "pendiente",
+};
+
+/** Props of the client island: the route shell owns the URL, the island its state. */
+export interface CxcBoardScreenProps {
+  /**
+   * The bucket the URL asked for (S4), applied ONCE at mount. After mount the
+   * client state is authoritative: there is NO prop→state sync, so a shell
+   * re-render can never race a fetch or silently reset the user's chip.
+   */
+  readonly vistaInicial?: VistaTableroCxc;
+}
+
+export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) {
   const [servida, setServida] = useState<SaldoCxCVistaPagina | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +179,13 @@ export function CxcBoardScreen() {
   // server — nothing is filtered client-side (S12: the LIKE runs in SQL).
   const [texto, setTexto] = useState("");
   const [busqueda, setBusqueda] = useState<string | null>(null);
+  // The bucket being served (cobros-bucket-filter S1). Seeded from the URL once;
+  // every refetch reads THIS state, so the rows and the active chip never desync.
+  const [vista, setVista] = useState<VistaTableroCxc>(vistaInicial);
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   // Apply the canonical read's result to state. `recargar` reads a fresh
   // snapshot and pushes it in — the single source stays `consultarSaldoCxcAction`
@@ -163,12 +207,22 @@ export function CxcBoardScreen() {
   const ultimaSolicitud = useRef(0);
 
   // One read for one server page; the payload carries the search ONLY when a
-  // filter is applied (a blank search must never look like a filter on the wire).
-  async function consultar(page: number, termino: string | null): Promise<void> {
+  // filter is applied (a blank search must never look like a filter on the wire)
+  // and ALWAYS carries the bucket, so no refetch path can silently widen back to
+  // TODAS. `vistaOverride` is the chip's explicit value: state is asynchronous, so
+  // the click passes the new bucket instead of reading a stale closure (JD-A-010).
+  async function consultar(
+    page: number,
+    termino: string | null,
+    vistaOverride?: VistaTableroCxc,
+  ): Promise<void> {
+    const bucket = vistaOverride ?? vista;
     const llamada = ++ultimaSolicitud.current;
     try {
       const r = await consultarSaldoCxcAction(
-        termino === null ? { page } : { page, busqueda: termino },
+        termino === null
+          ? { page, vista: bucket }
+          : { page, busqueda: termino, vista: bucket },
       );
       if (llamada !== ultimaSolicitud.current) return;
       aplicar(r);
@@ -179,22 +233,25 @@ export function CxcBoardScreen() {
     }
   }
 
-  // Reload for handlers (after a committed collection) — the SAME server page and
-  // the SAME search, a normal call, not in an effect, so the compiler's effect
-  // rule never applies.
+  // Reload for handlers (after a committed collection). A collected row almost
+  // always LEAVES the active bucket, so a bucket view may lose its last page:
+  // it refetches page 1. TODAS keeps today's same-page refetch (the pre-existing
+  // shrink edge is out of scope for this change).
   async function recargar(): Promise<void> {
-    await consultar(servida?.page ?? 1, busqueda);
+    const pagina = vista === "TODAS" ? (servida?.page ?? 1) : 1;
+    await consultar(pagina, busqueda);
   }
 
   // The mount fetch settles state from the action's resolution callback (an
   // external-system boundary), never synchronously in the effect body — the same
-  // convention as `PosScreen`/`ReturnForm`.
+  // convention as `PosScreen`/`ReturnForm`. The URL bucket rides this FIRST read
+  // (S4): a deep link renders its filtered page immediately, with no extra fetch.
   useEffect(() => {
     // Same convention as PosScreen/ReturnForm: the state settles in the
     // action's resolution callback, never synchronously in the effect body
     // (react-hooks/set-state-in-effect). The guard still applies.
     const llamada = ++ultimaSolicitud.current;
-    void consultarSaldoCxcAction({ page: 1 })
+    void consultarSaldoCxcAction({ page: 1, vista: vistaInicial })
       .then((r) => {
         if (llamada === ultimaSolicitud.current) aplicar(r);
       })
@@ -203,7 +260,27 @@ export function CxcBoardScreen() {
         setError(`[${CONEXION_FALLIDA}] ${mensajeTransporte(CONEXION_FALLIDA)}`);
         setCargando(false);
       });
+    // MOUNT-ONLY on purpose (design D-4): `vistaInicial` is the URL's opening
+    // position, not a controlled value. Re-running this on a prop change would be
+    // the prop→state sync the design forbids (it would race/replace the user's
+    // chip); after mount the client state is authoritative.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ONE path for a chip click (S4): the state, the single fetch funnel and the URL
+  // move together, so the served rows, the active chip and the address bar can
+  // never disagree. The URL is rebuilt on the CURRENT pathname (the same island is
+  // served at `/cobros`, and a cross-route replace would remount it and drop the
+  // active search) keeping every other param intact.
+  function cambiarVista(nueva: VistaTableroCxc): void {
+    if (nueva === vista) return;
+    setVista(nueva);
+    setCargando(true);
+    void consultar(1, busqueda, nueva);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("vista", nueva);
+    router.replace(`${pathname}?${params.toString()}`);
+  }
 
   async function navegarA(page: number): Promise<void> {
     setCargando(true);
@@ -334,26 +411,52 @@ export function CxcBoardScreen() {
         </nav>
       )}
 
+      {/* The bucket filter (S1/S7): a labelled button group of `aria-pressed`
+          chips, one per VISTAS_TABLERO, with the TENANT-wide count of its bucket.
+          Above the sections on purpose: it applies to the ROWS, while the
+          «Próximas a vencer» panel and the KPI strip stay unfiltered. */}
+      <FiltroVistas vista={vista} contadores={servida.contadores} onCambiar={cambiarVista} />
+
       <div className="grid gap-3 2xl:grid-cols-[2fr_1fr]">
         <div className="flex min-w-0 flex-col gap-3">
-          <SeccionCobros
-            titulo="En mora"
-            tono="mora"
-            pagina={enMora}
-            onAbrir={setCobro}
-          />
-          <SeccionCobros
-            titulo="Parciales"
-            tono="parcial"
-            pagina={parcial}
-            onAbrir={setCobro}
-          />
-          <SeccionCobros
-            titulo="Pendientes"
-            tono="pendiente"
-            pagina={pendiente}
-            onAbrir={setCobro}
-          />
+          {vista === "TODAS" ? (
+            <>
+              <SeccionCobros
+                titulo="En mora"
+                tono="mora"
+                pagina={enMora}
+                onAbrir={setCobro}
+                conteo="pagina"
+              />
+              <SeccionCobros
+                titulo="Parciales"
+                tono="parcial"
+                pagina={parcial}
+                onAbrir={setCobro}
+                conteo="pagina"
+              />
+              <SeccionCobros
+                titulo="Pendientes"
+                tono="pendiente"
+                pagina={pendiente}
+                onAbrir={setCobro}
+                conteo="pagina"
+              />
+            </>
+          ) : (
+            // ONE bucket: a single section whose header count is SUPPRESSED —
+            // the chip already carries the tenant-wide number, so a page-scoped
+            // one next to it could only mislead.
+            <SeccionCobros
+              titulo={ETIQUETA_VISTA[vista]}
+              tono={TONO_VISTA[vista]}
+              pagina={
+                vista === "EN_MORA" ? enMora : vista === "PARCIAL" ? parcial : pendiente
+              }
+              onAbrir={setCobro}
+              conteo="suprimido"
+            />
+          )}
         </div>
         <ProximasAVencer proximas={servida.proximas} />
       </div>
@@ -475,16 +578,73 @@ function ProximasAVencer({
   );
 }
 
+/**
+ * The bucket chips (S1/S7): a LABELLED button group (not `role=tab`), one chip per
+ * `VISTAS_TABLERO`, each `aria-pressed` when it is the served bucket and carrying
+ * the TENANT-wide count of its bucket from the server's `contadores`.
+ *
+ * The accessible name is `Ver solo <etiqueta>`, deliberately distinct from the
+ * sections' `aria-label`s ("En mora" / "Parciales" / "Pendientes") so screen
+ * readers announce which control filters and which region lists, and existing
+ * section queries keep a unique match.
+ */
+function FiltroVistas({
+  vista,
+  contadores,
+  onCambiar,
+}: {
+  readonly vista: VistaTableroCxc;
+  readonly contadores: ContadoresTableroCxc;
+  readonly onCambiar: (vista: VistaTableroCxc) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Filtrar por estado de cobro"
+      className="flex flex-wrap items-center gap-2"
+    >
+      <span className="text-xs text-ink-muted">Ver</span>
+      {VISTAS_TABLERO.map((bucket) => (
+        <Button
+          key={bucket}
+          type="button"
+          size="sm"
+          variant={bucket === vista ? "secondary" : "outline"}
+          aria-pressed={bucket === vista}
+          aria-label={`Ver solo ${ETIQUETA_VISTA[bucket]}`}
+          data-testid={`cxc-chip-${bucket}`}
+          onClick={() => onCambiar(bucket)}
+        >
+          {ETIQUETA_VISTA[bucket]}
+          <span
+            className="ml-1 tabular-nums text-ink-muted"
+            data-testid={`cxc-chip-contador-${bucket}`}
+          >
+            {contadores[CONTADOR_DE_VISTA[bucket]]}
+          </span>
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 function SeccionCobros({
   titulo,
   tono,
   pagina,
   onAbrir,
+  conteo,
 }: {
   readonly titulo: string;
   readonly tono: Tono;
   readonly pagina: ReturnType<typeof paginar<SaldoCxCVistaTablero>>;
   readonly onAbrir: (fila: CobroAbierto) => void;
+  /**
+   * `pagina` renders the page-scoped count QUALIFIED as such (TODAS, where three
+   * sections share one page cut); `suprimido` renders no count at all (a bucket
+   * view, where the chip already carries the tenant-wide number).
+   */
+  readonly conteo: "pagina" | "suprimido";
 }) {
   if (pagina.total === 0) {
     // An empty bucket is ONE slim line (title + count + message).
@@ -492,7 +652,9 @@ function SeccionCobros({
       <Card aria-label={titulo} size="sm" className="py-2">
         <div className="flex flex-wrap items-baseline gap-x-2 px-3">
           <span className="text-sm font-semibold text-ink">{titulo}</span>
-          <span className="text-xs text-ink-muted">({pagina.total})</span>
+          {conteo === "pagina" && (
+            <span className="text-xs text-ink-muted">({pagina.total})</span>
+          )}
           <span className="text-sm text-ink-muted">Sin cuentas en esta categoría.</span>
         </div>
       </Card>
@@ -504,9 +666,14 @@ function SeccionCobros({
       <CardHeader>
         <CardTitle className="text-sm font-semibold">
           {titulo}{" "}
-          {/* Page-scoped bucket count (design risk #3 — accepted behavior
-              change). The GLOBAL figures live in the KPI strip above. */}
-          <span className="text-xs font-normal text-ink-muted">({pagina.total})</span>
+          {/* PAGE-SCOPED bucket count, QUALIFIED as such (S3/A-013): the tenant-wide
+              figure lives in the chip group above, and the two must never read as
+              one number. A bucket view suppresses it entirely. */}
+          {conteo === "pagina" && (
+            <span className="text-xs font-normal text-ink-muted">
+              ({pagina.total} en esta página)
+            </span>
+          )}
         </CardTitle>
       </CardHeader>
       <CardContent>
