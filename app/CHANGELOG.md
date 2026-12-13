@@ -1,3 +1,9 @@
+## [0.71.2](https://github.com/Wilfredery/SystemFact/compare/v0.71.1...v0.71.2) (2026-12-13)
+
+### Bug Fixes
+
+* **ventas, cobros:** the credit check that decides whether a client can buy on credit now sees what the client owes across EVERY branch of the company, not only the branch making the sale. Before, the check read only the acting branch's invoices and payments, so a client over the limit because of debt in another branch could be granted credit there, an overdue invoice in another branch did not block, and a client who had already paid at another branch could be wrongly refused. Only the credit check's read was widened (read-only; the acting branch setting is restored before any write): the balance formula, the CxC board and the invoice printout are unchanged, other companies stay invisible, and a refused sale still burns no invoice number.
+
 ## [0.71.1](https://github.com/Wilfredery/SystemFact/compare/v0.71.0...v0.71.1) (2026-12-12)
 
 ### Bug Fixes
