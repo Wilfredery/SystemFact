@@ -173,7 +173,7 @@ interface WaitingPid {
  * Poll until at least one transaction is parked on a lock (v2r-10 protocol).
  * Fails loudly on timeout instead of proceeding non-deterministically.
  */
-async function esperarUnEsperando(db: PrismaClient, contexto: string): Promise<void> {
+async function esperarUnEsperando(db: PrismaClient, contexto: string, minimo = 1): Promise<void> {
   const inicio = Date.now();
   for (;;) {
     const esperando = await db.$queryRaw<WaitingPid[]>`
@@ -183,10 +183,10 @@ async function esperarUnEsperando(db: PrismaClient, contexto: string): Promise<v
         AND a.wait_event IS NOT NULL
         AND a.datname = current_database()
         AND a.pid <> pg_backend_pid()`;
-    if (esperando.length >= 1) return;
+    if (esperando.length >= minimo) return;
     if (Date.now() - inicio > 15_000) {
       throw new Error(
-        `Race parking failed (${contexto}): no transaction waiting after 15s`,
+        `Race parking failed (${contexto}): fewer than ${String(minimo)} transaction(s) waiting after 15s`,
       );
     }
     await new Promise((resolve) => setTimeout(resolve, 15));
@@ -414,6 +414,94 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     expect(await db.movimientoInventario.count({ where: { ventaId: id } })).toBe(0); // no debit
     // No COBRO anywhere: the only receivable is the seeded 20,000 one, still unpaid.
     expect(await db.pago.count({ where: { empresaId: ctx.empresaId } })).toBe(0);
+  });
+
+
+  it("credit limit race (T5): two concurrent confirms for the same client in different branches never jointly exceed the limit", async () => {
+    const f = fixture!;
+    const ctx2 = ctxA2(f);
+    const prod = await crearProductoVenta({ empresaId: ctx.empresaId, categoriaId: catA, codigo: "t5-race", precioVenta: "100.00", tasa: 18 });
+    await fijarStock(ctx.sucursalId, prod.id, "50.000");
+    await fijarStock(ctx2.sucursalId, prod.id, "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+
+    // Limit 200.00: ONE 118.00 sale fits, TWO (236.00) jointly exceed it.
+    const clienteId = await crearClienteCredito(ctx, "Carrera-T5", { limite: "200.00" });
+    const id1 = await crearBorradorCliente(ctx, clienteId, prod.id);
+    const id2 = await crearBorradorCliente(ctx2, clienteId, prod.id);
+
+    const db = getHarnessDb();
+    const blockerDb = crearClienteBloqueador();
+    let releaseBlocker!: () => void;
+    const unlocked = new Promise<void>((resolve) => {
+      releaseBlocker = resolve;
+    });
+    let signalLockHeld!: () => void;
+    const lockHeld = new Promise<void>((resolve) => {
+      signalLockHeld = resolve;
+    });
+    const blockerPromise = blockerDb.$transaction(
+      async (btx) => {
+        await btx.$executeRaw`
+          SELECT "id" FROM "NCF_SECUENCIA"
+          WHERE "empresaId" = ${ctx.empresaId}::int
+            AND "tipoNcf" = 'B02'::"TipoNcfSecuencia"
+          FOR UPDATE`;
+        signalLockHeld();
+        await unlocked;
+        throw new Error("blocker released (intentional rollback trigger)");
+      },
+      { timeout: 60_000 },
+    );
+    void blockerPromise.catch(() => undefined);
+
+    let r1: Awaited<ReturnType<typeof confirmarVenta>>;
+    let r2: Awaited<ReturnType<typeof confirmarVenta>>;
+    try {
+      await lockHeld;
+      // Both confirms start while the NCF row is held: with no client lock both
+      // pass the gate on the pre-commit balance and park at the NCF lock; with
+      // the client lock #2 parks at the gate instead. Either way two sessions
+      // are waiting before the blocker is released.
+      const p1 = withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id1 }));
+      await esperarUnEsperando(db, "confirm #1 parked at the NCF lock");
+      const p2 = withTenantTransaction(ctx2, (tx) => confirmarVenta(tx, ctx2, { id: id2 }));
+      await esperarUnEsperando(db, "both confirms parked", 2);
+      releaseBlocker();
+      [r1, r2] = await Promise.all([p1, p2]);
+    } finally {
+      releaseBlocker();
+      await Promise.allSettled([blockerPromise]);
+      await blockerDb.$disconnect();
+    }
+
+    const resultados = [r1, r2];
+    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
+    const rechazada = resultados.find((r) => !r.ok);
+    expect(rechazada && !rechazada.ok ? rechazada.code : null).toBe("LIMITE_CREDITO_EXCEDIDO");
+    expect(await db.factura.count({ where: { clienteId, estado: "VIGENTE" } })).toBe(1);
+    const saldo = await db.factura.aggregate({ where: { clienteId, estado: "VIGENTE" }, _sum: { total: true } });
+    expect(Number(saldo._sum.total)).toBeLessThanOrEqual(200);
+  });
+
+  it("credit double-click near the limit: the loser reports VENTA_INMUTABLE, never the credit rejection (T5)", async () => {
+    const prod = await productoConStock("t5-dbl", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const clienteId = await crearClienteCredito(ctx, "Doble-clic-T5", { limite: "150.00" });
+    const id = await crearBorradorCliente(ctx, clienteId, prod); // 118.00
+
+    const resultados = await Promise.allSettled([
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+    ]);
+    const codigos = resultados.map((r) =>
+      r.status === "fulfilled" ? (r.value.ok ? "OK" : r.value.code) : (r.reason as { code?: string }).code,
+    );
+    expect(codigos.filter((c) => c === "OK")).toHaveLength(1);
+    expect(codigos).not.toContain("LIMITE_CREDITO_EXCEDIDO");
+    expect(await getHarnessDb().factura.count({ where: { ventaId: id } })).toBe(1);
   });
 
   it("contado close-the-loop (R-V15): one full-total COBRO → PAGADA; an outer abort leaves no COBRO", async () => {

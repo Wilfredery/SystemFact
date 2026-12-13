@@ -1,3 +1,9 @@
+## [0.71.3](https://github.com/Wilfredery/SystemFact/compare/v0.71.2...v0.71.3) (2026-12-13)
+
+### Bug Fixes
+
+* **ventas, cobros:** two credit sales for the same client confirmed at the same moment (for example from two branches) can no longer jointly exceed the client's credit limit. Before, both checks read the balance before either sale was saved, so both passed. Now confirming a credit sale briefly locks that one client's record, so the second sale waits and is checked against the real balance after the first is saved; the limit and credit settings are read after the wait, so a limit change made meanwhile is honored. Cash sales take no lock. A double click on the same sale near the limit now answers "already confirmed" instead of a wrong "limit exceeded" message. No balance formula, screen or database change.
+
 ## [0.71.2](https://github.com/Wilfredery/SystemFact/compare/v0.71.1...v0.71.2) (2026-12-13)
 
 ### Bug Fixes

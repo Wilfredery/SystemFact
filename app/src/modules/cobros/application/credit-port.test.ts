@@ -23,12 +23,13 @@ interface LlamadaSetConfig {
 }
 
 /** Records the set_config statements IN ORDER around a fake $queryRaw aggregate. */
-function crearTxGrabador(llamadas: LlamadaSetConfig[]): PrismaTx {
+function crearTxGrabador(llamadas: LlamadaSetConfig[], eventos: string[] = []): PrismaTx {
   let orden = 0;
   const tx = {
     $executeRaw(strings: TemplateStringsArray, ...valores: unknown[]): Promise<number> {
       orden += 1;
       const sql = strings.join("?");
+      if (sql.includes("set_config")) eventos.push("set_config");
       const m = /set_config\('([^']+)',\s*(?:''|\?)/.exec(sql);
       if (m !== null) {
         const esVacio = /set_config\('[^']+',\s*''/.test(sql);
@@ -36,7 +37,15 @@ function crearTxGrabador(llamadas: LlamadaSetConfig[]): PrismaTx {
       }
       return Promise.resolve(1);
     },
-    $queryRaw(): Promise<unknown[]> {
+    $queryRaw(strings: TemplateStringsArray): Promise<unknown[]> {
+      if (strings.join("?").includes("FOR NO KEY UPDATE")) {
+        // The per-client lock (T5): returns the COMMITTED credit terms.
+        eventos.push("lock-cliente");
+        return Promise.resolve([
+          { creditoHabilitado: true, limiteCredito: "1000.00", plazoCreditoDias: 30 },
+        ]);
+      }
+      eventos.push("lectura-saldo");
       // One VIGENTE invoice row: 900 pending, another branch's row is irrelevant
       // here — this probe pins the GUC sequence, not the aggregate arithmetic
       // (the integration suite owns that against the real DB).
@@ -97,8 +106,13 @@ describe("evaluarCreditoCliente — the gate widens company-wide and restores (m
   it("a WIDENED read whose aggregate throws still restores the branch GUC (finally holds)", async () => {
     const llamadas: LlamadaSetConfig[] = [];
     const tx = crearTxGrabador(llamadas);
-    (tx as unknown as { $queryRaw: () => Promise<unknown[]> }).$queryRaw = () =>
-      Promise.reject(new Error("boom"));
+    const original = (tx as unknown as { $queryRaw: (s: TemplateStringsArray) => Promise<unknown[]> }).$queryRaw;
+    (tx as unknown as { $queryRaw: (s: TemplateStringsArray) => Promise<unknown[]> }).$queryRaw = (
+      strings: TemplateStringsArray,
+    ) =>
+      strings.join("?").includes("FOR NO KEY UPDATE")
+        ? original(strings)
+        : Promise.reject(new Error("boom"));
 
     await expect(
       evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
@@ -109,5 +123,40 @@ describe("evaluarCreditoCliente — the gate widens company-wide and restores (m
     ).rejects.toThrow("boom");
 
     expect(llamadas.map((l) => l.valor)).toEqual(["", "42"]);
+  });
+
+  it("takes the per-client lock BEFORE the widened balance read (credit-limit race, T5)", async () => {
+    const eventos: string[] = [];
+    const tx = crearTxGrabador([], eventos);
+
+    await evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
+      clienteId: 55,
+      totalVenta: "500.00",
+      fecha: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    expect(eventos).toEqual(["lock-cliente", "set_config", "lectura-saldo", "set_config"]);
+  });
+
+  it("a CONTADO client takes no client lock and reads no balance", async () => {
+    const eventos: string[] = [];
+    const tx = crearTxGrabador([], eventos);
+    (tx as unknown as { cliente: { findFirst: () => Promise<unknown> } }).cliente.findFirst = () =>
+      Promise.resolve({
+        tipoCliente: "MINORISTA",
+        esConsumidorFinal: false,
+        creditoHabilitado: false,
+        limiteCredito: { toFixed: () => "0.00" },
+        plazoCreditoDias: 0,
+      });
+
+    const r = await evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
+      clienteId: 55,
+      totalVenta: "500.00",
+      fecha: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    expect(r).toEqual({ forma: "CONTADO" });
+    expect(eventos).toEqual([]);
   });
 });

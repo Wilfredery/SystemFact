@@ -34,6 +34,7 @@ import {
 } from "../domain/credito";
 import { diasVencidoEnSD } from "../domain/en-mora";
 import {
+  bloquearClienteParaCreditoEnTx,
   consultarSaldoCxcEnTx,
   leerPerfilCreditoEnTx,
 } from "../infrastructure/saldo-cxc.repository";
@@ -105,6 +106,12 @@ export async function evaluarCreditoCliente(
     return { forma: "CONTADO" };
   }
 
+  // Serialize per client BEFORE the balance read (credit-limit race, T5): two
+  // concurrent credit confirms for the same client queue on this row lock, so the
+  // later one reads the post-commit balance. The locked row also yields the
+  // COMMITTED credit terms, which replace the pre-lock profile below.
+  const terminos = await bloquearClienteParaCreditoEnTx(tx, ctx, input.clienteId);
+
   // Reuse the CANONICAL aggregate (R-K1: no second balance source) filtered to
   // this client: its Σ pending projection and its worst SD-days-overdue unpaid
   // receivable. REVERTIDO cobros are already excluded by the aggregate itself.
@@ -128,7 +135,7 @@ export async function evaluarCreditoCliente(
     if (pendiente.greaterThan(0)) {
       const dias = diasVencidoEnSD({
         fechaEmision: f.fechaEmision,
-        plazoCreditoDias: perfil.plazoCreditoDias,
+        plazoCreditoDias: terminos.plazoCreditoDias,
         now: input.fecha,
       });
       if (dias > diasEnMoraMaximo) diasEnMoraMaximo = dias;
@@ -136,9 +143,9 @@ export async function evaluarCreditoCliente(
   }
 
   const regla: ReglaCreditoResultado = evaluarReglaCredito({
-    creditoHabilitado: perfil.creditoHabilitado,
+    creditoHabilitado: terminos.creditoHabilitado,
     pendienteTotal: pendienteTotal.toFixed(2),
-    limiteCredito: perfil.limiteCredito,
+    limiteCredito: terminos.limiteCredito,
     totalVenta: input.totalVenta,
     diasEnMoraMaximo,
   });

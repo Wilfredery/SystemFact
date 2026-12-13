@@ -225,6 +225,21 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
     }
   });
 
+  it("a credit rejection for a sale that is no longer BORRADOR reports VENTA_INMUTABLE (double-click, T5)", async () => {
+    (evaluarCreditoPort.evaluarCreditoCliente as jest.Mock).mockResolvedValue({
+      forma: "CREDITO",
+      permitido: false,
+      code: "LIMITE_CREDITO_EXCEDIDO",
+      message: "x",
+    });
+    (leerVentaParaConfirmarEnTx as jest.Mock)
+      .mockResolvedValueOnce(ventaBorrador)
+      .mockResolvedValueOnce({ ...ventaBorrador, estado: "CONFIRMADA" });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.code).toBe("VENTA_INMUTABLE");
+  });
+
   it("THROWS CONCURRENCIA_CONFLICTO when the flip misses an edited draft — the consume rolls back (v2r-10)", async () => {
     (confirmarVentaFlipEnTx as jest.Mock).mockResolvedValue({ flipUpdated: false });
     await expect(confirmarVenta(txMock, ctxMock, { id: 7 })).rejects.toMatchObject({
