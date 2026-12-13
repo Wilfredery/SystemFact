@@ -348,6 +348,53 @@ describe("CxC board — fluid layout (fluid-layout T4)", () => {
     expect(nombre.className).not.toContain("max-w-");
   });
 
+  it("the tables get the FULL width below 2xl: the Próximas a vencer aside only sits beside them from 2xl (0.71.4)", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    // At lg (1024+) the 2fr/1fr split squeezed the 8-column table to ~614px at
+    // the owner's 1093px viewport and clipped the Cobrar button.
+    const rejilla = screen.getByRole("complementary", { name: "Próximas a vencer" })
+      .parentElement;
+    expect(rejilla?.className).toContain("2xl:grid-cols-[2fr_1fr]");
+    expect(rejilla?.className).not.toMatch(/(^|\s)(lg|xl|md|sm):grid-cols/);
+  });
+
+  it("short-screen density (0.71.4): KPI strip is ONE flex row, header cells use the compact px-3, every KPI stays", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const kpis = screen.getByRole("region", { name: "Resumen de cuentas por cobrar" });
+    expect(kpis.className).toContain("flex");
+    expect(kpis.className).not.toContain("grid-cols");
+    for (const id of [
+      "cxc-kpi-total-pendiente",
+      "cxc-kpi-facturas-pendientes",
+      "cxc-kpi-en-mora",
+    ]) {
+      expect(within(kpis).getByTestId(id)).toBeInTheDocument();
+    }
+    // px-3 (not the shared px-4) keeps Estado de cuenta/Detalle/Cobrar on ONE
+    // line at the owner's 1093px viewport instead of a 2-line, 114px row.
+    const fila1 = screen.getByTestId("cxc-fila-1");
+    const celdas = fila1.querySelectorAll("td");
+    expect(celdas.length).toBe(8);
+    for (const td of celdas) expect(td.className).toContain("px-3");
+    expect(screen.getByRole("button", { name: "Cobrar factura 1" })).toBeInTheDocument();
+  });
+
+  it("an empty bucket collapses into its header line (no tall empty card)", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const enMora = screen.getByLabelText("En mora");
+    expect(within(enMora).getByText("Sin cuentas en esta categoría.")).toBeInTheDocument();
+    expect(enMora.querySelector("table")).toBeNull();
+  });
+
   it("the loading and error states render inside the same fluid <main>", () => {
     // A never-resolving query keeps the loading state stable for the assertion.
     mockSaldo.mockReturnValue(new Promise(() => {}));
