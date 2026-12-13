@@ -1,0 +1,67 @@
+# SystemFact audit run-4 — TO-FIX LIST (2026-12-13, commit 649ddd8)
+Source-only audit (no code executed). 29 hunters + 5 independent verifiers. Core protections held: no cross-tenant leak, no SQL injection, all write actions authorized server-side + RLS second wall.
+Owner decisions applied: DANADO no second debit; credit terms admin-only (sales roles see yes/no); keep refunds on cancel; margenPorcentaje admin-only; hide saldo from Despachador; block confirm for inactive client; block ITBIS rate removal while products use it; Supabase signups closed; prod-smoke environment restricted; Paddle deferred.
+Rule: one PR at a time (AGENTS.md). Suggested order below. Each item: file:line, fix, test.
+
+## PR-1 Fiscal filing (medium) — DGII TXT parts > 1 unreachable
+- reportes/ui/fiscal-panel.tsx:157-184, ui/url.ts:115-133: pass `cantidadArchivos` to PanelDgiiTxt, render one `construirHrefExportarTxt(seleccion, n)` link per part; fix copy.
+- Test: component test with cantidadArchivos=3 renders parte=1,2,3.
+
+## PR-2 Stock and money (medium, confirmed)
+- A. DANADO return debits stock twice: inventario-repository.ts ~1212-1220 `registrarDevolucionEnTx`: SALIDA_MERMA delta=0 (zero-net movement, no shortage/ceiling check); crear-devolucion.ts ~379-382 preflight leaves stock unchanged for DANADO. Update cancelar-vs-devolucion.integration.test.ts:254-262 (86->90, 92->96), add sold-out DANADO case, update devolucion README.
+- B. Cancel reverses cash refunds: cobros/infrastructure/pago-repository.ts:188-201 add `tipo: COBRO` to updateMany and findMany. Also check reportes/infrastructure/operacional-repository.ts:331. Test: sale with COBRO + REEMBOLSO, cancel: REEMBOLSO stays APLICADO, caja Devoluciones unchanged.
+
+## PR-3 Role exposure (sales roles) (medium/low, confirmed)
+- cliente/http/shared.ts:62-74 `toDto(c, verCredito)`; actions.lectura.ts:58,88 compute verCredito with ROLES_GESTION_CREDITO; keep creditoHabilitado only. Update actions.test.ts:255,275-277.
+- Credit gate relay: venta/application/confirmar-venta.ts ~160-173, ~394-399 and cobros credit-port.ts: non-cobros roles get generic rejection code and no plazoCreditoDias.
+- inventario valorInventario: inventario/http/actions.lectura.ts + consultar-inventario.ts:46 null for non-Administrador; InventarioScreen.tsx:174-178 hide KPI.
+- producto margenPorcentaje: producto-consulta-projection.ts:60-61, obtener-producto.ts:80 null unless ROLES_GESTION_PRODUCTOS.
+- factura print saldo: venta/application/consultar-factura-impresion.ts:106-108 saldo null unless ROLES_COBROS.
+- Also check caja/ui/CajaScreen.tsx:290-295 (costoVendido, margenBruto) role gate (ROLES_VER_CAJA is Administrador-only, probably fine).
+
+## PR-4 Races on deactivation and edit (needs two-transaction tests; one work item)
+- cliente: lock CLIENTE FOR UPDATE before tieneVentasNoCanceladas (desactivar-cliente.ts, cliente-repository.ts:325,403; pattern of bloquearClienteParaAnonimizarEnTx).
+- producto: FOR UPDATE on PRODUCTO before probe (desactivar-producto.ts:56; producto-repository.ts:403,415); FOR SHARE in venta-repository.ts:204.
+- proveedor: FOR UPDATE on PROVEEDOR before count (desactivar-proveedor.ts:61); FOR SHARE in compra-repository.ts:206-215 / crear-compra.ts:80; confirmar-compra.ts:119-124 reject inactive supplier.
+- producto edit-after-deactivate (confirmed): producto-repository.ts:357 add `activo: true`; :401-402 bump version on deactivate.
+- venta confirm: venta-repository.ts:653-672 select `activo`; confirmar-venta.ts:245 return CLIENTE_INACTIVO before NCF consume.
+- Tests: two-tx integration per case; unit for confirm with inactive client/supplier.
+
+## PR-5 CI and release (medium/low)
+- ci.yml:372-385 ci-gate: require `success` for each needed job; skips allowed only for commits/version-bump on push. (Master protection requires only "CI gate", 0 reviews, so this is a real gap.)
+- ci.yml version-bump: run guard copy from base ref; do not exempt the guard itself.
+- prod-smoke.yml / prod-demo.yml: add job-level `if: github.ref == 'refs/heads/master'`; origin assertion for PROD_BASE_URL/DEMO_BASE_URL in playwright prod configs; remove dead playwright-report upload (prod-smoke.yml:109).
+- csp-report: route.ts:92 / csp-report.ts:45-63 parse first, charge one token per emitted report.
+- Pin `npx supabase@3.0.0` (integrity), use env var for github.base_ref in ci.yml.
+
+## PR-6 Login rate limit (medium, depends on Vercel header behaviour)
+- login-throttle.ts / login-attempt-repository.ts: add username-only ceiling; correct docblock login-throttle.ts:107-110. Test: N failures from N distinct ips refuse attempt N+1.
+- Hardening: auth-identity.ts enlazarAuthSub require provenance (operator-set marker) before first-login bind; keep hosted signups disabled.
+
+## PR-7 Small fixes (low)
+- Global margin stuck: tenant/infrastructure/administracion-config-repository.ts:230-236 write reader must ignore closed rows (or SET path closes with activa=false); test set,change,clear,set.
+- ITBIS rate removal while products use it: block with message "N products still use rate X" (gestion-configuracion.ts, leerTasasItbisEnUsoEnTx).
+- CSV control chars: csv-writer.ts:95 strip leading [\x00-\x20\x7F﻿] before lead check; tests.
+- CSV export span cap (<=366 days, require desde/hasta) in exportar-operativos.ts / exportar.ts.
+- categoria listar audit throttle 60s (listar-categorias.ts:56), reuse producto window.
+- Pagination: cap `page`; auditoria `texto` max 100 chars.
+
+## Hardening (not bugs yet)
+RLS WITH CHECK on INVENTARIO/DETALLE_VENTA/DETALLE_NOTA_CREDITO/DETALLE_COMPRA/MOVIMIENTO_INVENTARIO binds empresa only (enable_rls.sql:460,489,514,539,565): add sucursal predicate + assert in verify-rls.ts; MOVIMIENTO_INVENTARIO no DB append-only guard; verify-rls.ts does not assert usuario_login_flow_column_guard; suscripcion trigger sets is_bootstrap for whole tx (migration 20261210230000:307); audit_select admits NULL-sucursal rows (enable_rls.sql:433); is_login_flow/is_bootstrap are plain GUC flags (consider SECURITY DEFINER lookup); tieneRolPermitidoEnTx copied in 8 modules; reads that filter empresa only and rely on RLS for branch (venta-repository.ts:1120, pago-repository.ts:130); fiscal 607 JOIN FACTURA and dashboard PRODUCTO join lack empresaId pin; cliente-repository.ts:688 fabricates esAdmin; reemplazarRolesEnTx deleteMany without empresaId; widen helper restores ctx.sucursalId and has 3 inline copies (venta-repository.ts:739-749); cancel vs return deadlock lock order (take FACTURA before VENTA flip); listarSucursales* actions lack action-level gate; admin page reads before puedeVer; estado-cuenta page ignores clienteId; cancelar-compra lacks sucursal guard (RLS covers); first ITBIS save no lock; ULTIMA_ACTIVA count unlocked; logout no explicit origin check; ajustar-inventario toFixed(3) rounding for non-HTTP callers; DGII rellenarAlnum UTF-16 vs UTF-8 width; inactive-but-authenticated user redirect loop /login<->/dashboard (proxy.ts:92, layout.tsx:29); proxy matcher image suffix: delete x-sf-path before matcher skip (optional).
+Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtime uses systemfact_app so low); FORCE RLS missing only on _prisma_migrations and LOGIN_INTENTO (by design).
+
+## Owner open items
+- Pending legal terms are not enforced by write Server Actions (documented limitation, auth/README.md:218-220): accept risk or add one shared check.
+- Admin of branch A can move a branch-B user then edit them (approved spec): fix misleading comment in tenant/http/shared.ts.
+- Supabase hosted: keep signups disabled; Vercel: confirm it overwrites client x-real-ip / x-forwarded-for.
+
+## Deferred (owner): Paddle
+- src/proxy.ts PUBLIC_PATHS lacks /api/webhooks/paddle (webhook 307 to /login).
+- suscripciones/application/registrar-evento-paddle.ts:53-113 returns {ok:false} instead of throwing: partial commit leaves no open subscription; validate ends_at/canceled_at with Date.parse in mapeo-paddle.ts.
+- Subscription page: keep visible, show payment actions disabled with clear "not available in this version" wording (separate PR).
+
+## NOT REVIEWED (coverage gaps)
+Operator scripts that use the production credential: app/tools/scripts/supabase-prod-migrate.ps1, seed-cloud-bootstrap*.ts/.ps1, seed-e2e-automation-prod.ps1, set-prod-app-role.ts, provision-empresa.ts credential handling; .github/ci/provision-local-e2e.sh and e2e-fixture.sql. Not executed anywhere: all findings are source-derived; no integration/E2E run. Hosted settings unobserved: Vercel header/firewall behaviour, Supabase auth settings (owner reports signups closed).
+
+## Fast-audit items closed or folded in
+cancel reverses REEMBOLSO (PR-2), DANADO (PR-2), DGII parts (PR-1), cliente/producto deactivation races (PR-4), categoria audit (PR-7), non-admin cancel wrong error code DESCUENTO_NO_AUTORIZADO (venta-service.ts cancelarVenta: add role-specific code), pago history take:100 truncation (pago-repository.ts:253), plazo aria-describedby (ClienteFormulario.tsx:269), login audit failure after good password (actions.login.ts), 2 lint warnings (venta-ui.spec.tsx:142, check-version-bump.mjs:140), repeat identical return rejected (documented as intended; needs idempotency key only if owner wants).
