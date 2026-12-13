@@ -23,7 +23,8 @@ export default async function ReciboReprintPage({
   }
 
   const { correlativo: raw } = await params;
-  const correlativo = Number.parseInt(raw, 10);
+  // Strict digits: parseInt would accept "12abc"/"12.9" as 12 (same rule as the factura route).
+  const correlativo = /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : Number.NaN;
   if (!Number.isInteger(correlativo) || correlativo <= 0) {
     redirect("/cobros/cxc-board");
   }

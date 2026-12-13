@@ -1,3 +1,9 @@
+## [0.72.1](https://github.com/Wilfredery/SystemFact/compare/v0.72.0...v0.72.1) (2026-12-13)
+
+### Bug Fixes
+
+* **cobros:** printing a receipt (Imprimir on the receipt reprint screen) printed the whole app, with the side menu, header and buttons around the receipt. It now prints only the receipt, like the invoice does. Opening a receipt address with extra characters after the number (for example `/cobros/recibo/12abc`) no longer opens receipt 12; it returns to the receivables board. A new test checks the printed output of both the receipt and the invoice.
+
 ## [0.72.0](https://github.com/Wilfredery/SystemFact/compare/v0.71.5...v0.72.0) (2026-12-13)
 
 ### Features

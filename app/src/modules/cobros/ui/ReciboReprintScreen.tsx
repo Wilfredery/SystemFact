@@ -64,7 +64,19 @@ export function ReciboReprintScreen({ correlativo }: { readonly correlativo: num
 
   return (
     <div className="mx-auto flex max-w-md flex-col gap-4">
-      <div className="flex items-center justify-between">
+      {/* Print isolation: only the receipt prints, never the app shell
+          (mirrors FacturaPrintScreen; print-audit defect #1). */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .recibo-print-doc, .recibo-print-doc * { visibility: visible; }
+          .recibo-print-doc { position: absolute; inset: 0; margin: 0; border: 0 !important; background: #ffffff !important; color: #18181b !important; }
+          .recibo-print-doc * { color: #18181b !important; border-color: #d4d4d8 !important; }
+          .no-print { display: none !important; }
+        }
+        @page { margin: 12mm; }
+      `}</style>
+      <div className="no-print flex items-center justify-between">
         <Link
           href="/cobros/cxc-board"
           className="rounded border border-line px-2 py-1 text-xs font-medium text-ink"
@@ -86,7 +98,7 @@ export function ReciboReprintScreen({ correlativo }: { readonly correlativo: num
 
       <article
         data-testid="recibo-reprint"
-        className="rounded-lg border border-line bg-surface p-6"
+        className="recibo-print-doc rounded-lg border border-line bg-surface p-6"
       >
         <header className="border-b border-dashed border-line pb-3">
           <h1 className="text-base font-bold text-ink">
