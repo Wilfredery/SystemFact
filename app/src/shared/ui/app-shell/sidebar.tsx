@@ -123,6 +123,12 @@ function IconoModulo({ label }: { readonly label: string }) {
           <path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z" /><circle cx="12" cy="12" r="3" />
         </svg>
       );
+    case "Suscripción":
+      return (
+        <svg viewBox="0 0 24 24" aria-hidden="true" {...trazo}>
+          <rect x="2.5" y="5" width="19" height="14" rx="2" /><path d="M2.5 10h19" /><path d="M6 15h4" />
+        </svg>
+      );
     default:
       // Unknown future label: a neutral marker, never an invented glyph.
       return (
