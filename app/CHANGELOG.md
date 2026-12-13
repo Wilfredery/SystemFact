@@ -1,3 +1,9 @@
+## [0.73.1](https://github.com/Wilfredery/SystemFact/compare/v0.73.0...v0.73.1) (2026-12-13)
+
+### Bug Fixes
+
+* **reportes:** a DGII 606/607/608 period that is larger than the file limit is split into several TXT files, but the screen showed only ONE download link (part 1) while the text said to download each part. Someone could file an incomplete return without noticing. The screen now shows one link per part ("Parte 1 de 3", "Parte 2 de 3", ...) and says how many files the period has. A period with one file looks exactly as before. The count comes through the same administrator-only check as the download itself; if it cannot be read, the screen falls back to the single link.
+
 ## [0.73.0](https://github.com/Wilfredery/SystemFact/compare/v0.72.0...v0.73.0) (2026-12-13)
 
 ### Features
