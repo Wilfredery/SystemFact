@@ -94,17 +94,45 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="estado-print-doc flex flex-col gap-4">
+      {/* Print isolation: only the statement prints, never the app shell or the
+          row actions (same pattern as FacturaPrintScreen / ReciboReprintScreen). */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          .estado-print-doc, .estado-print-doc * { visibility: visible; }
+          .estado-print-doc { position: absolute; inset: 0; margin: 0; background: #ffffff !important; color: #18181b !important; }
+          .estado-print-doc * { color: #18181b !important; border-color: #d4d4d8 !important; background-color: transparent !important; }
+          .no-print { display: none !important; }
+        }
+        @page { margin: 12mm; }
+      `}</style>
       <header className="flex items-center justify-between">
         <h1 className="text-lg font-semibold text-ink">
           Estado de cuenta · Cliente #{clienteId}
         </h1>
-        <Link
-          href="/cobros/cxc-board"
-          className="rounded border border-line px-2 py-1 text-xs font-medium text-ink"
-        >
-          Volver al tablero
-        </Link>
+        <div className="no-print flex items-center gap-2">
+          {cuentas.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                // `print` is absent in a non-browser test host; never throw the UI.
+                if (typeof window !== "undefined") window.print();
+              }}
+              aria-label="Imprimir estado de cuenta"
+              data-testid="estado-cuenta-imprimir"
+              className={buttonVariants({ variant: "default", size: "sm" })}
+            >
+              Imprimir
+            </button>
+          )}
+          <Link
+            href="/cobros/cxc-board"
+            className="rounded border border-line px-2 py-1 text-xs font-medium text-ink"
+          >
+            Volver al tablero
+          </Link>
+        </div>
       </header>
 
       {cuentas.length === 0 ? (
@@ -155,7 +183,7 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
                         }
                         aria-label={`Cobrar factura ${f.facturaId}`}
                         aria-haspopup="dialog"
-                        className={buttonVariants({ variant: "outline", size: "sm" })}
+                        className={`no-print ${buttonVariants({ variant: "outline", size: "sm" })}`}
                       >
                         Cobrar
                       </button>

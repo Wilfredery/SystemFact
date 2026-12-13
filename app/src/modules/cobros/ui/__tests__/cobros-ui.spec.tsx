@@ -619,6 +619,31 @@ describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
 });
 
 describe("Estado de cuenta (R-C7 derived facts, mixed-state customer)", () => {
+  it("prints only the statement: Imprimir calls window.print once, actions are no-print", async () => {
+    mockEstado.mockResolvedValue({ ok: true, data: [fila({ facturaId: 1 })] });
+    const { container } = render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const css = [...container.querySelectorAll("style")].map((x) => x.textContent ?? "").join("\n");
+    expect(css).toContain("@media print");
+    expect(css).toContain(".estado-print-doc");
+    expect(css).toContain("no-print");
+    expect(container.querySelector(".estado-print-doc")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Cobrar factura 1" }).className).toContain("no-print");
+
+    const printSpy = jest.spyOn(window, "print").mockImplementation(() => undefined);
+    fireEvent.click(screen.getByTestId("estado-cuenta-imprimir"));
+    expect(printSpy).toHaveBeenCalledTimes(1);
+    printSpy.mockRestore();
+  });
+
+  it("an empty statement offers nothing to print", async () => {
+    mockEstado.mockResolvedValue({ ok: true, data: [] });
+    render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+    expect(screen.queryByTestId("estado-cuenta-imprimir")).toBeNull();
+  });
+
   it("renders each VIGENTE invoice's derived totals and excludes other customers", async () => {
     mockEstado.mockResolvedValue({
       ok: true,

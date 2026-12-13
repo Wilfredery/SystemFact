@@ -24,7 +24,8 @@ export default async function EstadoDeCuentaPage({
   }
 
   const { clienteId: raw } = await params;
-  const clienteId = Number.parseInt(raw, 10);
+  // Strict digits: parseInt would accept "10abc"/"10.9" as 10 (same rule as the factura route).
+  const clienteId = /^\d+$/.test(raw) ? Number.parseInt(raw, 10) : Number.NaN;
   if (!Number.isInteger(clienteId) || clienteId <= 0) {
     redirect("/cobros/cxc-board");
   }

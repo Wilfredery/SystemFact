@@ -20,15 +20,17 @@ const pool = new Pool({ connectionString: process.env.DIRECT_URL ?? process.env.
 
 let recibo: number;
 let facturaId: number;
+let clienteId: number;
 
 test.beforeAll(async () => {
   const pago = await pool.query(`SELECT "correlativoRecibo" AS c FROM "PAGO" ORDER BY "id" DESC LIMIT 1`);
-  const factura = await pool.query(`SELECT "id" FROM "FACTURA" WHERE "estado" = 'VIGENTE' ORDER BY "id" DESC LIMIT 1`);
+  const factura = await pool.query(`SELECT "id", "clienteId" FROM "FACTURA" WHERE "estado" = 'VIGENTE' ORDER BY "id" DESC LIMIT 1`);
   if (pago.rows.length === 0 || factura.rows.length === 0) {
     throw new Error("No PAGO/FACTURA in the local DB: run confirm-venta and cobros specs first.");
   }
   recibo = pago.rows[0]!.c;
   facturaId = factura.rows[0]!.id;
+  clienteId = factura.rows[0]!.clienteId;
 });
 
 test.afterAll(async () => {
@@ -41,7 +43,9 @@ async function printedState(page: Page, docTestId: string) {
     const shown = (el: Element | null) => {
       if (el === null) return false;
       const s = getComputedStyle(el);
-      return s.display !== "none" && s.visibility !== "hidden";
+      // An element inside a display:none ancestor keeps its own computed display,
+      // so also require a layout box (it is not rendered at all otherwise).
+      return s.display !== "none" && s.visibility !== "hidden" && el.getClientRects().length > 0;
     };
     return {
       doc: shown(document.querySelector(`[data-testid="${id}"]`)),
@@ -72,6 +76,28 @@ test.describe("printed output (print media)", () => {
 
     const st = await printedState(page, "factura-print");
     expect(st).toEqual({ doc: true, nav: false, shellHeader: false, printButton: false });
+  });
+
+  test("statement prints alone: document visible, shell, Imprimir and Cobrar hidden", async ({ page }) => {
+    await login(page, { user: E2E_USER, password: E2E_PASSWORD });
+    await page.goto(`/cobros/estado-cuenta/${clienteId}`);
+    await page.getByTestId("estado-cuenta-imprimir").waitFor();
+
+    await page.emulateMedia({ media: "print" });
+    const st = await page.evaluate(() => {
+      const shown = (el: Element | null) => {
+        if (el === null) return false;
+        const s = getComputedStyle(el);
+        return s.display !== "none" && s.visibility !== "hidden" && el.getClientRects().length > 0;
+      };
+      return {
+        doc: shown(document.querySelector(".estado-print-doc")),
+        nav: shown(document.querySelector("nav")),
+        imprimir: shown(document.querySelector('[data-testid="estado-cuenta-imprimir"]')),
+        cobrar: shown(document.querySelector('button[aria-label^="Cobrar factura"]')),
+      };
+    });
+    expect(st).toEqual({ doc: true, nav: false, imprimir: false, cobrar: false });
   });
 
   test("a malformed receipt number never opens receipt 12 (strict digits)", async ({ page }) => {
