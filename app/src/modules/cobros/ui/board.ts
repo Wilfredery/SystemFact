@@ -17,10 +17,67 @@
  * full set in memory (the old in-memory `paginar` page cut is gone; the
  * pagination caps live in the shared `@/shared/domain/pagination` playbook the
  * application normalizes through).
+ *
+ * The bucket FILTER (cobros-bucket-filter) is not applied here either: selecting
+ * EN_MORA/PARCIAL/PENDIENTE narrows the rows in SQL (the repository maps the vista
+ * onto a fixed, parity-tested fragment), and this module only re-exports the
+ * bucket names, their labels and the chip counter each bucket reads. The pure
+ * classifier below stays the reference the SQL fragments are pinned against.
  */
 
-import type { SaldoCxCVista, SaldoCxCVistaPagina } from "../application/consultar-saldo-cxc";
+import type {
+  ContadoresTableroCxc,
+  SaldoCxCVista,
+  SaldoCxCVistaPagina,
+} from "../application/consultar-saldo-cxc";
+import {
+  VISTAS_TABLERO,
+  VISTA_TABLERO_POR_DEFECTO,
+  parsearVistaTablero,
+  type VistaTableroCxc,
+} from "../domain/vista-tablero";
 import { ESTADO_PAGO_DERIVADO } from "../domain/pago";
+
+/**
+ * The bucket selection belongs to the DOMAIN (`domain/vista-tablero.ts`, D-1): it
+ * is re-exported here so the screen and its tests have ONE import for the board
+ * model, while `http/` and `infrastructure/` keep importing the domain module
+ * directly (no infrastructure/HTTP layer reaches into a ui/ module, JD-B-005).
+ */
+export {
+  VISTAS_TABLERO,
+  VISTA_TABLERO_POR_DEFECTO,
+  parsearVistaTablero,
+  type VistaTableroCxc,
+};
+
+/**
+ * The visible chip label of each bucket. Deliberately different phrasing from the
+ * SECTIONS' `aria-label`s (En mora / Parciales / Pendientes), so the chips get
+ * their own accessible names (`Ver solo <label>`) and the section lookups stay
+ * unambiguous.
+ */
+export const ETIQUETA_VISTA: Record<VistaTableroCxc, string> = {
+  TODAS: "Todas",
+  EN_MORA: "En mora",
+  PARCIAL: "Parciales",
+  PENDIENTE: "Pendientes",
+};
+
+/**
+ * Which server counter each chip renders (S3). A lookup, not a second rule: the
+ * numbers come from the ONE count statement (`contadores`), so a chip can never
+ * disagree with the KPI strip, its own bucket's total or the page count.
+ */
+export const CONTADOR_DE_VISTA: Record<
+  VistaTableroCxc,
+  keyof ContadoresTableroCxc
+> = {
+  TODAS: "todas",
+  EN_MORA: "enMora",
+  PARCIAL: "parcial",
+  PENDIENTE: "pendiente",
+};
 
 /**
  * The three outstanding-receivable buckets the board renders (spec R-C7).
@@ -84,13 +141,16 @@ export interface Pagina<T> {
  * executed in SQL; the caps ride the shared playbook upstream — R-QC-07), and
  * `items` is the page-scoped bucket slice for the section.
  *
- * `total` is therefore the PAGE-SCOPED bucket count — the accepted behavior
- * change of H1 (design risk #3): per-bucket totals across the WHOLE tenant are
- * impossible without re-encoding the derived mora/estado rules in SQL, which is
- * the forbidden second encoding (D2's pin absolves ordering, not the
- * pages-per-bucket derived state). Pure and total — a stale snapshot never
- * crashes the board (page display clamps into `[1, max(1, totalPages)]`, the
- * board's min-1 semantics composed HERE, not re-encoded from the shared base).
+ * `total` is therefore the PAGE-SCOPED bucket count of the section it composes —
+ * the accepted behavior change of H1 (design risk #3). The TENANT-wide per-bucket
+ * counts that used to be "impossible without re-encoding the derived mora/estado
+ * rules in SQL" now exist: they come from the shared, parity-tested fragments in
+ * `infrastructure/saldo-cxc.repository.ts` (`contadores`, cobros-bucket-filter S3),
+ * and the sections render theirs QUALIFIED as page-scoped so the two numbers can
+ * never be read as one. The TS classifier here stays the reference those fragments
+ * are pinned against. Pure and total — a stale snapshot never crashes the board
+ * (page display clamps into `[1, max(1, totalPages)]`, the board's min-1 semantics
+ * composed HERE, not re-encoded from the shared base).
  */
 export function paginar<T>(
   items: readonly T[],

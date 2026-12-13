@@ -35,14 +35,16 @@ import {
 } from "./shared";
 
 /**
- * The CxC board page read (R-C9, design D4; board-03 S10/S11/S12): the thin
- * adapter forwards the optional transport paging intent AND the raw search text,
+ * The CxC board page read (R-C9, design D4; board-03 S10/S11/S12;
+ * cobros-bucket-filter S2/S4): the thin adapter forwards the optional transport
+ * paging intent, the raw search text AND the bucket,
  * and returns the typed server metadata `{filas, total, page, pageSize,
- * totalPages, resumen, proximas}` — the page cut, the pinned order, the filtered
- * total, the client-name/días projection, the global KPI aggregate and the
- * nearest-due window all happened in SQL/application inside the use case; the
- * search normalization is the domain's. Zero business logic lives here (three
- * steps only: zod, context, role gate + delegate).
+ * totalPages, resumen, proximas, contadores}` — the page cut, the pinned order, the
+ * filtered total, the bucket filter, the client-name/días projection, the global
+ * KPI/bucket aggregate and the nearest-due window all happened in
+ * SQL/application inside the use case; the search normalization and the bucket
+ * enum are the domain's. Zero business logic lives here (three steps only: zod,
+ * context, role gate + delegate).
  */
 export async function consultarSaldoCxcAction(
   input: unknown,
@@ -67,6 +69,9 @@ export async function consultarSaldoCxcAction(
       page: parsed.data?.page,
       pageSize: parsed.data?.pageSize,
       busqueda: parsed.data?.busqueda,
+      // Absent → the use case's TODAS default; the enum already rejected anything
+      // outside the closed bucket set, so no raw URL value reaches the SQL layer.
+      vista: parsed.data?.vista,
     });
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);

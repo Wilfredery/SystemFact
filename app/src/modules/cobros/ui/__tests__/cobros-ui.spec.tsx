@@ -37,6 +37,7 @@ import {
   consultarReciboAction,
 } from "@/modules/cobros/http/actions";
 import type {
+  ContadoresTableroCxc,
   ProximaAVencer,
   ResumenTableroCxc,
   SaldoCxCVistaPagina,
@@ -60,10 +61,18 @@ jest.mock("next/link", () => ({
     return React.createElement("a", { href: href ?? "#", ...rest }, children);
   },
 }));
-// The reprint-by-number entry navigates via the client router.
+// The reprint-by-number entry navigates via the client router, and the bucket
+// chips write `?vista=` through it — so the mock exposes a stable spy plus the
+// current pathname/querystring the island reads.
+const mockReplace = jest.fn();
+let mockPathname = "/cobros/cxc-board";
+let mockBusquedaUrl = "";
+
 jest.mock("next/navigation", () => ({
   __esModule: true,
-  useRouter: () => ({ push: jest.fn(), replace: jest.fn(), refresh: jest.fn() }),
+  useRouter: () => ({ push: jest.fn(), replace: mockReplace, refresh: jest.fn() }),
+  usePathname: () => mockPathname,
+  useSearchParams: () => new URLSearchParams(mockBusquedaUrl),
 }));
 
 jest.mock("@/modules/cobros/http/actions", () => ({
@@ -133,9 +142,20 @@ function servida(
     totalPages: 1,
     resumen: RESUMEN,
     proximas: [],
+    // The bucket counters (cobros-bucket-filter S3) — search-scoped tenant counts
+    // from the SAME count statement as the KPI strip, never page-scoped.
+    contadores: CONTADORES,
     ...over,
   };
 }
+
+/** The four chip counters of the fake tenant: 1 mora / 1 parcial / 1 al día. */
+const CONTADORES: ContadoresTableroCxc = {
+  enMora: 1,
+  parcial: 1,
+  pendiente: 1,
+  todas: 3,
+};
 
 async function settle(): Promise<void> {
   await act(async () => {
@@ -150,6 +170,9 @@ beforeEach(() => {
   mockDetalle.mockReset();
   mockCobro.mockReset();
   mockRecibo.mockReset();
+  mockReplace.mockReset();
+  mockPathname = "/cobros/cxc-board";
+  mockBusquedaUrl = "";
 });
 afterEach(cleanup);
 
@@ -186,7 +209,7 @@ describe("CxC board (R-C9 server page, buckets classified per page)", () => {
     await settle();
 
     expect(mockSaldo).toHaveBeenCalledTimes(1);
-    expect(mockSaldo).toHaveBeenCalledWith({ page: 1 });
+    expect(mockSaldo).toHaveBeenCalledWith({ page: 1, vista: "TODAS" });
     expect(screen.getByTestId("cxc-fila-1")).toBeInTheDocument();
     expect(screen.getByTestId("cxc-fila-2")).toBeInTheDocument();
     expect(screen.getByTestId("cxc-fila-3")).toBeInTheDocument();
@@ -242,12 +265,16 @@ describe("CxC board (R-C9 server page, buckets classified per page)", () => {
 
     await settle();
     // The raw text rides the transport; the SERVER normalizes it (S12).
-    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1, busqueda: "Ferretería" });
+    expect(mockSaldo).toHaveBeenLastCalledWith({
+      page: 1,
+      busqueda: "Ferretería",
+      vista: "TODAS",
+    });
 
-    // Clearing the search returns to the unfiltered board.
+    // Clearing the search returns to the unfiltered board (bucket preserved).
     fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
     await settle();
-    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1 });
+    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1, vista: "TODAS" });
   });
 
   it("lists the nearest due invoices with Próxima / Vence hoy / Vencida badges (S12)", async () => {
@@ -281,7 +308,7 @@ describe("CxC board (R-C9 server page, buckets classified per page)", () => {
     render(<CxcBoardScreen />);
     await settle();
 
-    expect(mockSaldo).toHaveBeenCalledWith({ page: 1 });
+    expect(mockSaldo).toHaveBeenCalledWith({ page: 1, vista: "TODAS" });
     expect(screen.getByText("Página 1 de 3")).toBeInTheDocument();
     const anterior = screen.getByRole("button", { name: "Página anterior" });
     expect(anterior).toBeDisabled();
@@ -295,7 +322,7 @@ describe("CxC board (R-C9 server page, buckets classified per page)", () => {
     fireEvent.click(siguiente);
     await settle();
 
-    expect(mockSaldo).toHaveBeenCalledWith({ page: 2 });
+    expect(mockSaldo).toHaveBeenCalledWith({ page: 2, vista: "TODAS" });
     expect(screen.getByText("Página 2 de 3")).toBeInTheDocument();
     expect(screen.getByTestId("cxc-fila-46")).toBeInTheDocument();
     expect(screen.queryByTestId("cxc-fila-1")).toBeNull();
@@ -914,5 +941,208 @@ describe("Detalle de factura (S13 per-invoice detail)", () => {
     expect(within(dialog).getByLabelText("Monto del pago factura 1")).toHaveValue(
       "1000.00",
     );
+  });
+});
+
+/**
+ * cobros-bucket-filter (S1/S3/S4/S7): the board serves ONE bucket at a time,
+ * selected with a labelled chip group, and the selection rides the URL.
+ *
+ * Pins: the chips are an `aria-pressed` button group (never `role=tab`) whose
+ * counts are the server's tenant-wide figures; a deep link renders the filtered
+ * page on the FIRST served page (no shell-side fetch); every refetch path
+ * (chip, paging, search, post-cobro) keeps the bucket through the single
+ * `consultar` funnel; the chip writes `?vista=` on the CURRENT route (the same
+ * island is served at `/cobros`); a bucket view shows ONE section with no
+ * page-scoped header count, while TODAS keeps its three sections with the counts
+ * qualified as page-scoped.
+ */
+describe("CxC board — bucket filter (cobros-bucket-filter S1/S3/S4/S7)", () => {
+  /** One row per bucket: PENDIENTE / PARCIAL / EN MORA. */
+  const TRES = [
+    fila({ facturaId: 1 }),
+    fila({
+      facturaId: 2,
+      estadoPago: "PARCIAL",
+      cobrosAplicados: "400.00",
+      saldoPendiente: "600.00",
+    }),
+    fila({ facturaId: 3, enMora: true }),
+  ];
+
+  it("renders a labelled chip group with aria-pressed and the TENANT-wide counts (S3/S7)", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida(TRES, {
+        contadores: { enMora: 7, parcial: 4, pendiente: 9, todas: 20 },
+      }),
+    });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const grupo = screen.getByRole("group", { name: "Filtrar por estado de cobro" });
+    // Every bucket is a BUTTON with aria-pressed — never a tab (S7).
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(within(grupo).getAllByRole("button")).toHaveLength(4);
+    expect(within(grupo).getByRole("button", { name: "Ver solo Todas" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    for (const bucket of ["En mora", "Parciales", "Pendientes"]) {
+      expect(
+        within(grupo).getByRole("button", { name: `Ver solo ${bucket}` }),
+      ).toHaveAttribute("aria-pressed", "false");
+    }
+    // The chip counts are the server's tenant-wide figures, not the page's rows
+    // (the page carries one row per bucket while the chips read 7/4/9/20).
+    expect(screen.getByTestId("cxc-chip-contador-TODAS").textContent).toBe("20");
+    expect(screen.getByTestId("cxc-chip-contador-EN_MORA").textContent).toBe("7");
+    expect(screen.getByTestId("cxc-chip-contador-PARCIAL").textContent).toBe("4");
+    expect(screen.getByTestId("cxc-chip-contador-PENDIENTE").textContent).toBe("9");
+    // Distinct accessible names keep the SECTION labels uniquely addressable
+    // (the existing `getByLabelText("En mora")` queries must not go ambiguous).
+    expect(screen.getByLabelText("En mora")).toBeInTheDocument();
+    expect(screen.getByLabelText("Pendientes")).toBeInTheDocument();
+  });
+
+  it("a deep-linked bucket renders its rows on the FIRST served page, with no shell-side fetch", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 3, enMora: true })]),
+    });
+    render(<CxcBoardScreen vistaInicial="EN_MORA" />);
+    await settle();
+
+    // The island's mount read carries the URL bucket — nothing else fetched.
+    expect(mockSaldo).toHaveBeenCalledTimes(1);
+    expect(mockSaldo).toHaveBeenCalledWith({ page: 1, vista: "EN_MORA" });
+    expect(screen.getByTestId("cxc-fila-3")).toBeInTheDocument();
+    // ONE section, and it is the selected bucket (no stacked sections).
+    expect(screen.getByLabelText("En mora")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Parciales")).toBeNull();
+    expect(screen.queryByLabelText("Pendientes")).toBeNull();
+    // The chip reflects the served bucket.
+    expect(screen.getByRole("button", { name: "Ver solo En mora" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    // The bucket view SUPPRESSES the page-scoped header count (S3/A-013).
+    expect(screen.queryByText(/en esta página/)).toBeNull();
+  });
+
+  it("a chip click refetches page 1 through the single funnel and writes ?vista= on the CURRENT route (S4)", async () => {
+    // The SAME island is also served at /cobros (the menu entry): a hardcoded
+    // /cobros/cxc-board replace would remount it and drop the active search.
+    mockPathname = "/cobros";
+    mockBusquedaUrl = "algo=1";
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 2, estadoPago: "PARCIAL", cobrosAplicados: "400.00", saldoPendiente: "600.00" })]),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Ver solo Parciales" }));
+    await settle();
+
+    // ONE funnel for the refetch: page 1, the current search (none) and the bucket.
+    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1, vista: "PARCIAL" });
+    expect(mockReplace).toHaveBeenCalledWith("/cobros?algo=1&vista=PARCIAL");
+    expect(screen.getByTestId("cxc-fila-2")).toBeInTheDocument();
+    expect(screen.queryByTestId("cxc-fila-1")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ver solo Parciales" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("paging keeps the selected bucket", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 3, enMora: true })], {
+        total: 60,
+        page: 1,
+        totalPages: 3,
+      }),
+    });
+    render(<CxcBoardScreen vistaInicial="EN_MORA" />);
+    await settle();
+
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 30, enMora: true })], {
+        total: 60,
+        page: 2,
+        totalPages: 3,
+      }),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await settle();
+
+    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 2, vista: "EN_MORA" });
+    expect(screen.getByTestId("cxc-fila-30")).toBeInTheDocument();
+  });
+
+  it("searching and clearing keep the selected bucket", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    render(<CxcBoardScreen vistaInicial="PARCIAL" />);
+    await settle();
+
+    const buscador = screen.getByLabelText("Buscar cliente o factura");
+    fireEvent.change(buscador, { target: { value: " Ana " } });
+    fireEvent.submit(buscador);
+    await settle();
+    expect(mockSaldo).toHaveBeenLastCalledWith({
+      page: 1,
+      busqueda: "Ana",
+      vista: "PARCIAL",
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
+    await settle();
+    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1, vista: "PARCIAL" });
+  });
+
+  it("after a committed collection the bucket view refetches PAGE 1 (the collected row leaves the bucket)", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 3, enMora: true })], {
+        total: 60,
+        page: 2,
+        totalPages: 3,
+      }),
+    });
+    render(<CxcBoardScreen vistaInicial="EN_MORA" />);
+    await settle();
+
+    const dialog = await abrirModalTablero(3);
+    mockCobro.mockResolvedValue({
+      ok: true,
+      data: { pagoId: 500, correlativoRecibo: 42, total: "1000.00", saldoPendiente: "0.00" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar pago factura 3" }));
+    await settle();
+
+    // The bucket shrank, so page 2 may no longer exist: page 1, same bucket.
+    expect(mockSaldo).toHaveBeenLastCalledWith({ page: 1, vista: "EN_MORA" });
+  });
+
+  it("TODAS keeps the three stacked sections, their counts qualified as page-scoped", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    for (const seccion of ["En mora", "Parciales", "Pendientes"]) {
+      expect(screen.getByLabelText(seccion)).toBeInTheDocument();
+    }
+    // Every section header states its count is the PAGE's, so it can never read as
+    // the tenant-wide chip number (S3/A-013).
+    const cualificados = screen.getAllByText(/\(\d+ en esta página\)/);
+    expect(cualificados).toHaveLength(3);
+    // The three buckets still partition the page's rows.
+    expect(screen.getByTestId("cxc-fila-1")).toBeInTheDocument();
+    expect(screen.getByTestId("cxc-fila-2")).toBeInTheDocument();
+    expect(screen.getByTestId("cxc-fila-3")).toBeInTheDocument();
   });
 });

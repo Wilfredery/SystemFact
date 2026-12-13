@@ -15,8 +15,13 @@
  *     `contarSaldoCxcEnTx`), the page params normalize through the shared
  *     pagination playbook BEFORE any data access, and the client-terms read
  *     covers only the page's distinct clients (a smaller read than the full
- *     path). The page-wide derived facts are computed PURELY on the page rows —
- *     the mora/estado rules are NEVER re-encoded in SQL.
+ *     path). The page-wide derived facts (estado, mora, vencimiento) are computed
+ *     PURELY on the page rows: the mora/estado rules are re-encoded in SQL ONLY
+ *     through the shared, parity-tested fragments the repository owns (the
+ *     `clasificarEstadoPago` PAGADA threshold and the `clasificarTableroCxc`
+ *     bucket rule), pinned against their TS counterparts by the tablero
+ *     integration suite (cobros-bucket-filter S6) — never as a second
+ *     derivation here.
  *
  * This is the ONLY application surface for a receivable: the board, the estado
  * de cuenta, aging and the credit gate all consume these two and NOTHING
@@ -48,6 +53,10 @@ import {
   type ProximidadVencimiento,
 } from "../domain/en-mora";
 import type { CobroResult, EstadoPagoDerivado, SaldoCxcFila } from "../domain/pago";
+import {
+  VISTA_TABLERO_POR_DEFECTO,
+  type VistaTableroCxc,
+} from "../domain/vista-tablero";
 import type { TerminosCredito } from "../infrastructure/saldo-cxc.repository";
 import {
   LIMITE_PROXIMAS_A_VENCER,
@@ -130,12 +139,27 @@ export interface ConsultarSaldoCxcInput {
 }
 
 /**
+ * The board's four bucket counters (cobros-bucket-filter S3), read from the ONE
+ * count statement that also serves the KPI strip and the pagination metadata —
+ * TENANT-widget figures narrowed by the active search only, never by the page cut
+ * and never by the selected chip, so the chips, the KPI strip and the rows always
+ * describe one coherent number set.
+ */
+export interface ContadoresTableroCxc {
+  readonly enMora: number;
+  readonly parcial: number;
+  readonly pendiente: number;
+  readonly todas: number;
+}
+
+/**
  * One board page + typed pagination metadata (R-C9/D4): the page's derived
  * rows, the server-computed FILTERED total (outstanding receivables only — the
  * PAGADA rows are already excluded by the SQL threshold), the echoed page/page
- * size and the page count. `totalPages` is the shared audited semantics (0 when
- * there are no rows); the board UI composes its min-1 presentation at its own
- * layer (D3 — the shared contract does NOT force one shape).
+ * size, the page count and the four bucket counters the chips render.
+ * `totalPages` is the shared audited semantics (0 when there are no rows); the
+ * board UI composes its min-1 presentation at its own layer (D3 — the shared
+ * contract does NOT force one shape).
  */
 export interface SaldoCxCVistaPagina {
   readonly filas: readonly SaldoCxCVistaTablero[];
@@ -147,6 +171,11 @@ export interface SaldoCxCVistaPagina {
   readonly resumen: ResumenTableroCxc;
   /** The nearest-due open invoices, not page-scoped (S12). */
   readonly proximas: readonly ProximaAVencer[];
+  /**
+   * The bucket chip counters (S3). Additive and search-scoped: the chip of the
+   * ACTIVE bucket shows the same number this page's `total` carries.
+   */
+  readonly contadores: ContadoresTableroCxc;
 }
 
 /** Page input for the board serving mode; clamps ride the shared contract. */
@@ -156,6 +185,11 @@ export interface ConsultarSaldoCxcPaginaInput {
   readonly now?: Date;
   /** RAW board search text; normalized here before any data access (S12). */
   readonly busqueda?: string;
+  /**
+   * The bucket the board serves (cobros-bucket-filter S1/S2). Absent → `TODAS`,
+   * i.e. every pre-existing caller keeps the unfiltered board byte-for-byte.
+   */
+  readonly vista?: VistaTableroCxc;
 }
 
 /**
@@ -237,7 +271,8 @@ export async function consultarSaldoCxcPaginado(
   const pageSize = normalizarTamanoPagina(input.pageSize);
   const now = input.now ?? new Date();
   const busqueda = normalizarBusquedaCxc(input.busqueda);
-  const filtro = { now, busqueda };
+  const vista = input.vista ?? VISTA_TABLERO_POR_DEFECTO;
+  const filtro = { now, busqueda, vista };
 
   const [conteo, filas, proximasFilas] = await Promise.all([
     contarSaldoCxcEnTx(tx, ctx, filtro),
@@ -256,14 +291,26 @@ export async function consultarSaldoCxcPaginado(
   const clienteIds = [...new Set(filas.map((f) => f.clienteId))];
   const terminos = await leerTerminosCreditoEnTx(tx, ctx, clienteIds);
 
+  // ONE count statement feeds the chips, the KPI strip and the pagination: the
+  // counters are mapped once here, never re-counted and never page-scoped.
+  const contadores: ContadoresTableroCxc = {
+    enMora: conteo.enMora,
+    parcial: conteo.parciales,
+    pendiente: conteo.pendientesAlDia,
+    todas: conteo.pendientes,
+  };
+  // With a bucket selected the pagination is BUCKET-scoped, so a 3-row bucket can
+  // never claim 8 pages (`TODAS` keeps exactly the previous numbers).
+  const total = totalDeLaVista(vista, contadores);
+
   return {
     ok: true,
     data: {
       filas: filas.map((f) => derivarVistaTablero(f, terminos.get(f.clienteId), now)),
-      total: conteo.pendientes,
+      total,
       page,
       pageSize,
-      totalPages: calcularTotalPages(conteo.pendientes, pageSize),
+      totalPages: calcularTotalPages(total, pageSize),
       resumen: {
         totalPendiente: conteo.saldoPendienteTotal,
         facturasPendientes: conteo.pendientes,
@@ -271,8 +318,31 @@ export async function consultarSaldoCxcPaginado(
         saldoEnMora: conteo.saldoEnMora,
       },
       proximas: proximasFilas.map((f) => derivarProximaAVencer(f, now)),
+      contadores,
     },
   };
+}
+
+/**
+ * The pagination total of the SELECTED bucket — the same figure its chip shows, so
+ * the page count and the chip can never disagree (cobros-bucket-filter S3/D-3).
+ * Exhaustive over the closed enum: a new bucket cannot be added without deciding
+ * its total here.
+ */
+function totalDeLaVista(
+  vista: VistaTableroCxc,
+  contadores: ContadoresTableroCxc,
+): number {
+  switch (vista) {
+    case "EN_MORA":
+      return contadores.enMora;
+    case "PARCIAL":
+      return contadores.parcial;
+    case "PENDIENTE":
+      return contadores.pendiente;
+    case "TODAS":
+      return contadores.todas;
+  }
 }
 
 /**
