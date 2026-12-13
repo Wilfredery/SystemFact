@@ -97,3 +97,27 @@ Design D is confirmed safe across EMPRESAS (every branch-scoped policy ANDs empr
 - L7 (owner, 2026-12-12): asked what to do when anonymizing a client that still owes money: chose "Block it while a balance is pending".
 - L8 (W1 finding, 2026-12-12): RLS on FACTURA/VENTA filters by app.current_sucursal_id (tenant-runtime.ts:65-73; migration 20260902120000_enable_rls:304-318), so every document probe sees only the acting branch. The V2-7 saldo guard is therefore correct within the acting branch only, and PRE-EXISTING tieneDocumentosFiscalesEnTx / tieneVentasNoCanceladas have the same limit: an admin in branch A1 can anonymize COMPLETA a client whose only (unpaid) factura is in A2. Fix needs an empresa-wide read (SECURITY DEFINER function = migration, own commit, own PR). Decision: PR 4 ships with the in-branch guard (no worse than today); follow-up T5 / PR 5 fixes the cross-branch reads with a migration and Judgment Day on its design (money/irreversible data).
 - L9 (JD round 1 PR5, 2026-12-12): both judges reviewed v1 blind; all findings folded into v2. Reviewers confirmed widening cannot turn a refusal into a permission; the sale-side credit check stays an owner decision.
+
+## Delivery evidence (PRs 1-5 and the follow-up credit fixes; added 2026-12-13)
+
+Every PR below was merged one at a time, master CI green, deployed by hand, prod smoke
+12/0/0 and demo lane 5/0/0 after each deploy that touched sales/login, NCF counters +1
+per type per run. Sources: Engram obs 1528 and the PR bodies.
+
+| PR | Version | Merge commit | What shipped |
+|----|---------|--------------|--------------|
+| #361 | 0.68.4 | 954052d | Global pointer / not-allowed cursor and `buttonVariants` on raw buttons. |
+| #362 | 0.69.0 | 9090dd8 | Clientes split-button row actions: Editar + menu (Exportar datos, Desactivar, Anonimizar) on a base-ui Menu wrapper (`components/ui/dropdown-menu.tsx`). |
+| #363 | 0.70.0 | 90632e6 | Reportes category chips with plain subtitles and a role-filtered selector. |
+| #364 | 0.71.0 | 5c6d7ae | Reactivar cliente, typed-name confirmation and balance guard for Anonimizar, forged `ANONIMIZADO` literal rejected. No migration. |
+| #365 | 0.71.1 | 7bf97f6 | Desactivar/anonimizar/export probes read company-wide (widen helper moved to `tenant/infrastructure`). No migration. |
+| #366 | 0.71.2 | 264a048 | Credit gate evaluates the client's debt company-wide (follow-up found in L8). |
+| #367 | 0.71.3 | 0ca528b | Credit-limit race closed with a per-client row lock; design in `credit-limit-concurrency.md`. |
+
+Counters after #365: B01 59 / B02 165 / B04 252. After #367 and its demo run: B01 61 / B02 167 / B04 254.
+
+Lessons recorded in Engram obs 1528: Tailwind 4 gives buttons no pointer cursor; RLS on
+VENTA/FACTURA/NOTA/PAGO/COMPRA filters by acting branch so guard probes must widen;
+Judgment Day on the design before code caught real defects twice; running tsc/jest next
+to `next dev` corrupts `.next/dev`; `vercel deploy --prod` can succeed on the first call
+even when the output looks cut, so check `vercel ls` before redeploying.
