@@ -275,7 +275,17 @@ export async function confirmarVenta(
     fecha: new Date(),
   });
   const rechazoCredito = resolverRechazoCredito(credito);
-  if (rechazoCredito !== null) return rechazoCredito;
+  if (rechazoCredito !== null) {
+    // Double-click guard (T5): the gate waits on the client lock, so a duplicate
+    // confirm of THIS sale can wake up after the first one committed and see a
+    // balance that already holds its own invoice. A credit rejection for a sale
+    // that is no longer BORRADOR is really "already confirmed".
+    const actual = await leerVentaParaConfirmarEnTx(tx, ctx, venta.id);
+    if (actual === null || actual.estado !== venta.estado) {
+      return confirmarError(VENTA_INMUTABLE);
+    }
+    return rechazoCredito;
+  }
 
   // 6. NCF lock + consume. Missing / exhausted / expired all THROW before advancing
   //    (nothing burned), so mapping them back to venta's stable codes is safe.

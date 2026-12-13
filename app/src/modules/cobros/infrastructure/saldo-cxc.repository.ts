@@ -827,6 +827,44 @@ export async function leerPerfilCreditoEnTx(
   };
 }
 
+/**
+ * Serialize credit confirms per client (credit-limit race, T5). Takes
+ * `FOR NO KEY UPDATE` on the CLIENTE row inside the caller's transaction: two
+ * confirms of the same client queue here, so the second one's balance read (a NEW
+ * statement after the lock grant) sees everything the first committed. NO KEY
+ * UPDATE (not UPDATE) on purpose: it self-conflicts but does not conflict with the
+ * FOR KEY SHARE that FACTURA/VENTA/NOTA_* inserts take through their FKs, so a
+ * concurrent devolucion cannot form a deadlock cycle with a confirm.
+ *
+ * Returns the COMMITTED credit terms from the locked row, so the gate never
+ * evaluates a stale limit. Throws when the row is missing: nothing would be
+ * serialized, and that must never pass silently.
+ */
+export async function bloquearClienteParaCreditoEnTx(
+  tx: PrismaTx,
+  ctx: TenantCtx,
+  clienteId: number,
+): Promise<Pick<PerfilCredito, "creditoHabilitado" | "limiteCredito" | "plazoCreditoDias">> {
+  const rows = await tx.$queryRaw<
+    { creditoHabilitado: boolean; limiteCredito: string; plazoCreditoDias: number }[]
+  >`
+    SELECT "creditoHabilitado", "limiteCredito"::text AS "limiteCredito", "plazoCreditoDias"
+    FROM "CLIENTE"
+    WHERE "id" = ${clienteId} AND "empresaId" = ${ctx.empresaId}
+    FOR NO KEY UPDATE`;
+  if (rows.length !== 1) {
+    throw new Error(
+      `bloquearClienteParaCreditoEnTx: cliente ${String(clienteId)} no encontrado para bloqueo`,
+    );
+  }
+  const row = rows[0];
+  return {
+    creditoHabilitado: row.creditoHabilitado,
+    limiteCredito: new Prisma.Decimal(row.limiteCredito).toFixed(2),
+    plazoCreditoDias: row.plazoCreditoDias,
+  };
+}
+
 /** Client facts the credit gate needs (produced by {@link leerPerfilCreditoEnTx}). */
 export interface PerfilCredito {
   /** `true` only for a non-CF `tipoCliente=CREDITO` client → the gate applies. */

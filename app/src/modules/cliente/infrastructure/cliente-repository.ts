@@ -477,8 +477,8 @@ export async function registrarAuditClienteEnTx(
 
 /**
  * Row lock on the tenant's CLIENTE (`FOR UPDATE`), held to the end of the
- * transaction. Taken BEFORE the fiscal-document probe so a concurrent sale
- * (which takes `FOR SHARE` on the same row) serializes with an anonymization.
+ * transaction. Taken BEFORE the fiscal-document probe so a concurrent credit sale
+ * (whose gate takes `FOR NO KEY UPDATE` on the same row) serializes with an anonymization.
  * Returns false when the id is not the tenant's.
  */
 export async function bloquearClienteParaAnonimizarEnTx(

@@ -485,6 +485,25 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     expect(Number(saldo._sum.total)).toBeLessThanOrEqual(200);
   });
 
+  it("credit double-click near the limit: the loser reports VENTA_INMUTABLE, never the credit rejection (T5)", async () => {
+    const prod = await productoConStock("t5-dbl", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const clienteId = await crearClienteCredito(ctx, "Doble-clic-T5", { limite: "150.00" });
+    const id = await crearBorradorCliente(ctx, clienteId, prod); // 118.00
+
+    const resultados = await Promise.allSettled([
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+    ]);
+    const codigos = resultados.map((r) =>
+      r.status === "fulfilled" ? (r.value.ok ? "OK" : r.value.code) : (r.reason as { code?: string }).code,
+    );
+    expect(codigos.filter((c) => c === "OK")).toHaveLength(1);
+    expect(codigos).not.toContain("LIMITE_CREDITO_EXCEDIDO");
+    expect(await getHarnessDb().factura.count({ where: { ventaId: id } })).toBe(1);
+  });
+
   it("contado close-the-loop (R-V15): one full-total COBRO → PAGADA; an outer abort leaves no COBRO", async () => {
     const prod = await productoConStock("contado", "50.000");
     await marcarFacturaAutomatica(ctx.empresaId, true);
