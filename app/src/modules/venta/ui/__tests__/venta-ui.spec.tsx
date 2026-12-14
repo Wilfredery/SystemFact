@@ -361,7 +361,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
     fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "5" } });
 
     expect(screen.getByText("CREDITO")).toBeInTheDocument();
-    expect(screen.getByText("Limite: RD$ 20,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Límite: RD$ 20,000.00")).toBeInTheDocument();
     expect(screen.getByText("Plazo: 15 días")).toBeInTheDocument();
   });
 
@@ -376,7 +376,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
     // The CREDITO badge always renders for a derived-credit client; the terms
     // are simply absent — no "Limite: undefined", no "Plazo: null".
     expect(screen.getByText("CREDITO")).toBeInTheDocument();
-    expect(screen.queryByText(/Limite:/)).toBeNull();
+    expect(screen.queryByText(/Límite:/)).toBeNull();
     expect(screen.queryByText(/Plazo:/)).toBeNull();
     // Neutral fallback: the bare word, never the false "Crédito · 0 días".
     expect(screen.getByText("Crédito")).toBeInTheDocument();
