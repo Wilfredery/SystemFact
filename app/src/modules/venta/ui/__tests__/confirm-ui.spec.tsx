@@ -180,13 +180,15 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       ...exitoConfirmar(),
       data: {
         ...exitoConfirmar().data,
-        credito: { forma: "CREDITO", plazoCreditoDias: 15, fechaEmision: "2026-03-01T15:00:00.000Z" },
+        credito: { forma: "CREDITO", fechaVencimiento: "2026-03-16", fechaEmision: "2026-03-01T15:00:00.000Z" },
       },
     });
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
     fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
-    expect(await screen.findByText(/Due date:/)).toBeInTheDocument();
+    // S2: the due date is SERVER-computed and printed as a plain string.
+    const strip = await screen.findByText(/Due date:/);
+    expect(strip.textContent).toContain("2026-03-16");
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -317,6 +319,9 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     ["CLIENTE_EN_MORA", "Client has overdue invoices", "Sales on credit are blocked while the client keeps invoices past their due term."],
     ["LIMITE_CREDITO_EXCEDIDO", "Credit limit exceeded", "This sale would exceed the client's authorized credit limit."],
     ["CREDITO_NO_HABILITADO", "Credit not enabled for this client", "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated."],
+    // S2b: the restricted verdict for a caller outside ROLES_COBROS — ONE neutral
+    // surface, no specific copy and no raw code on screen.
+    ["CREDITO_RECHAZADO", "Credit sale not authorized", "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale."],
   ])("renders the distinct rejection surface for %s", async (code, titulo, texto) => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();

@@ -1,6 +1,7 @@
 "use server";
 
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { ROLES_COBROS } from "@/modules/cobros/application/credit-port";
 import { crearVenta, actualizarVenta, cancelarVenta } from "../application/venta-service";
 import { confirmarVenta } from "../application/confirmar-venta";
 import { STOCK_MAXIMO_EXCEDIDO, VentaDomainError } from "../domain/errors";
@@ -113,10 +114,12 @@ export async function confirmarVentaAction(
     tipoNcf: string;
     correlativoInterno: string;
     total: string;
-    /** Display-only credit verdict — verbatim relay from the use case (D7, R-V25). */
+    /** Display-only credit verdict — verbatim relay from the use case (D7, R-V25).
+     * The payload carries the SERVER-computed due date, never the client's term.
+     */
     credito:
       | { forma: "CONTADO" }
-      | { forma: "CREDITO"; plazoCreditoDias: number; fechaEmision: string };
+      | { forma: "CREDITO"; fechaVencimiento: string; fechaEmision: string };
     ncfWarning: string | null;
   }>
 > {
@@ -131,7 +134,18 @@ export async function confirmarVentaAction(
     if (!permitido) {
       return fail(NO_AUTORIZADO, "No tiene permisos para confirmar ventas");
     }
-    const result = await confirmarVenta(tx, ctx, parsed.data);
+    // Audit PR-3 (S2b): WHO may see a credit rejection's specifics. A collections
+    // role keeps today's specific code; every other sales role gets ONE neutral
+    // code from the venta catalog. Resolved through venta's own repository helper
+    // inside the SAME transaction (no extra connection, no cross-module HTTP
+    // import) and AFTER the gate, so a refused caller costs no extra lookup.
+    const puedeVerDetalleCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_COBROS,
+    );
+    const result = await confirmarVenta(tx, ctx, parsed.data, puedeVerDetalleCredito);
     if (!result.ok) return fail(result.code, result.message);
     const { data } = result;
     return ok({

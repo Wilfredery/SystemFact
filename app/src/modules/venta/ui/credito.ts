@@ -1,4 +1,5 @@
 import { Decimal } from "decimal.js";
+import { CREDITO_RECHAZADO } from "../domain/errors";
 
 /**
  * Venta UI — F2 credit display derivations (R-V19 / R-V20 / R-V27 consumer side).
@@ -33,37 +34,6 @@ export function derivarFormaVenta(p: {
     : "CONTADO";
 }
 
-/** `en-CA` yields an ISO-like `YYYY-MM-DD` that compares in calendar order. */
-const FORMATO_FECHA_SD = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Santo_Domingo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** One millisecond-day; SD (UTC-4) has no DST, so adding it shifts the SD date exactly. */
-const MILISEGUNDOS_POR_DIA = 86_400_000;
-
-/**
- * The invoice due date for display: emission instant + N calendar days,
- * expressed as its `America/Santo_Domingo` calendar date (`YYYY-MM-DD`).
- * Mirrors `fechaVencimiento` from cobros/domain/en-mora.ts (drift-guarded by
- * test) — display-only per ADR-017: no venta field, column, or parameter.
- */
-export function derivarVencimiento(
-  fechaEmisionISO: string,
-  plazoCreditoDias: number,
-): string {
-  if (!Number.isInteger(plazoCreditoDias) || plazoCreditoDias < 0) {
-    throw new Error(
-      `derivarVencimiento: plazoCreditoDias inválido (${String(plazoCreditoDias)})`,
-    );
-  }
-  const emision = new Date(fechaEmisionISO);
-  const due = new Date(emision.getTime() + plazoCreditoDias * MILISEGUNDOS_POR_DIA);
-  return FORMATO_FECHA_SD.format(due);
-}
-
 /** Vendored copies of the cobros catalog codes (test-pinned, see module header). */
 export const RECHAZO_CODIGO_CREDITO_NO_HABILITADO = "CREDITO_NO_HABILITADO";
 export const RECHAZO_CODIGO_LIMITE_EXCEDIDO = "LIMITE_CREDITO_EXCEDIDO";
@@ -73,7 +43,11 @@ export const RECHAZO_CODIGO_CLIENTE_EN_MORA = "CLIENTE_EN_MORA";
 export interface SuperficieRechazoCredito {
   readonly titulo: string;
   readonly texto: string;
-  readonly variante: "deuda-vencida" | "limite-excedido" | "credito-no-habilitado";
+  readonly variante:
+    | "deuda-vencida"
+    | "limite-excedido"
+    | "credito-no-habilitado"
+    | "credito-restringido";
 }
 
 const SUPERFICIES: Record<string, SuperficieRechazoCredito> = {
@@ -93,6 +67,16 @@ const SUPERFICIES: Record<string, SuperficieRechazoCredito> = {
     texto:
       "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated.",
     variante: "credito-no-habilitado",
+  },
+  // Audit PR-3 (S2b): the ONE neutral surface a caller outside ROLES_COBROS gets
+  // for a refused credit sale. It never names the reason (mora / limit / term)
+  // and carries no figure — the server already collapsed every reason into this
+  // single venta-owned code, so the UI has no role branch at all.
+  [CREDITO_RECHAZADO]: {
+    titulo: "Credit sale not authorized",
+    texto:
+      "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale.",
+    variante: "credito-restringido",
   },
 } as const;
 

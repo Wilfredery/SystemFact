@@ -146,7 +146,7 @@ async function crearVentaConfirmada(
       lineas: [{ productoId, cantidad, precioUnitario: "100.00", descuento: CERO }],
     });
     if (!r.ok) throw new Error(`crearVenta falló: ${r.code}`);
-    const c = await confirmarVenta(tx, ctx, { id: r.data.id });
+    const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
     if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
     return r.data.id;
   });

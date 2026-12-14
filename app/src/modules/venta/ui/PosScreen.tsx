@@ -62,7 +62,7 @@ import { DiscountPanel } from "./DiscountPanel";
 import { DraftList, type BorradorFila } from "./DraftList";
 import { ProductSearch } from "./ProductSearch";
 import { Totales } from "./Totales";
-import { derivarFormaVenta, derivarVencimiento, superficieRechazoCredito, type SuperficieRechazoCredito } from "./credito";
+import { derivarFormaVenta, superficieRechazoCredito, type SuperficieRechazoCredito } from "./credito";
 
 type Mensaje =
   | { kind: "ok"; text: string }
@@ -108,10 +108,11 @@ export function PosScreen({
   // state) and the display-only verdict of the last confirm (defensive read, D7).
   const [perfil, setPerfil] = useState<PerfilClienteSeleccion | null>(null);
   // Display-only credit verdict of the last confirm (D7); read defensively so a
-  // later slice-B revert cannot break the UI.
+  // later slice-B revert cannot break the UI. The due date arrives SERVER-computed
+  // (audit PR-3 S2): the client's payment term never reaches the browser.
   type VeredictoCredito =
     | { forma: "CONTADO" }
-    | { forma: "CREDITO"; plazoCreditoDias: number; fechaEmision: string };
+    | { forma: "CREDITO"; fechaVencimiento: string; fechaEmision: string };
   const [veredicto, setVeredicto] = useState<VeredictoCredito | null>(null);
   // D3/R-V22: money received is CLIENT STATE ONLY — never a payload field.
   const [dineroRecibido, setDineroRecibido] = useState("");
@@ -567,11 +568,7 @@ export function PosScreen({
             </Badge>
             {veredicto !== null && veredicto.forma === "CREDITO" && (
               <span className="text-sm text-muted">
-                Due date:{" "}
-                {derivarVencimiento(
-                  veredicto.fechaEmision,
-                  veredicto.plazoCreditoDias,
-                )}
+                Due date: {veredicto.fechaVencimiento}
               </span>
             )}
           </div>

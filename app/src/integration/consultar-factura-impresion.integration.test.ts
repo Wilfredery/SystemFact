@@ -69,7 +69,7 @@ async function venderYConfirmar(
       descuentoCabecera: CERO,
     });
     if (!r.ok) throw new Error(`crearVenta falló: ${r.code}`);
-    const c = await confirmarVenta(tx, ctx, { id: r.data.id });
+    const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
     if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
     const factura = await tx.factura.findFirstOrThrow({ where: { ventaId: r.data.id } });
     return { ventaId: r.data.id, facturaId: factura.id };
@@ -111,7 +111,7 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
         descuentoCabecera: CERO,
       });
       if (!r.ok) throw new Error(`crearVenta falló: ${r.code}`);
-      const c = await confirmarVenta(tx, ctx, { id: r.data.id });
+      const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
       if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
       const factura = await tx.factura.findFirstOrThrow({ where: { ventaId: r.data.id } });
       return { ventaId: r.data.id, facturaId: factura.id };

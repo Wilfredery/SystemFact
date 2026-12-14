@@ -21,7 +21,9 @@
  * more — `FECHA_VENTA_FUTURA` and `FECHA_VENTA_RETROACTIVA_EXCEDIDA`, the two
  * bounds of the sale-date band enforced by `domain/fecha-venta.ts` — for **26**.
  * L6 adds `STOCK_MAXIMO_EXCEDIDO`, mapped from additive inventory restoration
- * into venta's own copy, for **27**.
+ * into venta's own copy, for **27**. Audit PR-3 (role exposure, S2b) adds
+ * `CREDITO_RECHAZADO` — the ONE neutral rejection a caller outside the cobros
+ * roles receives instead of the specific credit-gate code — for **28**.
  * `STOCK_INSUFICIENTE` and `NCF_UMBRAL_90` stay WARNING channels, never catalog
  * error codes.
  */
@@ -59,6 +61,13 @@ export const FACTURA_AUTOMATICA_FALTA = "FACTURA_AUTOMATICA_FALTA";
 export const STOCK_INSUFICIENTE_BLOQUEO = "STOCK_INSUFICIENTE_BLOQUEO";
 // L6: an additive cancellation or VENDIBLE return cannot exceed Decimal(12,3).
 export const STOCK_MAXIMO_EXCEDIDO = "STOCK_MAXIMO_EXCEDIDO";
+// Audit PR-3 (role exposure, S2b; owner decision 2026-12-14): a credit gate
+// rejection carries its SPECIFICS (mora / limit / not-enabled) only for a caller
+// inside ROLES_COBROS. Every other sales role receives this ONE venta-owned code,
+// so the rejection cannot become a hint channel and its copy is figure-free.
+// Deliberately NOT a re-emitted cobros code — the vendored-code pin in
+// `venta/ui/__tests__/credito.spec.ts` stays as it is.
+export const CREDITO_RECHAZADO = "CREDITO_RECHAZADO";
 // Phase 5d devolucion codes (tasks 1.5, codes 601–604). Four codes for the
 // B04 Nota de Crédito lifecycle: return window, cumulative cap, invoice state
 // and sale state. These live in the SAME frozen venta catalog (single error
@@ -107,6 +116,7 @@ export type VentaErrorCode =
   | typeof FACTURA_AUTOMATICA_FALTA
   | typeof STOCK_INSUFICIENTE_BLOQUEO
   | typeof STOCK_MAXIMO_EXCEDIDO
+  | typeof CREDITO_RECHAZADO
   | typeof DEVOLUCION_FUERA_DE_PLAZO
   | typeof CANTIDAD_EXCEDE_ORIGINAL
   | typeof FACTURA_NO_VIGENTE
@@ -146,6 +156,8 @@ const MESSAGES: Record<VentaErrorCode, string> = {
     "No hay suficiente existencias en la sucursal para confirmar la venta",
   [STOCK_MAXIMO_EXCEDIDO]:
     "La operación dejaría la existencia por encima del máximo permitido (999,999,999.999)",
+  [CREDITO_RECHAZADO]:
+    "No se puede confirmar esta venta a crédito con su usuario; solicítelo a un administrador",
   [DEVOLUCION_FUERA_DE_PLAZO]:
     "La devolución excede el plazo máximo permitido desde la fecha de la factura",
   [CANTIDAD_EXCEDE_ORIGINAL]:

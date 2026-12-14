@@ -120,7 +120,7 @@ async function crearVentaConfirmada(fecha: Date): Promise<{ ventaId: number; fec
   const ventaId = await withTenantTransaction(ctx, async (tx) => {
     const r = await crearVenta(tx, ctx, { clienteId: null, fecha, lineas: [lineaActual()] });
     if (!r.ok) throw new Error(`crearVenta falló: ${r.code}`);
-    const c = await confirmarVenta(tx, ctx, { id: r.data.id });
+    const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
     if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
     return r.data.id;
   });

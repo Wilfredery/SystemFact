@@ -318,7 +318,7 @@ async function observarCiclo(
       lineas: [{ productoId: loop.productoId, cantidad: CANTIDAD_VENTA, precioUnitario: "100.00", descuento: ceroDescuento }],
     });
     if (!creada.ok) throw new Error(`crearVenta falló: ${creada.code}`);
-    const confirmada = await confirmarVenta(tx, ctx, { id: creada.data.id });
+    const confirmada = await confirmarVenta(tx, ctx, { id: creada.data.id }, true);
     if (!confirmada.ok) throw new Error(`confirmarVenta falló: ${confirmada.code}`);
     return { ventaId: creada.data.id, facturaId: confirmada.data.facturaId };
   });

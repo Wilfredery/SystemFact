@@ -450,7 +450,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
         tipoNcf: "B02",
         correlativoInterno: "FAC-000001",
         total: "118.00",
-        credito: { forma: "CREDITO", plazoCreditoDias: 15, fechaEmision: "2026-03-01T15:00:00.000Z" },
+        credito: { forma: "CREDITO", fechaVencimiento: "2026-03-16", fechaEmision: "2026-03-01T15:00:00.000Z" },
         ncfWarning: null,
       },
     });

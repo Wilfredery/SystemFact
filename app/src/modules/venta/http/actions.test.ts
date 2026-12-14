@@ -71,13 +71,16 @@ describe("confirmarVentaAction — credito verdict verbatim relay (D7/R-V25)", (
     const result = await confirmarVentaAction({ id: 7 });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.credito).toEqual({ forma: "CONTADO" });
-    expect(confirmarVenta).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 7 });
+    // S2b: the adapter threads the ROLES_COBROS verdict-widening flag (4th arg).
+    expect(confirmarVenta).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 7 }, true);
   });
 
-  it("relays the CREDITO verdict (term + emission instant) unchanged", async () => {
+  it("relays the CREDITO verdict (server-computed due date + emission instant) unchanged", async () => {
+    // S2 (JD-A-002): the relay carries the cobros-computed due date, NEVER the
+    // client's payment term — the POS prints the date as a plain string.
     const credito = {
       forma: "CREDITO",
-      plazoCreditoDias: 15,
+      fechaVencimiento: "2026-03-16",
       fechaEmision: "2026-03-01T15:00:00.000Z",
     } as const;
     (confirmarVenta as jest.Mock).mockResolvedValue({
@@ -87,6 +90,8 @@ describe("confirmarVentaAction — credito verdict verbatim relay (D7/R-V25)", (
     const result = await confirmarVentaAction({ id: 7 });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.credito).toBe(credito); // SAME object identity — zero transformation
+    // The relayed shape carries no credit term at all.
+    expect(credito).not.toHaveProperty("plazoCreditoDias");
   });
 
   it("keeps the ncfWarning passthrough green beside the relay", async () => {
@@ -98,6 +103,47 @@ describe("confirmarVentaAction — credito verdict verbatim relay (D7/R-V25)", (
     const result = await confirmarVentaAction({ id: 7 });
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.ncfWarning).toBe("NCF_UMBRAL_90");
+  });
+});
+
+describe("confirmarVentaAction — ROLES_COBROS verdict-widening flag (S2b)", () => {
+  it("passes puedeVerDetalleCredito=false for a confirmation-only role (not a collector)", async () => {
+    // ROLES_VENTA admits this caller, ROLES_COBROS does not: only Despachador
+    // reaches this branch today. One decision per group, same transaction.
+    (tieneRolPermitidoEnTx as jest.Mock).mockImplementation(
+      (
+        _tx: unknown,
+        _usuarioId: unknown,
+        _empresaId: unknown,
+        roles: readonly string[],
+      ) => Promise.resolve(!roles.includes("Cobrador")),
+    );
+    (confirmarVenta as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: { ...baseData, credito: { forma: "CONTADO" } },
+    });
+
+    await confirmarVentaAction({ id: 7 });
+
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+    expect(tieneRolPermitidoEnTx).toHaveBeenLastCalledWith(
+      expect.anything(),
+      mockCtx.usuarioId,
+      mockCtx.empresaId,
+      ["Administrador", "Operador", "Cobrador"],
+    );
+    expect(confirmarVenta).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 7 }, false);
+  });
+
+  it("refuses an unauthorized caller BEFORE the flag query (the gate still comes first)", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(false);
+
+    const result = await confirmarVentaAction({ id: 7 });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe("NO_AUTORIZADO");
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(1);
+    expect(confirmarVenta).not.toHaveBeenCalled();
   });
 });
 
