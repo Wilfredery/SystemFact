@@ -14,7 +14,9 @@ import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { StockWarning } from "../domain/errors";
-import { confirmarVenta, verificarDisponibilidadPreNcf } from "./confirmar-venta";
+import { CREDITO_RECHAZADO, messageFor } from "../domain/errors";
+import { confirmarVenta, resolverRechazoCredito, verificarDisponibilidadPreNcf } from "./confirmar-venta";
+import { fechaVencimiento } from "@/modules/cobros/domain/en-mora";
 import {
   crearFacturaEnTx,
   confirmarVentaFlipEnTx,
@@ -46,6 +48,12 @@ jest.mock("@/modules/inventario/application/registrar-salidas-venta", () => ({
 }));
 jest.mock("@/modules/cobros/application/credit-port", () => ({
   evaluarCreditoPort: { evaluarCreditoCliente: jest.fn() },
+  // The port re-exports the cobros due-date rule (R-K1 single window); the use
+  // case calls it to compute the verdict's due date. Real implementation, so the
+  // assertion below pins the actual domain output, not a test double.
+  fechaVencimiento: jest.requireActual<typeof import("@/modules/cobros/domain/en-mora")>(
+    "@/modules/cobros/domain/en-mora",
+  ).fechaVencimiento,
 }));
 jest.mock("@/modules/cobros/application/registrar-cobro", () => ({
   registrarCobro: jest.fn(),
@@ -137,6 +145,72 @@ const txMock = {} as unknown as PrismaTx;
 const ctxMock: TenantCtx = { empresaId: 1, sucursalId: 2, usuarioId: 3, esAdmin: true };
 const UPDATED_AT = new Date("2026-01-10T00:00:00.000Z");
 
+describe("resolverRechazoCredito — fail-closed relay (S2b)", () => {
+  it("relays the specific cobros code/message for a ROLES_COBROS caller (unchanged)", () => {
+    expect(
+      resolverRechazoCredito(
+        {
+          forma: "CREDITO",
+          permitido: false,
+          code: "LIMITE_CREDITO_EXCEDIDO",
+          message: "El cliente excede su límite de crédito autorizado",
+        },
+        true,
+      ),
+    ).toEqual({
+      ok: false,
+      code: "LIMITE_CREDITO_EXCEDIDO",
+      message: "El cliente excede su límite de crédito autorizado",
+    });
+  });
+
+  it("generalizes to the single neutral catalogo code for a caller outside ROLES_COBROS", () => {
+    const rechazo = resolverRechazoCredito(
+      {
+        forma: "CREDITO",
+        permitido: false,
+        code: "LIMITE_CREDITO_EXCEDIDO",
+        message: "El cliente excede su límite de crédito autorizado",
+      },
+      false,
+    );
+    expect(rechazo).toEqual({
+      ok: false,
+      code: CREDITO_RECHAZADO,
+      message: messageFor(CREDITO_RECHAZADO),
+    });
+    // No figure and no hint channel: the restricted payload carries neither the
+    // cobros code nor its copy, and the failure shape has no context field.
+    const serializado = JSON.stringify(rechazo);
+    expect(serializado).not.toContain("LIMITE_CREDITO_EXCEDIDO");
+    expect(serializado).not.toContain("límite");
+    expect(rechazo).not.toHaveProperty("plazoCreditoDias");
+  });
+
+  it("is IDENTICAL for every restriction reason (mora, limit, not-enabled)", () => {
+    const codigos = [
+      "CLIENTE_EN_MORA",
+      "LIMITE_CREDITO_EXCEDIDO",
+      "CREDITO_NO_HABILITADO",
+    ] as const;
+    const salidas = codigos.map((code) =>
+      JSON.stringify(
+        resolverRechazoCredito(
+          { forma: "CREDITO", permitido: false, code, message: `mensaje ${code}` },
+          false,
+        ),
+      ),
+    );
+    expect(new Set(salidas).size).toBe(1);
+    expect(salidas[0]).toContain(CREDITO_RECHAZADO);
+  });
+
+  it("returns null for a CONTADO sale and for an allowed CREDITO (the sale proceeds)", () => {
+    expect(resolverRechazoCredito({ forma: "CONTADO" }, false)).toBeNull();
+    expect(resolverRechazoCredito({ forma: "CREDITO", permitido: true }, false)).toBeNull();
+  });
+});
+
 describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
   const ventaBorrador = {
     id: 7,
@@ -164,6 +238,7 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
     (leerClienteParaElegibilidadEnTx as jest.Mock).mockResolvedValue({
       esConsumidorFinal: true,
       identificacionFiscal: null,
+      activo: true,
     });
     (leerStockSucursalEnTx as jest.Mock).mockResolvedValue([
       { productoId: 10, disponible: "50.000" },
@@ -182,7 +257,7 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
   });
 
   it("passes the step-1 read updatedAt as the flip's optimistic token (v2r-10)", async () => {
-    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
     expect(resultado.ok).toBe(true);
     if (resultado.ok) expect(resultado.data.estado).toBe("CONFIRMADA");
     expect(confirmarVentaFlipEnTx).toHaveBeenCalledWith(txMock, ctxMock, 7, UPDATED_AT);
@@ -193,36 +268,58 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
   // term from the step-4 client read, fechaEmision from the FACTURA emission
   // instant (NOT venta.fecha). Display-only; no extra read, no cobros import.
   it("exposes the CONTADO verdict on the output (D7)", async () => {
-    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
     expect(resultado.ok).toBe(true);
     if (resultado.ok) expect(resultado.data.credito).toEqual({ forma: "CONTADO" });
   });
 
-  it("exposes the CREDITO verdict with applied term and factura emission instant (D7)", async () => {
+  it("exposes the CREDITO verdict with the SERVER-computed due date and the factura emission instant (D7/S2)", async () => {
     (leerClienteParaElegibilidadEnTx as jest.Mock).mockResolvedValue({
       esConsumidorFinal: false,
       identificacionFiscal: "131045677",
       plazoCreditoDias: 15,
+      activo: true,
     });
     (evaluarCreditoPort.evaluarCreditoCliente as jest.Mock).mockResolvedValue({
       forma: "CREDITO",
       permitido: true,
     });
-    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
     expect(resultado.ok).toBe(true);
     if (resultado.ok) {
-      expect(resultado.data.credito).toEqual({
+      const veredicto = resultado.data.credito;
+      expect(veredicto).toEqual({
         forma: "CREDITO",
-        plazoCreditoDias: 15,
+        fechaVencimiento: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
         fechaEmision: expect.any(String),
       });
-      if (resultado.data.credito.forma === "CREDITO") {
+      // JD-A-002: the client's payment term NEVER leaves the server.
+      expect(veredicto).not.toHaveProperty("plazoCreditoDias");
+      if (veredicto.forma === "CREDITO") {
         // ISO UTC instant — parses cleanly and matches the factura emission read.
-        expect(Number.isNaN(Date.parse(resultado.data.credito.fechaEmision))).toBe(false);
+        const emision = new Date(veredicto.fechaEmision);
+        expect(Number.isNaN(emision.getTime())).toBe(false);
+        // The due date IS the cobros domain rule output (single source, R-K1).
+        expect(veredicto.fechaVencimiento).toBe(fechaVencimiento(emision, 15));
       }
       // A credit sale is NOT closed with an auto-COBRO (fixed 5c semantics).
       expect(registrarCobro).not.toHaveBeenCalled();
     }
+  });
+
+  it("PR-4: an inactive client rejects the confirm with CLIENTE_INACTIVO — no NCF consumed, no stock moved", async () => {
+    (leerClienteParaElegibilidadEnTx as jest.Mock).mockResolvedValue({
+      esConsumidorFinal: false,
+      identificacionFiscal: "131045677",
+      plazoCreditoDias: 0,
+      activo: false,
+    });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.code).toBe("CLIENTE_INACTIVO");
+    expect(consumirNcfEnTx).not.toHaveBeenCalled();
+    expect(leerStockSucursalEnTx).not.toHaveBeenCalled();
+    expect(evaluarCreditoPort.evaluarCreditoCliente).not.toHaveBeenCalled();
   });
 
   it("a credit rejection for a sale that is no longer BORRADOR reports VENTA_INMUTABLE (double-click, T5)", async () => {
@@ -235,14 +332,14 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
     (leerVentaParaConfirmarEnTx as jest.Mock)
       .mockResolvedValueOnce(ventaBorrador)
       .mockResolvedValueOnce({ ...ventaBorrador, estado: "CONFIRMADA" });
-    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
     expect(resultado.ok).toBe(false);
     if (!resultado.ok) expect(resultado.code).toBe("VENTA_INMUTABLE");
   });
 
   it("THROWS CONCURRENCIA_CONFLICTO when the flip misses an edited draft — the consume rolls back (v2r-10)", async () => {
     (confirmarVentaFlipEnTx as jest.Mock).mockResolvedValue({ flipUpdated: false });
-    await expect(confirmarVenta(txMock, ctxMock, { id: 7 })).rejects.toMatchObject({
+    await expect(confirmarVenta(txMock, ctxMock, { id: 7 }, true)).rejects.toMatchObject({
       code: "CONCURRENCIA_CONFLICTO",
     });
     // The reject (never a returned error) is what aborts the caller's
@@ -255,7 +352,7 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
       ...ventaBorrador,
       estado: "CONFIRMADA",
     });
-    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
     expect(resultado).toEqual({
       ok: false,
       code: "VENTA_INMUTABLE",

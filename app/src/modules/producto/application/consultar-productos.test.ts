@@ -6,6 +6,7 @@ import {
   listarCategoriasProductoEnTx,
 } from "../infrastructure/producto-repository";
 import { LIMITE_PAGINACION_INVALIDO, PAGINA_INVALIDA } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
@@ -63,7 +64,7 @@ describe("consultarProductos", () => {
   it("S4: returns the list and flags a retired stored rate without throwing", async () => {
     mockRepo([fila(), fila({ id: 8, tasaItbis: new Decimal("7") })]);
 
-    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS);
+    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, true);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -81,7 +82,7 @@ describe("consultarProductos", () => {
   it("S1: returns the enriched projection (category name, unit, Decimal price, ITBIS with vigencia and version)", async () => {
     mockRepo([fila()]);
 
-    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS);
+    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, true);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -111,10 +112,25 @@ describe("consultarProductos", () => {
     expect(result.data.categorias).toEqual([{ id: 3, nombre: "Granos" }]);
   });
 
+  // Audit PR-3 (S4): the listing is the ONE leak path for the product's own
+  // margin (the POS picker rides a narrower projection that never carried it),
+  // so the flag must null it for every caller outside ROLES_GESTION_PRODUCTOS.
+  it("S4: the list withholds margenPorcentaje from a restricted caller and keeps it for a manager", async () => {
+    mockRepo([fila({ margenPorcentaje: new Decimal("30") })]);
+
+    const restringido = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, false);
+    expect(restringido.ok).toBe(true);
+    if (restringido.ok) expect(restringido.data.items[0].margenPorcentaje).toBeNull();
+
+    const gestor = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, true);
+    expect(gestor.ok).toBe(true);
+    if (gestor.ok) expect(gestor.data.items[0].margenPorcentaje).toBe("30.00");
+  });
+
   it("S1: a product with a closing ITBIS validity keeps it as an ISO instant", async () => {
     mockRepo([fila({ itbisVigenteHasta: new Date("2027-12-31T12:00:00.000Z") })]);
 
-    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS);
+    const result = await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, true);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -124,7 +140,7 @@ describe("consultarProductos", () => {
   it("S4: defaults to active products only, keeps incluirInactivos for old callers, and an explicit estado wins", async () => {
     mockRepo([]);
 
-    await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS);
+    await consultarProductos(makeTx(), ctx, { page: 1, limit: 25 }, TASAS, true);
     expect((consultarProductosEnTx as jest.Mock).mock.calls[0][2]).toMatchObject({
       estado: "activos",
       page: 1,
@@ -132,7 +148,7 @@ describe("consultarProductos", () => {
     });
 
     (consultarProductosEnTx as jest.Mock).mockClear();
-    await consultarProductos(makeTx(), ctx, { page: 1, limit: 25, incluirInactivos: true }, TASAS);
+    await consultarProductos(makeTx(), ctx, { page: 1, limit: 25, incluirInactivos: true }, TASAS, true);
     expect((consultarProductosEnTx as jest.Mock).mock.calls[0][2]).toMatchObject({
       estado: "todos",
     });
@@ -143,7 +159,7 @@ describe("consultarProductos", () => {
       limit: 25,
       incluirInactivos: true,
       estado: "inactivos",
-    }, TASAS);
+    }, TASAS, true);
     expect((consultarProductosEnTx as jest.Mock).mock.calls[0][2]).toMatchObject({
       estado: "inactivos",
     });
@@ -158,7 +174,7 @@ describe("consultarProductos", () => {
       busqueda: "  arroz ",
       categoriaId: 3,
       estado: "todos",
-    }, TASAS);
+    }, TASAS, true);
 
     const esperado = { page: 2, limit: 10, busqueda: "  arroz ", categoriaId: 3, estado: "todos" };
     expect((consultarProductosEnTx as jest.Mock).mock.calls[0][2]).toMatchObject(esperado);
@@ -168,7 +184,7 @@ describe("consultarProductos", () => {
   it("S4: a page past the end is clamped to the last page instead of rendering an empty table", async () => {
     mockRepo([fila()], 1);
 
-    const result = await consultarProductos(makeTx(), ctx, { page: 3, limit: 25 }, TASAS);
+    const result = await consultarProductos(makeTx(), ctx, { page: 3, limit: 25 }, TASAS, true);
 
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.data.page).toBe(1);
@@ -176,15 +192,23 @@ describe("consultarProductos", () => {
   });
 
   it("S4: rejects a limit above 100 and a page below 1 before touching the repository", async () => {
-    const alto = await consultarProductos(makeTx(), ctx, { page: 1, limit: 101 }, TASAS);
+    const alto = await consultarProductos(makeTx(), ctx, { page: 1, limit: 101 }, TASAS, true);
     expect(alto.ok).toBe(false);
     if (!alto.ok) expect(alto.code).toBe(LIMITE_PAGINACION_INVALIDO);
 
-    const cero = await consultarProductos(makeTx(), ctx, { page: 0, limit: 25 }, TASAS);
+    const cero = await consultarProductos(makeTx(), ctx, { page: 0, limit: 25 }, TASAS, true);
     expect(cero.ok).toBe(false);
     if (!cero.ok) expect(cero.code).toBe(PAGINA_INVALIDA);
 
     expect(consultarProductosEnTx).not.toHaveBeenCalled();
     expect(contarConsultaProductosEnTx).not.toHaveBeenCalled();
+  });
+});
+
+describe("consultarProductos page ceiling (audit PR-7 S6)", () => {
+  it("refuses a page above PAGINA_MAXIMA with PAGINA_INVALIDA before counting", async () => {
+    mockRepo([fila()]);
+    const r = await consultarProductos(makeTx(), ctx, { page: PAGINA_MAXIMA + 1, limit: 25 }, TASAS, true);
+    expect(!r.ok && r.code).toBe(PAGINA_INVALIDA);
   });
 });

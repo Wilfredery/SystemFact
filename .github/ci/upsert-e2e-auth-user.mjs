@@ -104,7 +104,13 @@ if (existing) {
   const updated = await request(`/auth/v1/admin/users/${existing.id}`, {
     method: "PUT",
     headers: adminHeaders,
-    body: JSON.stringify({ password: E2E_AUTH_PASSWORD, email_confirm: true }),
+    body: JSON.stringify({
+      password: E2E_AUTH_PASSWORD,
+      email_confirm: true,
+      // Operator provenance marker (see the create branch): re-asserted on the
+      // update path so a pre-marker local user is backfilled on the next run.
+      app_metadata: { provisioned_by: "operator" },
+    }),
   });
   if (!updated.ok) {
     throw new Error(`updating the auth user ${existing.id} failed: ${describe(updated)}`);
@@ -118,6 +124,11 @@ if (existing) {
       email,
       password: E2E_AUTH_PASSWORD,
       email_confirm: true,
+      // Operator provenance marker: the app's first-login bind
+      // (enlazarAuthSub) refuses an unbound USUARIO row unless the auth user
+      // carries `app_metadata.provisioned_by = "operator"` — service-role-set,
+      // so it cannot be forged by a credential holder.
+      app_metadata: { provisioned_by: "operator" },
     }),
   });
   if (!created.ok) {

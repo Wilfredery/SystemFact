@@ -14,9 +14,18 @@
  *
  *   A (VENDIBLE): seed 100, sale 10, return 4 VENDIBLE, cancel →
  *                 100 − 10 + 4 + 6 = 100 exactly (no phantom +4).
- *   B (DANADO):   seed 100, sale 10, return 4 DANADO (merma −4), cancel →
- *                 100 − 10 − 4 + 6 = 92 (the 4 disposed units are a real loss;
- *                 reposition +6, NOT +10).
+ *   B (DANADO):   seed 100, sale 10, return 4 DANADO (ZERO-net merma), cancel →
+ *                 100 − 10 + 0 + 6 = 96 (the disposed units were already off the
+ *                 shelf when they came back damaged, so the SALIDA_MERMA carries
+ *                 cantidadMovida 0.000 and INVENTARIO.cantidad never moves; the
+ *                 reposition is still the NET 6, NOT the full 10).
+ *   B' (mixed):   ONE NC with sibling lines of the SAME product — 4 VENDIBLE +
+ *                 2 DANADO — restocks only the 4 sellable units (preflight and
+ *                 repository agree by construction); cancel repositions the
+ *                 remaining 4.
+ *   B'' (sold out): sale of the WHOLE stock (10/10 → 0), then a DANADO return
+ *                 succeeds with stock already at 0: no shortage block, stock
+ *                 stays 0.000, one movement with anterior == nueva == 0.000.
  *   C (full return edge): sale 10, return 10 VENDIBLE, cancel → NO
  *                 REPOSICION_CANCELACION movement at all; the cancel still
  *                 completes (venta CANCELADA, factura ANULADA, NC VIGENTE).
@@ -43,6 +52,7 @@ jest.mock("@/modules/tenant/infrastructure/tenant-runtime", () => ({
   getCurrentTenantContext: jest.fn(),
 }));
 
+import type { TipoMovimiento } from "@/generated/prisma/client";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { crearVenta, cancelarVenta } from "@/modules/venta/application/venta-service";
@@ -136,7 +146,7 @@ async function crearVentaConfirmada(
       lineas: [{ productoId, cantidad, precioUnitario: "100.00", descuento: CERO }],
     });
     if (!r.ok) throw new Error(`crearVenta falló: ${r.code}`);
-    const c = await confirmarVenta(tx, ctx, { id: r.data.id });
+    const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
     if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
     return r.data.id;
   });
@@ -147,22 +157,52 @@ async function crearVentaConfirmada(
   return { ventaId, facturaId: factura.id };
 }
 
-/** One `crearDevolucion` call through the real tenant wrapper. */
+/** One `crearDevolucion` call through the real tenant wrapper (N sibling lines). */
+function devolverLineas(
+  ventaId: number,
+  lineas: readonly {
+    readonly productoId: number;
+    readonly cantidad: string;
+    readonly tipoReposicion: "VENDIBLE" | "DANADO";
+  }[],
+): Promise<{ ok: true } | { ok: false; code: string }> {
+  return withTenantTransaction(ctx, async (tx) => {
+    const r = await crearDevolucion(tx, ctx, {
+      ventaId,
+      motivo: "devolucion integration",
+      lineas: lineas.map((linea) => ({ ...linea })),
+      now: NOW_DEVOLUCION,
+    });
+    return r.ok ? { ok: true } : { ok: false, code: r.code };
+  });
+}
+
+/** One-line `crearDevolucion` call (the common shape). */
 function devolver(
   ventaId: number,
   productoId: number,
   cantidad: string,
   tipoReposicion: "VENDIBLE" | "DANADO",
 ): Promise<{ ok: true } | { ok: false; code: string }> {
-  return withTenantTransaction(ctx, async (tx) => {
-    const r = await crearDevolucion(tx, ctx, {
-      ventaId,
-      motivo: "devolucion integration",
-      lineas: [{ productoId, cantidad, tipoReposicion }],
-      now: NOW_DEVOLUCION,
-    });
-    return r.ok ? { ok: true } : { ok: false, code: r.code };
+  return devolverLineas(ventaId, [{ productoId, cantidad, tipoReposicion }]);
+}
+
+/** Before/after of the LAST movement of `tipo` on this branch row. */
+async function ultimoMovimiento(
+  inventarioId: number,
+  tipoMovimiento: TipoMovimiento,
+): Promise<{ cantidadMovida: string; cantidadAnterior: string; cantidadNueva: string }> {
+  const row = await getHarnessDb().movimientoInventario.findFirst({
+    where: { inventarioId, tipoMovimiento },
+    orderBy: { id: "desc" },
+    select: { cantidadMovida: true, cantidadAnterior: true, cantidadNueva: true },
   });
+  if (row === null) throw new Error(`movimiento ${tipoMovimiento} missing`);
+  return {
+    cantidadMovida: row.cantidadMovida.toFixed(3),
+    cantidadAnterior: row.cantidadAnterior.toFixed(3),
+    cantidadNueva: row.cantidadNueva.toFixed(3),
+  };
 }
 
 async function openerId(productoId: number): Promise<number> {
@@ -246,24 +286,32 @@ describe("cancelarVenta vs VIGENTE devoluciones — reposición neta (real DB, R
     for (const nc of ncs) expect(nc.estado).toBe("VIGENTE");
   });
 
-  it("case B (DANADO): sale 10, merma 4, cancel → net +6; stock keeps the 4 disposed units missing (92)", async () => {
+  it("case B (DANADO): sale 10, zero-net merma 4, cancel → stock 90 then 96; the merma row is 0.000 with anterior == nueva", async () => {
     const prod = await productoConStock("cancel-net-b", 100);
     const { ventaId } = await crearVentaConfirmada(prod.id, "10");
+    expect(await leerStock(prod.id)).toBe("90.000");
+
     const dev = await devolver(ventaId, prod.id, "4", "DANADO");
     expect(dev.ok).toBe(true);
-    // 100 − 10 (sale) − 4 (merma disposal) = 86.
-    expect(await leerStock(prod.id)).toBe("86.000");
+    // 100 − 10 (sale) + 0 (DANADO is already off the shelf) = 90.
+    expect(await leerStock(prod.id)).toBe("90.000");
+    const inv = await openerId(prod.id);
+    expect(await ultimoMovimiento(inv, "SALIDA_MERMA")).toEqual({
+      cantidadMovida: "0.000",
+      cantidadAnterior: "90.000",
+      cantidadNueva: "90.000",
+    });
 
     const cancel = await withTenantTransaction(ctx, (tx) => cancelarVenta(tx, ctx, { id: ventaId }));
     expect(cancel.ok).toBe(true);
 
-    // 100 − 10 − 4 + 6 = 92: the DANADO-disposed units are physically gone and
-    // NOT re-credited as sellable stock (reposition 6, NOT the full 10).
-    expect(await leerStock(prod.id)).toBe("92.000");
-    const movs = await movimientos(await openerId(prod.id));
+    // 90 + 6 (the NET not-returned half) = 96: the disposition never debited the
+    // shelf, and the DANADO units are still NOT re-credited as sellable stock.
+    expect(await leerStock(prod.id)).toBe("96.000");
+    const movs = await movimientos(inv);
     expect(movs.map((m) => `${m.tipoMovimiento} ${m.cantidadMovida}`)).toEqual([
       "SALIDA_VENTA -10.000",
-      "SALIDA_MERMA -4.000",
+      "SALIDA_MERMA 0.000",
       "REPOSICION_CANCELACION 6.000",
     ]);
 
@@ -274,6 +322,70 @@ describe("cancelarVenta vs VIGENTE devoluciones — reposición neta (real DB, R
       where: { facturaOriginalId: facs[0].id },
     });
     for (const nc of ncs) expect(nc.estado).toBe("VIGENTE");
+  });
+
+  it("case B' (mixed siblings in ONE NC): 4 VENDIBLE + 2 DANADO of the same product restock only the 4 sellable units", async () => {
+    const prod = await productoConStock("cancel-net-b2", 100);
+    const { ventaId, facturaId } = await crearVentaConfirmada(prod.id, "10");
+    expect(await leerStock(prod.id)).toBe("90.000");
+
+    // SAME product twice in one NC, opposite reposicion classes: the preflight
+    // and the repository must agree by construction (sign of the shared delta).
+    const dev = await devolverLineas(ventaId, [
+      { productoId: prod.id, cantidad: "4", tipoReposicion: "VENDIBLE" },
+      { productoId: prod.id, cantidad: "2", tipoReposicion: "DANADO" },
+    ]);
+    expect(dev).toEqual({ ok: true });
+    // 90 + 4 (VENDIBLE restock) + 0 (DANADO zero-net) = 94.
+    expect(await leerStock(prod.id)).toBe("94.000");
+
+    const inv = await openerId(prod.id);
+    expect((await movimientos(inv)).map((m) => `${m.tipoMovimiento} ${m.cantidadMovida}`)).toEqual([
+      "SALIDA_VENTA -10.000",
+      "ENTRADA_DEVOLUCION 4.000",
+      "SALIDA_MERMA 0.000",
+    ]);
+
+    const cancel = await withTenantTransaction(ctx, (tx) => cancelarVenta(tx, ctx, { id: ventaId }));
+    expect(cancel.ok).toBe(true);
+
+    // Net reposition = 10 − (4 + 2) = 4 → 94 + 4 = 98.
+    expect(await leerStock(prod.id)).toBe("98.000");
+    expect((await movimientos(inv)).map((m) => `${m.tipoMovimiento} ${m.cantidadMovida}`)).toEqual([
+      "SALIDA_VENTA -10.000",
+      "ENTRADA_DEVOLUCION 4.000",
+      "SALIDA_MERMA 0.000",
+      "REPOSICION_CANCELACION 4.000",
+    ]);
+
+    const ncs = await getHarnessDb().notaCredito.findMany({
+      where: { facturaOriginalId: facturaId },
+    });
+    expect(ncs).toHaveLength(1); // ONE NC carrying both sibling lines
+    for (const nc of ncs) expect(nc.estado).toBe("VIGENTE");
+  });
+
+  it("case B'' (sold out DANADO): sale 10/10, then a DANADO return succeeds at stock 0 and leaves it at 0.000", async () => {
+    const prod = await productoConStock("cancel-net-b3", 10);
+    const { ventaId, facturaId } = await crearVentaConfirmada(prod.id, "10");
+    expect(await leerStock(prod.id)).toBe("0.000");
+
+    // The pre-fix code rejected this with STOCK_INSUFICIENTE_BLOQUEO (a phantom
+    // second debit against a shelf that is already empty).
+    const dev = await devolver(ventaId, prod.id, "4", "DANADO");
+    expect(dev).toEqual({ ok: true });
+    expect(await leerStock(prod.id)).toBe("0.000");
+    expect(await ultimoMovimiento(await openerId(prod.id), "SALIDA_MERMA")).toEqual({
+      cantidadMovida: "0.000",
+      cantidadAnterior: "0.000",
+      cantidadNueva: "0.000",
+    });
+
+    const ncs = await getHarnessDb().notaCredito.findMany({
+      where: { facturaOriginalId: facturaId },
+    });
+    expect(ncs).toHaveLength(1);
+    expect(ncs[0].estado).toBe("VIGENTE");
   });
 
   it("case C (full return edge): sale 10, return 10, cancel → ZERO reposition movement, cancel still completes", async () => {

@@ -72,7 +72,12 @@ export interface FacturaParaImpresionVista {
   readonly descuento: string;
   readonly itbis: string;
   readonly total: string;
-  /** ADR-017 derived balance; `null` for a CANCELADA/ANULADA invoice (no fiscal effect). */
+  /**
+   * ADR-017 derived balance; `null` for a CANCELADA/ANULADA invoice (no fiscal
+   * effect) AND for a caller outside ROLES_COBROS (audit PR-3, S5): the balance is
+   * the money view, so a non-collections role prints the document without it and
+   * the view degrades to its documented "—" payment line.
+   */
   readonly saldo: {
     readonly total: string;
     readonly cobrosAplicados: string;
@@ -88,6 +93,13 @@ export async function consultarFacturaParaImpresion(
   tx: PrismaTx,
   ctx: TenantCtx,
   input: FacturaParaImpresionInput,
+  /**
+   * Audit PR-3 (S5): true only for ROLES_COBROS members, resolved by the adapter
+   * inside this same tenant transaction. Required and never defaulted — money must
+   * fail closed — and `false` skips the collections read entirely instead of
+   * discarding its result.
+   */
+  verSaldo: boolean,
 ): Promise<FacturaParaImpresionResult> {
   const row = await leerFacturaParaImpresionEnTx(tx, ctx, input.facturaId);
   if (row === null) {
@@ -103,7 +115,7 @@ export async function consultarFacturaParaImpresion(
   );
 
   let saldo: FacturaParaImpresionVista["saldo"] = null;
-  if (row.estado === "VIGENTE") {
+  if (row.estado === "VIGENTE" && verSaldo) {
     const filas = await consultarSaldoCxcEnTx(tx, ctx);
     const fila = filas.find((f) => f.facturaId === input.facturaId) ?? null;
     if (fila !== null) {

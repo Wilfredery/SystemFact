@@ -6,9 +6,13 @@
  * FIXED semantics — the cancel credits ONLY the units not already returned:
  *   P (VENDIBLE): sale 10 → return 4 → cancel repositions +6 → stock back to
  *                 the seed exactly (no phantom +4 over-credit).
- *   Q (DANADO):   sale 10 → return 4 DANADO (SALIDA_MERMA disposal) →
- *                 cancel repositions +6 → stock stays 4 units UNDER the seed
- *                 (the disposed units stay a real loss; they do NOT come back).
+ *   Q (DANADO):   sale 10 → return 4 DANADO (zero-net SALIDA_MERMA, delta 0
+ *                 since 0.73.2 — the unit was disposed on the physical
+ *                 return) → cancel repositions +6 → stock stays 4 units UNDER
+ *                 the seed (the disposed units stay a real loss).
+ * NOTE: do NOT reuse this probe as an old-vs-new differential check — it
+ * asserts the ledger shape against the seed, and a zero-net DANADO line makes
+ * two different implementations agree by coincidence.
  * The probe INSPECTS the two final states and verdict-print REFUTED means the
  * pre-fix phantom-credit behavior is gone.
  *
@@ -314,7 +318,7 @@ async function observarCiclo(
       lineas: [{ productoId: loop.productoId, cantidad: CANTIDAD_VENTA, precioUnitario: "100.00", descuento: ceroDescuento }],
     });
     if (!creada.ok) throw new Error(`crearVenta falló: ${creada.code}`);
-    const confirmada = await confirmarVenta(tx, ctx, { id: creada.data.id });
+    const confirmada = await confirmarVenta(tx, ctx, { id: creada.data.id }, true);
     if (!confirmada.ok) throw new Error(`confirmarVenta falló: ${confirmada.code}`);
     return { ventaId: creada.data.id, facturaId: confirmada.data.facturaId };
   });

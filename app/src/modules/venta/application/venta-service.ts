@@ -28,9 +28,6 @@ import {
 } from "@/modules/inventario/domain/errors";
 import { leerPriorNCsPorFacturaEnTx } from "@/modules/devolucion/infrastructure/devolucion-repository";
 import { calcularReposicionNeta } from "../domain/reposicion-neta";
-import { revertirPagosAplicadosDeVentaEnTx } from "@/modules/cobros/infrastructure/pago-repository";
-import { ESTADO_PAGO } from "@/modules/cobros/domain/pago";
-import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   ESTADO_VENTA,
   DESCUENTO_CERO,
@@ -261,7 +258,7 @@ export async function actualizarVenta(
     return ventaGuardadoError(CONCURRENCIA_CONFLICTO);
   }
 
-  await reemplazarLineasVentaEnTx(tx, input.id, data.lineas);
+  await reemplazarLineasVentaEnTx(tx, ctx.empresaId, input.id, data.lineas);
 
   await registrarAuditVentaEnTx(tx, ctx, "ACTUALIZAR", input.id, {
     estado: ESTADO_VENTA.BORRADOR,
@@ -403,29 +400,11 @@ async function cancelarVentaConfirmada(
     throw new VentaDomainError(CONCURRENCIA_CONFLICTO, { ventaId });
   }
 
-  // 2b. Revert every live APLICADO payment of this sale IN THE SAME transaction
-  //     (v2r-09): a canceled CONTADO sale's recorded cash must not keep standing
-  //     as an APLICADO row against an ANULADA invoice. The factura read above
-  //     already holds the FACTURA row lock (FOR UPDATE), so no concurrent cobro
-  //     can land between this reversal and the annul. Zero live payments is a
-  //     legitimate no-op (a CREDIT sale never collected). Each flipped row gets
-  //     ONE append-only audit carrying the frozen money (accion ANULAR, matching
-  //     the invoice annul — the AccionAuditoria enum has no REVERTIR).
-  const pagosReversados = await revertirPagosAplicadosDeVentaEnTx(tx, ctx, ventaId);
-  for (const pago of pagosReversados) {
-    await registrarEventoAuditoriaEnTx(tx, ctx, {
-      accion: "ANULAR",
-      entidad: "Pago",
-      idEntidad: String(pago.id),
-      valorAnterior: JSON.stringify({
-        estado: ESTADO_PAGO.APLICADO,
-        tipo: pago.tipo,
-        monto: pago.monto,
-      }),
-      valorNuevo: JSON.stringify({ estado: ESTADO_PAGO.REVERTIDO }),
-      motivo: trimmed && trimmed.length > 0 ? trimmed : REPOSICION_MOTIVO_DEFECTO,
-    });
-  }
+  // 2b. NO payment reversal happens here (S3, owner 2026-12-14): cancelling a
+  //     sale changes its state and the stock, NEVER the money. Both COBRO and
+  //     REEMBOLSO rows stay APLICADO with their frozen monto, because the cash
+  //     already entered/left the till on the day it happened and a caja day is
+  //     DERIVED live from PAGO — flipping a row would rewrite a closed drawer.
 
   const { annulled } = await anularFacturaDeVentaEnTx(tx, ctx, ventaId);
   if (!annulled) {

@@ -91,7 +91,7 @@ export async function guardarMargenGlobal(
   // Serialize concurrent writers BEFORE reading (the first save has no row to
   // lock); the loser re-reads the committed state and fails the version check.
   await bloquearMargenGlobalEnTx(tx, ctx.empresaId);
-  const actual = await leerMargenGlobalVigenteParaEscrituraEnTx(tx, ctx.empresaId);
+  const actual = await leerMargenGlobalVigenteParaEscrituraEnTx(tx, ctx.empresaId, ahora);
   // `ahora` was captured before the lock wait: never close a row before it
   // started, nor open a new one before it.
   const cambioEn =

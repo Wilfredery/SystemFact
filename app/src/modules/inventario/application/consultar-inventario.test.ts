@@ -57,7 +57,7 @@ describe("consultarInventario", () => {
       row("P003", "0", 10),
     ]);
 
-    const result = await consultarInventario(tx, ctx, { page: 1, limit: 25 });
+    const result = await consultarInventario(tx, ctx, { page: 1, limit: 25 }, true);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -67,12 +67,29 @@ describe("consultarInventario", () => {
     expect(result.data.categorias).toEqual([{ id: 7, nombre: "Abarrotes" }]);
   });
 
+  it("hides the inventory value from a caller outside the manage group and keeps the stock KPIs", async () => {
+    (consultarInventarioEnTx as jest.Mock).mockResolvedValue([row("P001", "150", 20)]);
+
+    const result = await consultarInventario(tx, ctx, { page: 1, limit: 25 }, false);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The money figure is gone; the three stock counters (the screen's other
+    // cards) are unchanged.
+    expect(result.data.resumen).toEqual({
+      totalProductos: 3,
+      bajoStock: 1,
+      agotados: 1,
+      valorInventario: null,
+    });
+  });
+
   it("forwards the filters to the listing and the count, and the summary ignores them", async () => {
     (contarConsultaInventarioEnTx as jest.Mock).mockResolvedValue(25);
     (consultarInventarioEnTx as jest.Mock).mockResolvedValue([]);
     const query = { page: 2, limit: 10, busqueda: "arroz", categoriaId: 7, estado: "agotado" as const };
 
-    await consultarInventario(tx, ctx, query);
+    await consultarInventario(tx, ctx, query, true);
 
     expect(consultarInventarioEnTx).toHaveBeenCalledWith(tx, ctx, query);
     expect(contarConsultaInventarioEnTx).toHaveBeenCalledWith(tx, ctx, query);
@@ -83,7 +100,7 @@ describe("consultarInventario", () => {
     (contarConsultaInventarioEnTx as jest.Mock).mockResolvedValue(30);
     (consultarInventarioEnTx as jest.Mock).mockResolvedValue([row("P001", "5", 1)]);
 
-    const result = await consultarInventario(tx, ctx, { page: 99, limit: 25 });
+    const result = await consultarInventario(tx, ctx, { page: 99, limit: 25 }, true);
 
     expect(consultarInventarioEnTx).toHaveBeenCalledWith(tx, ctx, { page: 2, limit: 25 });
     expect(result.ok && result.data.page).toBe(2);
@@ -93,21 +110,21 @@ describe("consultarInventario", () => {
     (contarConsultaInventarioEnTx as jest.Mock).mockResolvedValue(0);
     (consultarInventarioEnTx as jest.Mock).mockResolvedValue([]);
 
-    const result = await consultarInventario(tx, ctx, { page: 7, limit: 25 });
+    const result = await consultarInventario(tx, ctx, { page: 7, limit: 25 }, true);
 
     expect(consultarInventarioEnTx).toHaveBeenCalledWith(tx, ctx, { page: 1, limit: 25 });
     expect(result.ok && result.data.page).toBe(1);
   });
 
   it.each([0, 101])("rejects limit %s without touching the repository", async (limit) => {
-    const result = await consultarInventario(tx, ctx, { page: 1, limit });
+    const result = await consultarInventario(tx, ctx, { page: 1, limit }, true);
 
     expect(result).toMatchObject({ ok: false, code: LIMITE_PAGINACION_INVALIDO });
     expect(consultarInventarioEnTx).not.toHaveBeenCalled();
   });
 
   it("rejects page 0 without touching the repository", async () => {
-    const result = await consultarInventario(tx, ctx, { page: 0, limit: 25 });
+    const result = await consultarInventario(tx, ctx, { page: 0, limit: 25 }, true);
 
     expect(result).toMatchObject({ ok: false, code: PAGINA_INVALIDA });
     expect(consultarInventarioEnTx).not.toHaveBeenCalled();

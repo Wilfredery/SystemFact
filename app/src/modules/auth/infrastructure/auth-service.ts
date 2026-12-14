@@ -411,10 +411,21 @@ export async function loginWithCredenciales(
     };
   }
 
+  // OPERATOR PROVENANCE (audit hardening 2026-12-14): the first-bind gate in
+  // `enlazarAuthSub` requires this marker. It is read from the SIGNED session
+  // user — `app_metadata` is writable exclusively by the service role, so the
+  // JWT's claim cannot be forged by a credential holder, and no extra Auth
+  // round-trip is needed. Provisioned-before-gate rows are unaffected: once
+  // bound, `enlazarAuthSub` re-logins idempotently without consulting it.
+  const appMetadata: Record<string, unknown> = (user?.app_metadata ?? {}) as Record<
+    string,
+    unknown
+  >;
   const enlace = await enlazarAuthSub({
     authSub,
     usuarioId: usuario.id,
     empresaId: usuario.empresaId,
+    provisionadoPorOperador: appMetadata["provisioned_by"] === "operator",
   });
   if (!enlace.ok) {
     await supabase.auth.signOut();

@@ -7,6 +7,10 @@ import {
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { Producto } from "../domain/producto";
+import {
+  VENTANA_PRODUCTO_LISTADO_MS,
+  corteVentanaProductoListado,
+} from "../domain/listado-ventana";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   CODIGO_PRODUCTO_DUPLICADO,
@@ -354,7 +358,8 @@ export async function actualizarProductoEnTx(
   const newVersion = version + 1;
   try {
     const result = await tx.producto.updateMany({
-      where: { id, empresaId, version },
+      // `activo: true` (audit PR-4): an inactive product is frozen, no edit lands after deactivation.
+      where: { id, empresaId, version, activo: true },
       data: {
         ...data,
         // Column stores the rate as Decimal; the domain keeps it as string.
@@ -399,9 +404,27 @@ export async function desactivarProductoEnTx(
 ): Promise<{ deactivated: boolean }> {
   const result = await tx.producto.updateMany({
     where: { id, empresaId, activo: true },
-    data: { activo: false },
+    data: { activo: false, version: { increment: 1 } },
   });
   return { deactivated: result.count > 0 };
+}
+
+/**
+ * Row lock on the tenant's PRODUCTO (`FOR UPDATE`), held to the end of the transaction.
+ * Taken BEFORE the reference probe so a concurrent sale/purchase draft (which holds
+ * `FOR KEY SHARE` on the row while it prepares its lines) serializes with the deactivation
+ * (audit PR-4). Returns false when the id is not the tenant's.
+ */
+export async function bloquearProductoEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  productoId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "PRODUCTO"
+    WHERE "id" = ${productoId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
 }
 
 /**
@@ -631,19 +654,9 @@ export async function registrarProductoDesactivadoEnTx(
  * ~x60 lower than one-row-per-render.
  */
 
-/** The one-minute sliding window (ms) of REQ-PROD-010. */
-export const VENTANA_PRODUCTO_LISTADO_MS = 60_000;
-
-/**
- * The window's opening cut: rows with `fechaHora >= cut` mean "still inside
- * this listing's open window". Pure UTC-instant arithmetic (no SD calendar).
- */
-export function corteVentanaProductoListado(
-  ahora: Date,
-  ventanaMs: number = VENTANA_PRODUCTO_LISTADO_MS,
-): Date {
-  return new Date(ahora.getTime() - ventanaMs);
-}
+// The window lives in the pure domain (shared with the categoria listing, audit
+// PR-7 S5); re-exported here so existing imports keep working.
+export { VENTANA_PRODUCTO_LISTADO_MS, corteVentanaProductoListado };
 
 export async function registrarProductoListadoEnTx(
   tx: PrismaTx,

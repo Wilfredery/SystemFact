@@ -1,3 +1,66 @@
+## [0.73.10](https://github.com/Wilfredery/SystemFact/compare/v0.73.9...v0.73.10) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** tres refuerzos de la auditoría: reemplazar los roles de un usuario ahora elimina únicamente filas ligadas a usuarios de su propia empresa (el borrado antes no fijaba la empresa); las lecturas del registro fiscal 607 y del producto más vendido del tablero fijan ahora la empresa en sus uniones con FACTURA, CLIENTE y PRODUCTO; y la exportación de datos de un cliente deriva el indicador de administrador de los roles reales del usuario en la base de datos en vez de darlo por cierto.
+
+## [0.73.9](https://github.com/Wilfredery/SystemFact/compare/v0.73.8...v0.73.9) (2026-12-14)
+
+### Bug Fixes
+
+* **tenant:** corrected the misleading docblock on the "another branch" user flag: the disabled actions are the "move first, then edit" flow (the administrator may move the user to their own branch and then edit them), not a permanent prohibition.
+
+## [0.73.8](https://github.com/Wilfredery/SystemFact/compare/v0.73.7...v0.73.8) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** the FIRST login of an account now only links the identity when the access was created by the operator provisioning scripts (a service-role-set marker inside the signed session that a credential holder cannot forge). A self-registered access can no longer claim a provisioned user on first login, even if hosted signups were ever re-opened; later logins of already-linked users are unchanged and no data migration is needed. The provisioning scripts now write the marker when they create or update accesses.
+
+## [0.73.7](https://github.com/Wilfredery/SystemFact/compare/v0.73.6...v0.73.7) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** lote de correcciones de la auditoría: la ventana del margen global ya no puede reutilizarse después de borrarse; no se puede quitar una tasa de ITBIS mientras haya productos usándola (el mensaje dice cuántos, por tasa); las exportaciones CSV neutralizan fórmulas de hoja de cálculo que llegan precedidas por caracteres de control invisibles; las exportaciones por rango de fechas se limitan a 366 días y exigen ambas fechas; listar categorías escribe a lo sumo una fila de auditoría por usuario cada 60 segundos; todas las listas tapan la página pedida en 1000 y el término de búsqueda de auditoría en 100 caracteres.
+## [0.73.6](https://github.com/Wilfredery/SystemFact/compare/v0.73.5...v0.73.6) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** guessing the password of one username from many different addresses is now slowed down. After 20 failed attempts on the same username within 15 minutes (from any address), further attempts are delayed for a while (1 minute, doubling up to 5 minutes), and the delay lifts by itself; it is never a permanent lock. The existing limit per address and username is unchanged. Usernames written with non-standard characters now share one counter. This adds a database index for the new check.
+
+## [0.73.5](https://github.com/Wilfredery/SystemFact/compare/v0.73.4...v0.73.5) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** the endpoint that receives browser security-violation reports (CSP) now counts its logging allowance once per violation instead of once per request, so a single request carrying many violations can no longer write many log lines for the price of one. A request that carries no valid violation no longer uses up any of the allowance. The answer to the browser does not change.
+* **ci:** the merge gate now treats a skipped required check as a failure (only the pull-request-only checks may be skipped outside a pull request), and the version-bump rule is now judged by the copy of the guard on the target branch, so a pull request can no longer weaken the rule that checks it. The guard itself now also requires a version bump when it changes.
+* **ci:** the production smoke and demo workflows now run only from master, and their browser configuration refuses any address other than the production site (or localhost for a local run), so a repository setting can no longer send production credentials elsewhere. A dead report-upload step was removed.
+
+## [0.73.4](https://github.com/Wilfredery/SystemFact/compare/v0.73.3...v0.73.4) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** deactivating a client, product or supplier while a sale or purchase for it was being saved at the same moment could leave an open document pointing at an inactive record. Deactivation now waits for the document (and then refuses with the usual "has sales/purchases" message), or the document waits for the deactivation (and is then rejected as inactive). Confirming a sale for an inactive client, or a purchase from an inactive supplier, is now rejected, and an inactive product or supplier can no longer be edited (the stale edit form reports a conflict and asks to reload).
+
+## [0.73.3](https://github.com/Wilfredery/SystemFact/compare/v0.73.2...v0.73.3) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** several money figures that belong only to managers now stay out of other roles' screens and API responses: the client's credit limit and term (sales roles keep seeing whether credit is enabled — yes/no), the branch inventory value on the inventory screen, the product margin, and the pending balance on the printed invoice. When a credit sale is rejected, a Despachador now sees one neutral message instead of the specific reason, and the POS shows the invoice due date (computed by the server) instead of the credit term.
+
+## [0.73.2](https://github.com/Wilfredery/SystemFact/compare/v0.73.1...v0.73.2) (2026-12-14)
+
+### Bug Fixes
+
+* **inventario:** returning a DAMAGED unit (DANADO) on a credit note debited the branch stock a second time. The unit had already left the shelf when it was taken back damaged, so the ledger showed a phantom loss and the return was even rejected when the shelf was already empty. The damaged line now records a zero-net movement (0.000) that never changes the branch balance, and the return succeeds on a sold-out shelf. Sellable (VENDIBLE) returns restock exactly as before.
+
+* **cobros:** cancelling a sale erased its payments from history (they flipped to REVERTIDO), which rewrote already-closed cash-register days after the fact and could even leave a refund recorded against cash the system had just un-recorded. Cancelling now touches NO payment: every COBRO and REEMBOLSO keeps its recorded state and amount, so closed cash days never move and no balance can go negative.
+
+## [0.73.1](https://github.com/Wilfredery/SystemFact/compare/v0.73.0...v0.73.1) (2026-12-13)
+
+### Bug Fixes
+
+* **reportes:** a DGII 606/607/608 period that is larger than the file limit is split into several TXT files, but the screen showed only ONE download link (part 1) while the text said to download each part. Someone could file an incomplete return without noticing. The screen now shows one link per part ("Parte 1 de 3", "Parte 2 de 3", ...) and says how many files the period has. A period with one file looks exactly as before. The count comes through the same administrator-only check as the download itself; if it cannot be read, the screen falls back to the single link.
+
 ## [0.73.0](https://github.com/Wilfredery/SystemFact/compare/v0.72.0...v0.73.0) (2026-12-13)
 
 ### Features

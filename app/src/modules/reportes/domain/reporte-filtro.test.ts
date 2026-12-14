@@ -9,8 +9,10 @@
 
 import { REPORTE_VALIDACION, ReporteDomainError } from "./errors";
 import {
+  MAX_DIAS_EXPORTACION,
   normalizarFiltro,
   presetARango,
+  rangoExportacionValido,
 } from "./reporte-filtro";
 import {
   TAMANO_PAGINA_MAXIMO,
@@ -129,5 +131,34 @@ describe("pagination helpers (shared contract, numeric signatures)", () => {
     expect(calcularTotalPages(0, 25)).toBe(0);
     expect(calcularTotalPages(250, 100)).toBe(3);
     expect(calcularTotalPages(50, 25)).toBe(2);
+  });
+});
+
+describe("rangoExportacionValido (audit PR-7 S4: export needs desde+hasta, at most 366 days)", () => {
+  const rango = (desde?: string, hasta?: string) => normalizarFiltro({ desde, hasta });
+
+  it("caps the span at 366 calendar days", () => {
+    expect(MAX_DIAS_EXPORTACION).toBe(366);
+  });
+
+  it("accepts a one-day window and a full leap year (366 days inclusive)", () => {
+    expect(rangoExportacionValido(rango("2026-04-15", "2026-04-15"))).toBe(true);
+    expect(rangoExportacionValido(rango("2024-01-01", "2024-12-31"))).toBe(true);
+    expect(rangoExportacionValido(rango("2026-01-01", "2026-12-31"))).toBe(true);
+  });
+
+  it("refuses 367 days", () => {
+    expect(rangoExportacionValido(rango("2024-01-01", "2025-01-01"))).toBe(false);
+    expect(rangoExportacionValido(rango("2020-01-01", "2026-12-31"))).toBe(false);
+  });
+
+  it("refuses a missing desde, a missing hasta, or both", () => {
+    expect(rangoExportacionValido(rango("2026-04-15", undefined))).toBe(false);
+    expect(rangoExportacionValido(rango(undefined, "2026-04-15"))).toBe(false);
+    expect(rangoExportacionValido(rango())).toBe(false);
+  });
+
+  it("accepts a preset, which resolves to both ends", () => {
+    expect(rangoExportacionValido(normalizarFiltro({ preset: "ANIO" }, new Date("2026-06-01T16:00:00Z")))).toBe(true);
   });
 });

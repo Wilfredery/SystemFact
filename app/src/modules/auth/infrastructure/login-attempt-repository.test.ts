@@ -15,7 +15,12 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 import { almacenIntentosPrisma } from "./login-attempt-repository";
-import { ESPERA_BASE_MS, UMBRAL_INTENTOS } from "../domain/login-throttle";
+import {
+  ESPERA_BASE_MS,
+  POLITICA_USUARIO,
+  UMBRAL_INTENTOS,
+  VENTANA_INTENTOS_MS,
+} from "../domain/login-throttle";
 
 const AHORA = 1_800_000_000_000;
 
@@ -89,14 +94,113 @@ describe("login attempt repository — the count and the insert are ONE decision
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
-  it("sweeps expired rows inside the same transaction", async () => {
+  it("reads the username rows (any ip) after the pair check and before the insert", async () => {
+    const orden: string[] = [];
+    mockFindMany.mockImplementation(async (args: { where: { ip?: string } }) => {
+      orden.push(args.where.ip === undefined ? "usuario" : "par");
+      return [];
+    });
+    mockCreate.mockImplementation(async () => {
+      orden.push("insert");
+      return { id: 41 };
+    });
+
+    await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
+
+    expect(orden).toEqual(["par", "usuario", "insert"]);
+    expect(mockFindMany).toHaveBeenCalledTimes(2);
+    expect(mockFindMany.mock.calls[1][0]).toEqual({
+      where: {
+        nombreUsuarioNormalizado: "ana",
+        creadoEn: { gte: new Date(AHORA - VENTANA_INTENTOS_MS) },
+      },
+      select: { creadoEn: true },
+      orderBy: { creadoEn: "desc" },
+      take: 500,
+    });
+  });
+
+  it("a refused pair skips the username query", async () => {
+    mockFindMany.mockResolvedValueOnce(
+      Array.from({ length: UMBRAL_INTENTOS }, (_, i) => ({ creadoEn: new Date(AHORA - i * 1_000) })),
+    );
+
+    const resultado = await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
+
+    expect(resultado).toEqual({ permitido: false, esperarMs: ESPERA_BASE_MS });
+    expect(mockFindMany).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses by the username ceiling WITHOUT inserting", async () => {
+    mockFindMany.mockResolvedValueOnce([]);
+    mockFindMany.mockResolvedValueOnce(
+      Array.from({ length: POLITICA_USUARIO.umbral }, (_, i) => ({
+        creadoEn: new Date(AHORA - i * 1_000),
+      })),
+    );
+
+    const resultado = await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
+
+    expect(resultado).toEqual({ permitido: false, esperarMs: POLITICA_USUARIO.esperaBaseMs });
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockExecuteRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("issues exactly ONE advisory lock statement (no username-level lock)", async () => {
     mockFindMany.mockResolvedValue([]);
 
     await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
 
-    expect(mockDeleteManyTx).toHaveBeenCalledTimes(1);
-    const where = (mockDeleteManyTx.mock.calls[0][0] as { where: { creadoEn: { lt: Date } } }).where;
+    expect(mockExecuteRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it("sweeps expired rows AFTER the transaction commits, not inside it", async () => {
+    const orden: string[] = [];
+    mockFindMany.mockResolvedValue([]);
+    mockTransaction.mockImplementation(async (fn: (t: typeof tx) => Promise<unknown>) => {
+      const r = await fn(tx);
+      orden.push("commit");
+      return r;
+    });
+    mockDeleteMany.mockImplementation(async () => {
+      orden.push("sweep");
+      return { count: 0 };
+    });
+
+    await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
+
+    expect(mockDeleteManyTx).not.toHaveBeenCalled();
+    expect(orden).toEqual(["commit", "sweep"]);
+    expect(mockDeleteMany).toHaveBeenCalledTimes(1);
+    const where = (mockDeleteMany.mock.calls[0][0] as { where: { creadoEn: { lt: Date } } }).where;
     expect(where.creadoEn.lt.getTime()).toBeLessThan(AHORA);
+  });
+
+  it("a sweep failure logs to stderr and never fails an allowed attempt", async () => {
+    mockFindMany.mockResolvedValue([]);
+    mockDeleteMany.mockRejectedValue(new Error("sweep down"));
+    const espia = jest.spyOn(console, "error").mockImplementation(() => undefined);
+
+    try {
+      await expect(almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA)).resolves.toEqual({
+        permitido: true,
+        id: 41,
+      });
+      expect(espia).toHaveBeenCalledTimes(1);
+    } finally {
+      espia.mockRestore();
+    }
+  });
+
+  it("does not sweep when the attempt was refused", async () => {
+    mockFindMany.mockResolvedValueOnce(
+      Array.from({ length: UMBRAL_INTENTOS }, (_, i) => ({ creadoEn: new Date(AHORA - i * 1_000) })),
+    );
+
+    await almacenIntentosPrisma.intentar("203.0.113.7", "ana", AHORA);
+
+    expect(mockDeleteMany).not.toHaveBeenCalled();
   });
 
   it("undoes one attempt by id, and clears the whole pair on success", async () => {

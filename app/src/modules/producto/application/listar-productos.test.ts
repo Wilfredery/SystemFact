@@ -9,6 +9,7 @@ import {
   LIMITE_PAGINACION_INVALIDO,
   PAGINA_INVALIDA,
 } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { ListarProductosQuery } from "../infrastructure/producto-repository";
@@ -163,5 +164,14 @@ describe("listarProductos", () => {
     if (!result.ok) {
       expect(result.code).toBe(PAGINA_INVALIDA);
     }
+  });
+});
+
+describe("listarProductos page ceiling (audit PR-7 S6)", () => {
+  it("refuses a page above PAGINA_MAXIMA with PAGINA_INVALIDA before any query", async () => {
+    const r = await listarProductos(makeTx(), ctx, { page: PAGINA_MAXIMA + 1, limit: 25 }, TASAS);
+    expect(!r.ok && r.code).toBe(PAGINA_INVALIDA);
+    expect(listarProductosEnTx).not.toHaveBeenCalled();
+    expect(contarProductos).not.toHaveBeenCalled();
   });
 });

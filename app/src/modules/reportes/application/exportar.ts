@@ -21,6 +21,7 @@ import { generarCsvOperativo, type CsvResultado } from "./exportar-operativos";
 import { generarCsvFinanciero } from "./exportar-financieros";
 import { generarCsvRentabilidad } from "./exportar-rentabilidad";
 import { generarCsvFiscal } from "./exportar-fiscales";
+import { refusalDeRangoExportacion } from "./exportar-rango";
 
 /** The report ids exportable through the shared CSV seam (slice B operational + C financial + D rentabilidad + E fiscal summaries). */
 const REPORTES_EXPORTABLES: readonly ReporteId[] = [
@@ -60,6 +61,8 @@ export async function generarCsvReporte(
   if (!REPORTES_EXPORTABLES.includes(reporteId)) {
     return error(REPORTE_NO_AUTORIZADO, messageFor(REPORTE_NO_AUTORIZADO));
   }
+  const rechazo = await refusalDeRangoExportacion(tx, ctx, reporteId, filtro);
+  if (rechazo !== null) return rechazo;
   if (OPERATIVOS.has(reporteId)) {
     return generarCsvOperativo(tx, ctx, reporteId, filtro);
   }

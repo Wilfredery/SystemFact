@@ -21,7 +21,14 @@
 
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.DEMO_BASE_URL ?? "https://systemfact.vercel.app";
+import { assertLaneOrigin } from "./tools/ci/assert-lane-origin";
+
+// The lane writes with a real credential: a repo variable must never redirect it to another
+// origin. Throws unless the origin is production (or localhost for a dry run).
+const baseURL = assertLaneOrigin(
+  process.env.DEMO_BASE_URL ?? "https://systemfact.vercel.app",
+  "DEMO_BASE_URL",
+);
 
 export default defineConfig({
   testDir: "./e2e-prod-demo",

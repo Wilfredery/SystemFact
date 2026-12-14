@@ -133,3 +133,26 @@ describe("csvBuffer — UTF-8 without BOM + determinism (EXP-1)", () => {
     expect(ba.equals(bb)).toBe(true);
   });
 });
+
+describe("escribirCsv — leading control characters cannot hide a formula (audit PR-7 S3)", () => {
+  const celda = (valor: string): string => escribirCsv(["h"], [[valor]]).split("\r\n")[1]!;
+
+  it.each([
+    ["\t=cmd", "'\t=cmd"],
+    ["\u0000=cmd", "'\u0000=cmd"],
+    ["\u0001+1", "'\u0001+1"],
+    ["\u001f@SUM(A1)", "'\u001f@SUM(A1)"],
+    ["\u007f=1+1", "'\u007f=1+1"],
+    ["\ufeff=cmd", "'\ufeff=cmd"],
+    ["\u0002\u0003 =cmd", "'\u0002\u0003 =cmd"],
+    ["\u0001-abc", "'\u0001-abc"],
+  ])("neutralizes %j", (entrada, esperado) => {
+    expect(celda(entrada)).toBe(esperado);
+  });
+
+  it("still leaves ordinary text and plain numbers untouched", () => {
+    expect(celda("Arroz")).toBe("Arroz");
+    expect(celda("-12.50")).toBe("-12.50");
+    expect(celda("12.50")).toBe("12.50");
+  });
+});

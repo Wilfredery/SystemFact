@@ -477,11 +477,12 @@ export async function registrarAuditClienteEnTx(
 
 /**
  * Row lock on the tenant's CLIENTE (`FOR UPDATE`), held to the end of the
- * transaction. Taken BEFORE the fiscal-document probe so a concurrent credit sale
- * (whose gate takes `FOR NO KEY UPDATE` on the same row) serializes with an anonymization.
+ * transaction. Taken BEFORE the fiscal-document probe (anonymization) and BEFORE the
+ * sale probe (deactivation, audit PR-4) so a concurrent sale create/edit (`FOR SHARE`)
+ * or credit gate (`FOR NO KEY UPDATE`) on the same row serializes with them.
  * Returns false when the id is not the tenant's.
  */
-export async function bloquearClienteParaAnonimizarEnTx(
+export async function bloquearClienteEnTx(
   tx: PrismaTx,
   empresaId: number,
   clienteId: number,
@@ -668,24 +669,57 @@ function notaADocumento(
   };
 }
 
+/** The role name that grants the admin verdict (same as `buildTenantContext`). */
+const ROL_ADMINISTRADOR = "Administrador";
+
+/**
+ * REAL admin verdict of the session user (`USUARIO_ROL → ROL.nombre`), pinned to the
+ * tenant. `false` on unknown/foreign/unset session user (deny-by-default); never fabricated.
+ */
+async function esAdminDeSesionEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  usuarioId: number,
+): Promise<boolean> {
+  if (!Number.isInteger(usuarioId) || usuarioId <= 0) return false;
+  const usuario = await tx.usuario.findFirst({
+    where: { id: usuarioId, empresaId },
+    select: { roles: { select: { rol: { select: { nombre: true } } } } },
+  });
+  if (usuario === null) return false;
+  return usuario.roles.some((r) => r.rol.nombre === ROL_ADMINISTRADOR);
+}
+
 /**
  * L8 / W2-2: run a READ-ONLY export query company-wide over the pinned empresa, so the
  * Ley 172-13 access file also lists documents issued in OTHER branches. The export
- * callers hand over only `(tx, empresaId, ...)`, so the acting branch to restore is read
- * back from the session GUC (it IS `ctx.sucursalId`, set by `withTenantTransaction`). An
- * empty/unset GUC means the session is already company-wide: read as-is. Never used on a
- * write path (see `widen-sucursal-guc`: no nesting, nothing else on the tx while widened).
+ * callers hand over only `(tx, empresaId, ...)`, so the acting branch to restore and the
+ * acting user are read back from the session GUCs (they ARE `ctx.sucursalId` /
+ * `ctx.usuarioId`, set by `withTenantTransaction`). The admin flag is derived from the
+ * session user's real DB roles. An empty/unset branch GUC means the session is already
+ * company-wide: read as-is. Never used on a write path (see `widen-sucursal-guc`: no
+ * nesting, nothing else on the tx while widened).
  */
 async function leerEnEmpresaCompletaEnTx<T>(
   tx: PrismaTx,
   empresaId: number,
   lectura: (tx: PrismaTx) => Promise<T>,
 ): Promise<T> {
-  const filas = await tx.$queryRaw<{ sucursal: string | null }[]>`SELECT current_setting('app.current_sucursal_id', true) AS sucursal`;
+  const filas = await tx.$queryRaw<
+    { sucursal: string | null; usuario?: string | null }[]
+  >`SELECT current_setting('app.current_sucursal_id', true) AS sucursal,
+           current_setting('app.current_usuario_id', true) AS usuario`;
   const sucursalId = Number(filas[0]?.sucursal ?? "");
   if (!Number.isInteger(sucursalId) || sucursalId <= 0) return lectura(tx);
-  // Only `sucursalId` is read by the helper (to restore); the rest is not used.
-  const ctxLectura: TenantCtx = { empresaId, sucursalId, usuarioId: 0, esAdmin: true };
+  const usuarioId = Number(filas[0]?.usuario ?? "");
+  const usuarioSesion = Number.isInteger(usuarioId) && usuarioId > 0 ? usuarioId : 0;
+  const esAdmin = await esAdminDeSesionEnTx(tx, empresaId, usuarioSesion);
+  const ctxLectura: TenantCtx = {
+    empresaId,
+    sucursalId,
+    usuarioId: usuarioSesion,
+    esAdmin,
+  };
   return conSucursalAmpliadaEnTx(tx, ctxLectura, lectura);
 }
 

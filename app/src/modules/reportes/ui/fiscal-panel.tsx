@@ -157,15 +157,19 @@ const DESCRIPCION_DGII: Record<"dgii-606" | "dgii-607" | "dgii-608", { titulo: s
 export function PanelDgiiTxt({
   reporte,
   seleccion,
+  cantidadArchivos = 1,
 }: {
   readonly reporte: ReporteId;
   readonly seleccion: SeleccionReporte;
+  /** Number of split TXT files the period produces (from the same gate the download uses); 1 when unknown. */
+  readonly cantidadArchivos?: number;
 }) {
   const info =
     reporte === "dgii-606" || reporte === "dgii-607" || reporte === "dgii-608"
       ? DESCRIPCION_DGII[reporte]
       : null;
   if (info === null) return null;
+  const partes = Number.isInteger(cantidadArchivos) && cantidadArchivos > 1 ? cantidadArchivos : 1;
   return (
     <section
       aria-label={info.titulo}
@@ -173,16 +177,29 @@ export function PanelDgiiTxt({
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">{info.titulo}</h2>
-        <Link href={construirHrefExportarTxt(seleccion)} className={BOTON}>
-          Descargar TXT DGII
-        </Link>
+        {partes === 1 ? (
+          <Link href={construirHrefExportarTxt(seleccion)} className={BOTON}>
+            Descargar TXT DGII
+          </Link>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {Array.from({ length: partes }, (_, i) => (
+              <Link key={i + 1} href={construirHrefExportarTxt(seleccion, i + 1)} className={BOTON}>
+                {`Parte ${i + 1} de ${partes}`}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
       <p className="mb-4 text-sm text-ink-muted">{info.detalle}</p>
       <AvisoPrevalidacion />
-      <p className="mt-3 text-xs text-ink-muted">
-        Si el período supera el tope de registros por archivo, la exportación produce varios TXT
-        determinísticos (cada uno dentro del tope); descargue cada parte desde aquí.
-      </p>
+      {partes > 1 ? (
+        <p className="mt-3 text-xs text-ink-muted">
+          Este período supera el tope de registros por archivo y se divide en {partes} TXT
+          determinísticos (cada uno dentro del tope). Presente todas las partes: descargue cada una
+          desde aquí.
+        </p>
+      ) : null}
     </section>
   );
 }

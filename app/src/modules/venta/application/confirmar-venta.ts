@@ -27,6 +27,7 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { registrarSalidasVenta } from "@/modules/inventario/application/registrar-salidas-venta";
 import {
   evaluarCreditoPort,
+  fechaVencimiento,
   type CreditoRechazo,
   type CreditResult,
 } from "@/modules/cobros/application/credit-port";
@@ -42,10 +43,12 @@ import {
   messageFor,
   VentaDomainError,
   VENTA_INMUTABLE,
+  CLIENTE_INACTIVO,
   VENTA_NO_ENCONTRADO,
   CONCURRENCIA_CONFLICTO,
   FACTURA_AUTOMATICA_FALTA,
   STOCK_INSUFICIENTE_BLOQUEO,
+  CREDITO_RECHAZADO,
   type VentaErrorCode,
   type StockWarning,
 } from "../domain/errors";
@@ -85,16 +88,20 @@ export interface ConfirmarVentaOutput {
   readonly descuento: string;
   readonly total: string;
   /**
-   * Display-only credit verdict (D7, R-V25): `forma` mirrors the step-5c gate
-   * local; a CREDITO verdict carries the applied term (from the step-4 client
-   * read's one-column select extension) and the FACTURA emission instant
-   * (`factura.fechaEmision`, NOT `venta.fecha` — FIN-2/ADR-017 anchors the
-   * due-date display on invoice emission; the SD calendar conversion is done
-   * in the pure display layer `venta/ui/credito.ts`).
+   * Display-only credit verdict (D7, R-V25; audit PR-3 S2/JD-A-002): `forma`
+   * mirrors the step-5c gate local. A CREDITO verdict carries the DUE DATE
+   * computed SERVER-SIDE by the cobros domain rule from the FACTURA emission
+   * instant (`factura.fechaEmision`, NOT `venta.fecha` — FIN-2/ADR-017 anchors
+   * the due-date display on invoice emission) plus that same emission instant.
+   * The client's payment term (`plazoCreditoDias`) is deliberately NOT part of
+   * the payload for ANY role: the due date IS the value, so a restricted caller
+   * can render it without seeing the term and without a client-side derivation.
    */
   readonly credito: { readonly forma: "CONTADO" } | {
     readonly forma: "CREDITO";
-    readonly plazoCreditoDias: number;
+    /** `YYYY-MM-DD`, America/Santo_Domingo (cobros `fechaVencimiento`). */
+    readonly fechaVencimiento: string;
+    /** ISO UTC instant of the invoice emission (unchanged). */
     readonly fechaEmision: string;
   };
 }
@@ -157,19 +164,34 @@ export function verificarDisponibilidadPreNcf(
 }
 
 /**
- * PURE pre-consume credit rejection (R-V15, R-K2): a `CREDITO` sale the credit
- * gate refused (`forma === "CREDITO" && !permitido`) is turned into the typed
- * rejection result that relays the stable cobros code/message unchanged; every
- * other outcome (a `CONTADO` sale, or an allowed `CREDITO`) yields `null` so the
- * sale proceeds to the NCF consume. Reads only — no DB, no state. This is the
- * second-largest pre-consume branch cluster, split out of `confirmarVenta` so the
- * orchestrator stays inside the complexity ceiling while the gate still runs
+ * PURE pre-consume credit rejection (R-V15, R-K2; audit PR-3 S2b): a `CREDITO`
+ * sale the credit gate refused (`forma === "CREDITO" && !permitido`) is turned
+ * into the typed rejection result. WHO the caller is decides only HOW SPECIFIC
+ * that rejection may be — never whether the sale is refused:
+ *   - `puedeVerDetalleCredito === true` (a ROLES_COBROS member, resolved by the
+ *     adapter in the same transaction) relays the stable cobros code/message
+ *     unchanged;
+ *   - `puedeVerDetalleCredito === false` collapses EVERY reason (mora, exceeded
+ *     limit, credit not enabled) into the single venta-owned
+ *     `CREDITO_RECHAZADO` code and its neutral, figure-free copy, so the refusal
+ *     cannot become a hint channel.
+ * Every other outcome (a `CONTADO` sale, or an allowed `CREDITO`) yields `null`
+ * so the sale proceeds to the NCF consume. Reads only — no DB, no state. This is
+ * the second-largest pre-consume branch cluster, split out of `confirmarVenta` so
+ * the orchestrator stays inside the complexity ceiling while the gate still runs
  * AFTER the hard stock preview and BEFORE the NCF lock/consume (burn-free).
+ *
+ * `puedeVerDetalleCredito` is REQUIRED and has no default (AGENTS.md fail-closed:
+ * an authorization flag must never fail open).
  */
 export function resolverRechazoCredito(
   credito: CreditResult,
+  puedeVerDetalleCredito: boolean,
 ): ConfirmarVentaResult | null {
   if (credito.forma === "CREDITO" && !credito.permitido) {
+    if (!puedeVerDetalleCredito) {
+      return { ok: false, code: CREDITO_RECHAZADO, message: messageFor(CREDITO_RECHAZADO) };
+    }
     return { ok: false, code: credito.code, message: credito.message };
   }
   return null;
@@ -226,6 +248,7 @@ export async function confirmarVenta(
   tx: PrismaTx,
   ctx: TenantCtx,
   input: ConfirmarVentaInput,
+  puedeVerDetalleCredito: boolean,
 ): Promise<ConfirmarVentaResult> {
   // 1. Branch-guarded read (foreign branch / missing → not-found, zero disclosure).
   const venta = await leerVentaParaConfirmarEnTx(tx, ctx, input.id);
@@ -244,6 +267,7 @@ export async function confirmarVenta(
   // 4. NCF-type eligibility (R-F2): B01 for a taxpayer, else B02 (fail-closed).
   const cliente = await leerClienteParaElegibilidadEnTx(tx, ctx.empresaId, venta.clienteId);
   if (cliente === null) return confirmarError(VENTA_NO_ENCONTRADO);
+  if (!cliente.activo) return confirmarError(CLIENTE_INACTIVO);
   const elegibilidad = seleccionarTipoNcf(cliente);
 
   // 5. HARD stock preview (pre-NCF boundary, R-V15). Phase 3 owns the authoritative
@@ -251,7 +275,7 @@ export async function confirmarVenta(
   //    draft that cannot be sold never consumes a sequence number. The pure
   //    predicate lives in `verificarDisponibilidadPreNcf` (quality-polish 1e).
   const demanda = demandaPorProducto(venta.lineas);
-  const stocks = await leerStockSucursalEnTx(tx, ctx.sucursalId, [...demanda.keys()]);
+  const stocks = await leerStockSucursalEnTx(tx, ctx.empresaId, ctx.sucursalId, [...demanda.keys()]);
   if (verificarDisponibilidadPreNcf(demanda, stocks).length > 0) {
     return confirmarError(STOCK_INSUFICIENTE_BLOQUEO);
   }
@@ -274,7 +298,7 @@ export async function confirmarVenta(
     totalVenta: totales.total,
     fecha: new Date(),
   });
-  const rechazoCredito = resolverRechazoCredito(credito);
+  const rechazoCredito = resolverRechazoCredito(credito, puedeVerDetalleCredito);
   if (rechazoCredito !== null) {
     // Double-click guard (T5): the gate waits on the client lock, so a duplicate
     // confirm of THIS sale can wake up after the first one committed and see a
@@ -391,7 +415,7 @@ export async function confirmarVenta(
         credito.forma === "CREDITO"
           ? {
               forma: "CREDITO",
-              plazoCreditoDias: cliente.plazoCreditoDias,
+              fechaVencimiento: fechaVencimiento(factura.fechaEmision, cliente.plazoCreditoDias),
               fechaEmision: factura.fechaEmision.toISOString(),
             }
           : { forma: "CONTADO" },

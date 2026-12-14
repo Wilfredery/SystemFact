@@ -10,12 +10,15 @@
  * `withTenantTransaction` (AC-1). This mirrors the cobros/devolucion convention
  * exactly so the whole surface shares one transport contract.
  *
- * `page`/`pageSize` accept only a minimum (≥ 1) on purpose: a size of 500 is NOT a
+ * `pageSize` accepts only a minimum (≥ 1) on purpose: a size of 500 is NOT a
  * transport error — the domain clamps it down to 100 and serves the page (AC-2), so
- * rejecting it here would contradict the spec. The clamp lives downstream, never here.
+ * rejecting it here would contradict the spec. The size clamp lives downstream, never
+ * here. `page` is different: a huge page number is an arbitrarily deep `OFFSET` scan,
+ * so the transport itself rejects anything above `PAGINA_MAXIMA` (audit PR-7 S6).
  */
 
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 
 /** Stable transport codes (NOT part of the audit business catalog). */
 export const VALIDATION_ERROR = "VALIDATION_ERROR";
@@ -51,7 +54,7 @@ export const zConsultarAuditoriaInput = z.object({
   desde: zFechaSD.nullish(),
   hasta: zFechaSD.nullish(),
   texto: z.string().nullish(),
-  page: z.number().int().min(1).nullish(),
+  page: z.number().int().min(1).max(PAGINA_MAXIMA).nullish(),
   pageSize: z.number().int().min(1).nullish(),
 });
 export type ConsultarAuditoriaInput = z.infer<typeof zConsultarAuditoriaInput>;

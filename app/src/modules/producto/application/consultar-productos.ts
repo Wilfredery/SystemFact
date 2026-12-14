@@ -19,6 +19,7 @@ import {
   messageFor,
   type ProductoErrorCode,
 } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   contarConsultaProductosEnTx,
   consultarProductosEnTx,
@@ -67,11 +68,17 @@ export async function consultarProductos(
   ctx: TenantCtx,
   query: ConsultarProductosQuery,
   tasasPermitidas: readonly string[],
+  /**
+   * Audit PR-3 (S4): true only for ROLES_GESTION_PRODUCTOS. Required — the listing
+   * is the one path that carries the product's own margin, so an undecided caller
+   * must not receive it.
+   */
+  verMargen: boolean,
 ): Promise<ConsultarProductosResult> {
   if (query.limit < 1 || query.limit > 100) {
     return buildError(LIMITE_PAGINACION_INVALIDO);
   }
-  if (query.page < 1) {
+  if (query.page < 1 || query.page > PAGINA_MAXIMA) {
     return buildError(PAGINA_INVALIDA);
   }
 
@@ -95,7 +102,7 @@ export async function consultarProductos(
   return {
     ok: true,
     data: {
-      items: filas.map((f) => mapearProductoConsulta(f, tasasPermitidas)),
+      items: filas.map((f) => mapearProductoConsulta(f, tasasPermitidas, verMargen)),
       total,
       page,
       limit: query.limit,

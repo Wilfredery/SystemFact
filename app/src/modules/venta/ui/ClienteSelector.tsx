@@ -39,9 +39,12 @@ interface ClienteOpcion {
   tipoCliente: string;
   esConsumidorFinal: boolean;
   creditoHabilitado: boolean;
-  /** Decimal-string money (DTO contract) — never parsed to number/float. */
-  limiteCredito: string;
-  plazoCreditoDias: number;
+  /** Decimal-string money (DTO contract) — never parsed to number/float.
+   *  Null when the caller lacks ROLES_GESTION_CREDITO (credit terms are
+   *  Administrador-only since audit PR-3). */
+  limiteCredito: string | null;
+  /** Null for the same reason as `limiteCredito`. */
+  plazoCreditoDias: number | null;
 }
 
 /** The selected client's credit facts, without identity. */
@@ -122,7 +125,9 @@ export function ClienteSelector({
     });
     if (r.ok) {
       // Quick-add only offers MINORISTA/MAYORISTA → definitionally contado:
-      // zero-credit literal defaults keep the option shape coherent.
+      // Mirror the server DTO verbatim: the creating role may lack credit
+      // visibility, in which case the terms arrive as null and the strip rows
+      // simply do not render. Never fabricate credit values in UI state.
       setClientes((prev) => [
         ...prev,
         {
@@ -130,9 +135,9 @@ export function ClienteSelector({
           nombre: r.data.nombre,
           tipoCliente: r.data.tipoCliente,
           esConsumidorFinal: r.data.esConsumidorFinal,
-          creditoHabilitado: false,
-          limiteCredito: "0.00",
-          plazoCreditoDias: 30,
+          creditoHabilitado: r.data.creditoHabilitado,
+          limiteCredito: r.data.limiteCredito,
+          plazoCreditoDias: r.data.plazoCreditoDias,
         },
       ]);
       onChange({ id: r.data.id, nombre: r.data.nombre });
@@ -183,20 +188,27 @@ export function ClienteSelector({
             onClick={() => setRegistroAbierto((v) => !v)}
             className="shrink-0 text-xs"
           >
-            {registroAbierto ? "Close" : "New client"}
+            {registroAbierto ? "Cerrar" : "Nuevo cliente"}
           </Button>
         </div>
-        {/* Derived-credit profile facts (D6, R-V19) — display only, no toggle. */}
+        {/* Derived-credit profile facts (D6, R-V19) — display only, no toggle.
+            Neutral fallback (JD-A-003): a view role without credit visibility
+            receives the terms as null, so each row renders ONLY when present —
+            never "Limite: undefined" nor "Plazo: null". */}
         {perfilSeleccionado !== null && esCredito && (
           <div className="mt-2 flex items-center gap-3 text-sm text-ink">
             <Badge variant="secondary">CREDITO</Badge>
-            <span>Limite: {formatearMonto(perfilSeleccionado.limiteCredito)}</span>
-            <span>Plazo: {perfilSeleccionado.plazoCreditoDias} días</span>
+            {perfilSeleccionado.limiteCredito !== null && (
+              <span>Límite: {formatearMonto(perfilSeleccionado.limiteCredito)}</span>
+            )}
+            {perfilSeleccionado.plazoCreditoDias !== null && (
+              <span>Plazo: {perfilSeleccionado.plazoCreditoDias} días</span>
+            )}
           </div>
         )}
         {perfilSeleccionado !== null && perfilSeleccionado.esConsumidorFinal && (
           <p className="mt-2 text-sm text-muted">
-            Consumidor Final — cash sale (no credit facts apply)
+            Consumidor Final — venta al contado (sin datos de crédito)
           </p>
         )}
       </CardContent>
@@ -208,25 +220,25 @@ export function ClienteSelector({
               required
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
-              aria-label="New client name"
-              placeholder="Name"
+              aria-label="Nombre del nuevo cliente"
+              placeholder="Nombre"
             />
             <Input
               required
               value={telefono}
               onChange={(e) => setTelefono(e.target.value)}
-              aria-label="New client phone"
-              placeholder="Phone"
+              aria-label="Teléfono del nuevo cliente"
+              placeholder="Teléfono"
             />
             <Input
               required
               value={direccion}
               onChange={(e) => setDireccion(e.target.value)}
-              aria-label="New client address"
-              placeholder="Address"
+              aria-label="Dirección del nuevo cliente"
+              placeholder="Dirección"
             />
             <select
-              aria-label="New client type"
+              aria-label="Tipo del nuevo cliente"
               value={tipoCliente}
               onChange={(e) => setTipoCliente(e.target.value as TipoCliente)}
               className="min-h-11 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
@@ -239,7 +251,7 @@ export function ClienteSelector({
             </select>
             {error !== null && <p role="alert" className="text-sm text-danger">{error}</p>}
             <Button type="submit" size="pos" disabled={guardando}>
-              {guardando ? "Saving…" : "Create and select"}
+              {guardando ? "Guardando…" : "Crear y seleccionar"}
             </Button>
           </form>
         </CardContent>

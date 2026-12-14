@@ -71,7 +71,7 @@ async function confirmarVentaLista(ctx: TenantCtx): Promise<{ ventaId: number; p
   await marcarFacturaAutomatica(ctx.empresaId);
   await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
   const ventaId = await crearBorrador(ctx, prod.id, "5");
-  const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }));
+  const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }, true));
   if (!r.ok) throw new Error(`confirmarVenta falló: ${r.code}`);
   return { ventaId, productoId: prod.id };
 }
@@ -156,7 +156,7 @@ describe("cancelarVenta confirmada (real DB, RLS on)", () => {
     expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(521n); // no NCF burn
   });
 
-  it("3.10 — cancel of a paid CONTADO sale reverts the APLICADO COBRO to REVERTIDO in the same transaction (v2r-09)", async () => {
+  it("3.10 — cancel of a paid CONTADO sale KEEPS the APLICADO COBRO (keep-both, 2026-12-14: no reversal, no 'Pago' audit)", async () => {
     const { ventaId } = await confirmarVentaLista(ctx);
     const db = getHarnessDb();
 
@@ -169,6 +169,7 @@ describe("cancelarVenta confirmada (real DB, RLS on)", () => {
     expect(pagos[0].estado).toBe("APLICADO");
     expect(pagos[0].monto.toFixed(2)).toBe(factura.total.toFixed(2));
     const pagoId = pagos[0].id;
+    const fechaCobro = pagos[0].fecha;
 
     // The invoice is fully collected on the canonical CxC surface (ADR-017),
     // and the audit run-3 net-cash fact rides the same locked row: full COBRO,
@@ -184,26 +185,39 @@ describe("cancelarVenta confirmada (real DB, RLS on)", () => {
     const r = await withTenantTransaction(ctx, (tx) => cancelarVenta(tx, ctx, { id: ventaId, motivo: "Devolución cliente" }));
     expect(r.ok).toBe(true);
     expect((await db.venta.findUnique({ where: { id: ventaId } }))?.estado).toBe("CANCELADA");
+    // The invoice is annulled (never deleted) — the sale's state is what the
+    // cancel changes.
+    expect((await db.factura.findUnique({ where: { id: factura.id } }))?.estado).toBe("ANULADA");
 
-    // SAME PAGO row (never deleted): flipped to REVERTIDO, type and money frozen.
+    // S3 keep-both (owner 2026-12-14): the SAME PAGO row survives UNTOUCHED —
+    // estado, tipo, money and fecha all frozen. The cash entered the till on the
+    // day it happened and a caja day is DERIVED live from PAGO (no persisted
+    // close), so flipping the row here would retroactively rewrite an
+    // already-closed drawer.
     const trasCancel = await db.pago.findUnique({ where: { id: pagoId } });
     expect(trasCancel).not.toBeNull();
-    expect(trasCancel!.estado).toBe("REVERTIDO");
+    expect(trasCancel!.estado).toBe("APLICADO");
     expect(trasCancel!.tipo).toBe("COBRO");
     expect(trasCancel!.monto.toFixed(2)).toBe(factura.total.toFixed(2));
+    expect(trasCancel!.fecha).toEqual(fechaCobro);
+
+    // The cancel writes NO payment audit row at all: the ONLY 'Pago' audit in the
+    // ledger is the one the COBRO itself appended when it was registered (PAGAR).
+    // The retired chain appended one 'Pago' ANULAR per reversed row.
+    const auditsPago = await db.movimientoAuditoria.findMany({
+      where: { entidad: "Pago" },
+      select: { accion: true },
+    });
+    expect(auditsPago.map((a) => a.accion)).toEqual(["PAGAR"]);
+    expect(
+      await db.movimientoAuditoria.count({ where: { entidad: "Pago", accion: "ANULAR" } }),
+    ).toBe(0);
 
     // The ANULADA invoice drops out of the canonical CxC surface — the pre-sale
     // state ("no row") is exactly the post-cancel state ("no row").
     expect(
       await withTenantTransaction(ctx, (tx) => bloquearYCalcularSaldoFacturaEnTx(tx, ctx, factura.id)),
     ).toBeNull();
-
-    // The payment reversal is audited append-only, 608-style (accion ANULAR — the
-    // AccionAuditoria enum has no REVERTIR, matching the invoice annul's action).
-    const audit = await db.movimientoAuditoria.findFirst({ where: { entidad: "Pago", idEntidad: String(pagoId), accion: "ANULAR" } });
-    expect(audit).not.toBeNull();
-    expect(JSON.parse(audit!.valorAnterior!)).toEqual({ estado: "APLICADO", tipo: "COBRO", monto: factura.total.toFixed(2) });
-    expect(JSON.parse(audit!.valorNuevo!)).toEqual({ estado: "REVERTIDO" });
   });
 
   it("concurrency — two parallel cancels of one confirmed sale admit exactly one winner", async () => {
@@ -237,7 +251,7 @@ describe("cancelarVenta confirmada (real DB, RLS on)", () => {
     const ventaId = await crearBorrador(ctx, prod.id, "5");
 
     const [a, b] = await Promise.allSettled([
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }, true)),
       withTenantTransaction(ctx, (tx) => cancelarVenta(tx, ctx, { id: ventaId })),
     ]);
     // At most one of the two lifecycles fully commits its guarded flip.

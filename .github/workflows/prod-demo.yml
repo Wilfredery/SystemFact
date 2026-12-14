@@ -55,6 +55,9 @@ defaults:
 jobs:
   prod-demo:
     name: Production demo
+    # Sólo desde master: un branch cualquiera no corre este lane con los secrets
+    # del environment (S3, odd/tasks/ci-gate-hardening.md).
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     # El environment acota los secrets de la identidad demo (sólo este job lee
     # DEMO_USER / DEMO_PASSWORD) y deja un registro por corrida en Deployments.

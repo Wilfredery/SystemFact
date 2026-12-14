@@ -12,10 +12,13 @@
  *
  * `pageSize` accepts only a MINIMUM (≥ 1) on purpose: a size of 500 is NOT a transport
  * error — the domain clamps it to 100 and serves the page (DB-5), so rejecting it here
- * would contradict the spec. The clamp lives downstream, never here.
+ * would contradict the spec. The size clamp lives downstream, never here. `page` is
+ * different: a huge page number is an arbitrarily deep `OFFSET` scan, so the transport
+ * itself rejects anything above `PAGINA_MAXIMA` (audit PR-7 S6).
  */
 
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 
 /** Stable transport codes (NOT part of the reportes business catalog). */
 export const VALIDATION_ERROR = "VALIDATION_ERROR";
@@ -46,7 +49,7 @@ export const zReporteFiltroInput = z.object({
   hasta: zFechaSD.nullish(),
   preset: z.string().nullish(),
   sucursalId: zIdPositivo.nullish(),
-  page: z.number().int().min(1).nullish(),
+  page: z.number().int().min(1).max(PAGINA_MAXIMA).nullish(),
   pageSize: z.number().int().min(1).nullish(),
 });
 export type ReporteFiltroInput = z.infer<typeof zReporteFiltroInput>;

@@ -15,6 +15,7 @@ import {
   REPORTE_DGII_PERIODO_INVALIDO,
   REPORTE_DGII_TAMANO_EXCEDIDO,
   REPORTE_DGII_VENTANA_EXCEDIDA,
+  REPORTE_EXPORTACION_RANGO,
   REPORTE_NO_AUTORIZADO,
   REPORTE_VALIDACION,
   messageFor,
@@ -98,6 +99,7 @@ describe("error catalog (19-directivas §9)", () => {
       REPORTE_DGII_CODIGO_INVALIDO,
       REPORTE_DGII_VENTANA_EXCEDIDA,
       REPORTE_DGII_TAMANO_EXCEDIDO,
+      REPORTE_EXPORTACION_RANGO,
     ]);
     for (const code of REPORTES_ERROR_CODES) {
       expect(messageFor(code).length).toBeGreaterThan(0);

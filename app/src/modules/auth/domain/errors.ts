@@ -39,6 +39,16 @@ export const AUTH_ENLACE_DUPLICADO = "AUTH_ENLACE_DUPLICADO";
 //   for one observable condition. The one condition that IS distinguishable at this
 //   layer — the row holds a different `sub` — keeps `AUTH_ENLACE_CONFLICTO`.
 export const AUTH_ENLACE_NO_RESUELTO = "AUTH_ENLACE_NO_RESUELTO";
+// The first-login bind (authUserId NULL -> NOT NULL) is gated on OPERATOR
+// PROVENANCE (audit hardening, 2026-12-14): the auth user must carry the
+// service-role-set `app_metadata.provisioned_by = "operator"` marker. The
+// account holder cannot set app_metadata (service role only) and the signed
+// JWT carries it, so the gate is not forgeable by a credential holder. It
+// closes the “re-open hosted signups → self-register on a synthetic email →
+// claim a provisioned USUARIO row on first login” path regardless of the
+// hosted signup setting. Idempotent re-logins (already bound) never require
+// the marker, so no backfill of existing rows is needed.
+export const AUTH_ENLACE_NO_PROVISIONADO = "AUTH_ENLACE_NO_PROVISIONADO";
 // The app-side login throttle (docs/22 T3, ADR-020) refused this attempt because that
 // (ip, username) pair already failed too often inside the window. It is deliberately
 // NOT `AUTH_CREDENCIALES_INVALIDAS`: the credentials were not evaluated at all, so
@@ -83,6 +93,7 @@ export const AUTH_ERROR_CODES = [
   AUTH_ENLACE_CONFLICTO,
   AUTH_ENLACE_DUPLICADO,
   AUTH_ENLACE_NO_RESUELTO,
+  AUTH_ENLACE_NO_PROVISIONADO,
   AUTH_INTENTOS_EXCEDIDOS,
   AUTH_AUTENTICACION_NO_DISPONIBLE,
   AUTH_CREDENCIAL_NO_CONFIRMADA,
@@ -134,6 +145,11 @@ const AUTH_ERROR_MESSAGES: Readonly<Record<AuthErrorCode, string>> = {
   // cause for an entire missing-row case.
   [AUTH_ENLACE_NO_RESUELTO]:
     "No pudimos localizar tu usuario vinculado a esta empresa. Contacta al administrador.",
+  // Names the administrator path without naming the mechanism (provisioning
+  // marker): the caller cannot fix it, and the wording matches the sibling
+  // provisioning-state code AUTH_CREDENCIAL_NO_CONFIRMADA.
+  [AUTH_ENLACE_NO_PROVISIONADO]:
+    "Tu cuenta de acceso aún no está habilitada para entrar. Contacta al administrador.",
   // No count, no window and no remaining time in the copy: those are policy
   // parameters, and quoting them to an unauthenticated caller publishes the throttling
   // thresholds for free. "Unos minutos" is true for every value the policy can produce.

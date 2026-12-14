@@ -47,6 +47,22 @@ import {
  */
 export type { CreditoRechazo };
 
+/**
+ * Re-exported so `venta` decides who may see a credit rejection's SPECIFICS by
+ * importing ONLY this application port (R-K1) — never the cobros HTTP adapter
+ * and never a duplicated role list. Its canonical source is
+ * `cobros/domain/roles.ts`.
+ */
+export { ROLES_COBROS } from "../domain/roles";
+
+/**
+ * Re-exported so `venta` computes a CREDITO verdict's due date with the cobros
+ * domain rule instead of a second implementation (R-K1 + ADR-017 single source):
+ * `confirmarVenta` calls it and ships the resulting `YYYY-MM-DD` (the client's
+ * payment term therefore never leaves the server).
+ */
+export { fechaVencimiento } from "../domain/en-mora";
+
 /** The input the caller supplies: which client, the new sale's Decimal total, and the clock. */
 export interface EvaluarCreditoInput {
   readonly clienteId: number;

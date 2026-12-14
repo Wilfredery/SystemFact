@@ -29,6 +29,7 @@ import {
   AUTH_CREDENCIAL_NO_CONFIRMADA,
   AUTH_CREDENCIALES_INVALIDAS,
   AUTH_ENLACE_CONFLICTO,
+  AUTH_ENLACE_NO_PROVISIONADO,
   AUTH_ENLACE_DUPLICADO,
   AUTH_EMPRESA_INACTIVA,
   AUTH_ENLACE_NO_RESUELTO,
@@ -53,6 +54,8 @@ interface UsuarioStub {
   findFirst: jest.Mock;
   findUnique: jest.Mock;
   updateMany: jest.Mock;
+  /** Asserted in the "writes NOTHING at all" probe: never called. */
+  update: jest.Mock;
 }
 
 // The Prisma client is mocked at the module boundary. The doubles are created
@@ -64,6 +67,7 @@ jest.mock("@/lib/prisma", () => {
     findFirst: jest.fn(),
     findUnique: jest.fn(),
     updateMany: jest.fn(),
+    update: jest.fn(),
   };
   // Successful logins append one audit row through the auditoria write port.
   const movimientoAuditoria = { create: jest.fn() };
@@ -106,16 +110,28 @@ const {
   __sucursal: TxStub["sucursal"];
 };
 
-/** A session whose ONLY usable identity is `id` (the Auth sub). */
-function supabaseWithUser(user: { id: string; email?: string | null } | null) {
+/**
+ * A session whose ONLY usable identity is `id` (the Auth sub). By default the
+ * user carries the operator provenance marker (every production identity is
+ * provisioned by the operator scripts); a test that must exercise the
+ * unmarked path passes its own `app_metadata` explicitly.
+ */
+function supabaseWithUser(user: {
+  id: string;
+  email?: string | null;
+  app_metadata?: Record<string, unknown>;
+  user_metadata?: Record<string, unknown>;
+} | null) {
+  const conMarcador =
+    user === null ? null : { ...user, app_metadata: user.app_metadata ?? { provisioned_by: "operator" } };
   return {
     auth: {
       getUser: jest.fn().mockResolvedValue({
-        data: { user },
+        data: { user: conMarcador },
         error: null,
       }),
       signInWithPassword: jest.fn().mockResolvedValue({
-        data: { session: user === null ? null : { access_token: "t" }, user },
+        data: { session: user === null ? null : { access_token: "t" }, user: conMarcador },
         error: null,
       }),
       signOut: jest.fn().mockResolvedValue({ error: null }),
@@ -477,6 +493,15 @@ describe("loginWithCredenciales — lazy binding of authUserId", () => {
     usuario.findUnique.mockResolvedValueOnce(fila).mockResolvedValueOnce({
       authUserId: null,
     });
+    // The session user must carry the operator provenance marker for the
+    // first bind to proceed (service-level check of the app_metadata read).
+    (supabase.auth.signInWithPassword as jest.Mock).mockResolvedValue({
+      data: {
+        session: { access_token: "t" },
+        user: { id: SUB_A, app_metadata: { provisioned_by: "operator" } },
+      },
+      error: null,
+    });
     // The audit write goes through its own path; keep the row update observable.
     usuario.updateMany.mockResolvedValue({ count: 1 });
 
@@ -519,6 +544,62 @@ describe("loginWithCredenciales — lazy binding of authUserId", () => {
     // here and fails, so the RLS `usuario_select` exception can no longer be lost
     // in silence.
     expect(loginFlowPins(tx.$executeRaw)).toEqual(["'true'", "'true'", "'true'", "'true'"]);
+  });
+
+  it("refuses the FIRST bind when the session user has no operator marker, signs out, writes nothing", async () => {
+    // No `app_metadata.provisioned_by` on the signed session user (a
+    // self-created auth user, or provisioning drift): the gate fails closed
+    // BEFORE any bind, the session is destroyed, and the attempt is NOT
+    // counted as a guess (the password was right; the state is operator-side).
+    const supabase = supabaseWithUser({
+      id: SUB_A,
+      email: "ana@users.systemfact.internal",
+      app_metadata: {}, // deliberately unmarked
+    });
+    usuario.findUnique.mockResolvedValueOnce(fila).mockResolvedValueOnce({
+      authUserId: null,
+    });
+
+    const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+    expect(res).toEqual({
+      ok: false,
+      code: AUTH_ENLACE_NO_PROVISIONADO,
+      message: messageFor(AUTH_ENLACE_NO_PROVISIONADO),
+      cuentaComoIntento: false,
+    });
+    expect(usuario.updateMany).not.toHaveBeenCalled();
+    expect(supabase.auth.signOut).toHaveBeenCalled();
+    // No audit row: the login never completed (same shape as the enlace
+    // conflict path).
+    expect(tx.movimientoAuditoria.create).not.toHaveBeenCalled();
+  });
+
+  it("ignores a forged user_metadata marker: only app_metadata counts (v0.73.8 gate)", async () => {
+    // The credential holder CAN set user_metadata (self-service API) but CANNOT
+    // set app_metadata (service role only). A marker present ONLY in
+    // user_metadata must therefore refuse the first bind exactly like its
+    // total absence — the read in auth-service takes app_metadata alone.
+    const supabase = supabaseWithUser({
+      id: SUB_A,
+      email: "ana@users.systemfact.internal",
+      app_metadata: {}, // no app_metadata marker
+      user_metadata: { provisioned_by: "operator" }, // forgeable channel only
+    });
+    usuario.findUnique.mockResolvedValueOnce(fila).mockResolvedValueOnce({
+      authUserId: null,
+    });
+
+    const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+    expect(res).toEqual({
+      ok: false,
+      code: AUTH_ENLACE_NO_PROVISIONADO,
+      message: messageFor(AUTH_ENLACE_NO_PROVISIONADO),
+      cuentaComoIntento: false,
+    });
+    expect(usuario.updateMany).not.toHaveBeenCalled();
+    expect(supabase.auth.signOut).toHaveBeenCalled();
   });
 
   it("is idempotent when the row is already bound to the SAME sub", async () => {
@@ -1110,7 +1191,7 @@ describe("RLS GUC pinning — the load-bearing defense-in-depth boundary", () =>
   it("enlazarAuthSub pins app.current_empresa_id to exactly the anchor's empresa", async () => {
     usuario.findUnique.mockResolvedValue({ authUserId: null });
 
-    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 7 });
+    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 7, provisionadoPorOperador: true });
 
     expect(res.ok).toBe(true);
     // EXACTLY one pin, to empresa 7. A missing pin, a pin to any other company,
@@ -1129,7 +1210,7 @@ describe("RLS GUC pinning — the load-bearing defense-in-depth boundary", () =>
     // regression that hardcodes or ignores `anchor.empresaId` is visible here.
     usuario.findUnique.mockResolvedValue({ authUserId: null });
 
-    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 99 });
+    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 99, provisionadoPorOperador: true });
 
     expect(res.ok).toBe(true);
     expect(empresaGucPins(tx.$executeRaw)).toEqual(["99"]);
@@ -1156,7 +1237,7 @@ describe("RLS GUC pinning — the load-bearing defense-in-depth boundary", () =>
     usuario.findUnique.mockResolvedValue(null);
     usuario.updateMany.mockResolvedValue({ count: 0 });
 
-    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 7 });
+    const res = await enlazarAuthSub({ authSub: SUB_A, usuarioId: 42, empresaId: 7, provisionadoPorOperador: true });
 
     expect(res).toEqual({
       ok: false,
@@ -1174,6 +1255,125 @@ describe("RLS GUC pinning — the load-bearing defense-in-depth boundary", () =>
     expect(usuario.updateMany).toHaveBeenCalledWith({
       where: { id: 42, empresaId: 7, authUserId: null },
       data: { authUserId: SUB_A },
+    });
+  });
+
+  describe("first-bind provenance — the operator marker gates the INITIAL link only", () => {
+    it("refuses the FIRST bind without the operator marker and writes nothing", async () => {
+      // The row is unbound and the caller did not prove operator provenance:
+      // fail closed BEFORE any write. A self-registered (non-operator) auth user
+      // must never be able to claim a provisioned USUARIO row by logging in.
+      usuario.findUnique.mockResolvedValue({ authUserId: null });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res).toEqual({
+        ok: false,
+        code: AUTH_ENLACE_NO_PROVISIONADO,
+        message: expect.any(String),
+      });
+      // No CAS write, and no second read: the refusal happens before either.
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+      expect(usuario.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it("performs the first bind when the operator marker is present", async () => {
+      usuario.findUnique.mockResolvedValue({ authUserId: null });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: true,
+      });
+
+      expect(res).toEqual({ ok: true });
+      expect(usuario.updateMany).toHaveBeenCalledWith({
+        where: { id: 42, empresaId: 7, authUserId: null },
+        data: { authUserId: SUB_A },
+      });
+    });
+
+    it("does NOT require the marker on an IDEMPOTENT re-login (already bound)", async () => {
+      // Every auth user provisioned before this gate exists is already bound on
+      // its first login; the marker check must never block a later re-login, and
+      // no backfill is needed for existing prod rows.
+      usuario.findUnique.mockResolvedValue({ authUserId: SUB_A });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res).toEqual({ ok: true });
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses an ABSENT row without the marker with NO_PROVISIONADO, not NO_RESUELTO", async () => {
+      // Gate ordering: the provenance check fires before any row resolution,
+      // so an absent row reads as the operator-actionable cause (provisioning
+      // drift) rather than the tenant-blind NO_RESUELTO. Either way nothing
+      // is bound and nothing is written — the indistinguishability that
+      // matters is never across empresas.
+      usuario.findUnique.mockResolvedValue(null);
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res).toEqual({
+        ok: false,
+        code: AUTH_ENLACE_NO_PROVISIONADO,
+        message: expect.any(String),
+      });
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+      expect(usuario.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes NOTHING at all on an unmarked first bind (CAS, row update, audit)", async () => {
+      usuario.findUnique.mockResolvedValue({ authUserId: null });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res.ok).toBe(false);
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+      expect(tx.usuario.update).not.toHaveBeenCalled();
+      expect(tx.movimientoAuditoria.create).not.toHaveBeenCalled();
+    });
+
+    it("still reports AUTH_ENLACE_CONFLICTO for a row bound to a DIFFERENT sub, marker or not", async () => {
+      // The provenance gate is about the INITIAL link; a row already holding a
+      // different sub is the pre-existing conflict and keeps its own code.
+      usuario.findUnique.mockResolvedValue({ authUserId: SUB_B });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res).toEqual({
+        ok: false,
+        code: AUTH_ENLACE_CONFLICTO,
+        message: expect.any(String),
+      });
+      expect(usuario.updateMany).not.toHaveBeenCalled();
     });
   });
 });

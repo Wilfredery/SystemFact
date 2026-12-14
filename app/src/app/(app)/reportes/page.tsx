@@ -40,6 +40,7 @@ import {
   consultarRentabilidadAction,
   consultarResumenITBISAction,
   consultarCasillasIT1Action,
+  consultarCantidadArchivosTxtDgiiAction,
 } from "@/modules/reportes/http/actions";
 import { DashboardKpis } from "@/modules/reportes/ui/dashboard-kpis";
 import { PanelOperativo } from "@/modules/reportes/ui/operacional-panel";
@@ -220,7 +221,16 @@ async function PanelReporte({
     reporte === REPORTE_ID.DGII_607 ||
     reporte === REPORTE_ID.DGII_608
   ) {
-    return <PanelDgiiTxt reporte={reporte} seleccion={seleccion} />;
+    // How many TXT files the period splits into (same gate as the download). A refusal falls back to
+    // one link: the download route re-gates, so the panel never fabricates a count.
+    const partes = await consultarCantidadArchivosTxtDgiiAction(reporte, seleccion.filtro);
+    return (
+      <PanelDgiiTxt
+        reporte={reporte}
+        seleccion={seleccion}
+        cantidadArchivos={partes.ok ? partes.data.cantidadArchivos : 1}
+      />
+    );
   }
 
   // Registry dispatch — call the row's consult action and render its typed success/error.

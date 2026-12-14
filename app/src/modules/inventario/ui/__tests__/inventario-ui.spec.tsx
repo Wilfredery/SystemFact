@@ -133,6 +133,21 @@ describe("InventarioScreen — rows, badges and KPIs", () => {
     expect(screen.getByText("Valor de inventario")).toBeInTheDocument();
   });
 
+  it("hides the value card from a caller who cannot see the inventory value", () => {
+    montar({
+      ok: true,
+      data: salida({
+        resumen: { totalProductos: 60, bajoStock: 4, agotados: 2, valorInventario: null },
+      }),
+    });
+
+    expect(within(screen.getByTestId("inventario-kpi-total")).getByText("60")).toBeInTheDocument();
+    expect(within(screen.getByTestId("inventario-kpi-bajo")).getByText("4")).toBeInTheDocument();
+    expect(within(screen.getByTestId("inventario-kpi-agotados")).getByText("2")).toBeInTheDocument();
+    expect(screen.queryByTestId("inventario-kpi-valor")).not.toBeInTheDocument();
+    expect(screen.queryByText("Valor de inventario")).not.toBeInTheDocument();
+  });
+
   it("offers the filter controls with the wireframe labels", () => {
     montar();
 

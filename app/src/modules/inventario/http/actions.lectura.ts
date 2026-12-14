@@ -118,7 +118,17 @@ export async function consultarInventarioAction(
       return error(NO_AUTORIZADO, "No tiene permisos para consultar inventario");
     }
 
-    const result = await consultarInventario(tx, ctx, parseResult.data);
+    // The inventory value KPI is manage-group only (role exposure, PR-3/S3). Read
+    // groups, never literal roles; evaluated once, in this same transaction, and
+    // only after the view gate above has admitted the caller.
+    const puedeVerValor = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_INVENTARIO,
+    );
+
+    const result = await consultarInventario(tx, ctx, parseResult.data, puedeVerValor);
     if (!result.ok) {
       return error(result.code, result.message);
     }

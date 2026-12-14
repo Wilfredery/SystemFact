@@ -100,8 +100,13 @@ export interface UsuarioAdministracionDto {
   readonly sucursalId: number;
   /**
    * The user belongs to another branch than the session's. The listing is
-   * company-wide for an Administrador but the write policies stay pinned to the
-   * session branch, so the UI disables the actions of these rows.
+   * company-wide for an Administrador, but write policies pin to the session
+   * branch, so the UI disables edit/delete/role actions on these rows AT
+   * THEIR CURRENT branch. That state is transient, not a prohibition (approved
+   * spec, audit 2026-12-13): the Administrador may MOVE the user to their own
+   * branch first (`moverUsuarioDeSucursal` widens the branch scope for that
+   * one action) and edit them right after. Read this flag as "move first,
+   * then edit", never as "this row can never be written".
    */
   readonly esDeOtraSucursal: boolean;
   /** Session empresa display name (`EMPRESA.nombreComercial`, header seam). */

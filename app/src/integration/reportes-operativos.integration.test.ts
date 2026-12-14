@@ -33,7 +33,7 @@ import {
 } from "@/modules/reportes/application/operacional";
 import { generarCsvOperativo } from "@/modules/reportes/application/exportar-operativos";
 import { normalizarFiltro } from "@/modules/reportes/domain/reporte-filtro";
-import { REPORTE_NO_AUTORIZADO } from "@/modules/reportes/domain/errors";
+import { REPORTE_EXPORTACION_RANGO, REPORTE_NO_AUTORIZADO } from "@/modules/reportes/domain/errors";
 import { REPORTE_ID } from "@/modules/reportes/domain/catalogo";
 import {
   getHarnessDb,
@@ -610,7 +610,8 @@ describe("reportes slice B — operational reports + CSV (real DB, RLS on)", () 
     const ctx = adminCtx(f, f.sucursalA1.id);
 
     // Screen shows ONE row (pageSize 1) but its summary covers the whole window (530.00).
-    const filtro = normalizarFiltro({ pageSize: 1 });
+    // Audit PR-7 S4: an export needs desde+hasta; this window holds both sales.
+    const filtro = normalizarFiltro({ desde: "2026-04-15", hasta: "2026-04-16", pageSize: 1 });
     const pantalla = await withTenantTransaction(ctx, (tx) => consultarVentasPorPeriodo(tx, ctx, filtro));
     expect(pantalla.ok).toBe(true);
     if (!pantalla.ok) return;
@@ -638,13 +639,38 @@ describe("reportes slice B — operational reports + CSV (real DB, RLS on)", () 
     expect(suma.toFixed(2)).toBe(pantalla.data.resumen.totalNeto);
   });
 
+  it("audit PR-7 S4: an operational export without desde/hasta, or over 366 days, is refused with REPORTE_EXPORTACION_RANGO", async () => {
+    const f = fixture!;
+    const ctx = adminCtx(f, f.sucursalA1.id);
+    for (const filtro of [
+      normalizarFiltro({}),
+      normalizarFiltro({ desde: "2026-04-15" }),
+      normalizarFiltro({ hasta: "2026-04-15" }),
+      normalizarFiltro({ desde: "2025-01-01", hasta: "2026-01-02" }),
+    ]) {
+      const r = await withTenantTransaction(ctx, (tx) =>
+        generarCsvOperativo(tx, ctx, REPORTE_ID.VENTAS, filtro),
+      );
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.code).toBe(REPORTE_EXPORTACION_RANGO);
+    }
+    // Exactly 366 days is allowed.
+    const justo = normalizarFiltro({ desde: "2024-01-01", hasta: "2024-12-31" });
+    const ok = await withTenantTransaction(ctx, (tx) =>
+      generarCsvOperativo(tx, ctx, REPORTE_ID.VENTAS, justo),
+    );
+    expect(ok.ok).toBe(true);
+  });
+
   it("EXP-4: the export guard rejects a non-operational id; no report path reaches audit tables", async () => {
     const f = fixture!;
     const ctx = adminCtx(f, f.sucursalA1.id);
     const db = getHarnessDb();
 
     const antes = await db.movimientoAuditoria.count();
-    const filtro = normalizarFiltro({});
+    // Dated so the three CSV exports below really run (audit PR-7 S4 refuses an undated one).
+    const filtro = normalizarFiltro({ desde: "2026-04-15", hasta: "2026-04-16" });
     // Dashboard is NOT an operational CSV export (slice E lands fiscal TXT; audit never).
     const noOperativo = await withTenantTransaction(ctx, (tx) =>
       generarCsvOperativo(tx, ctx, REPORTE_ID.DASHBOARD, filtro),

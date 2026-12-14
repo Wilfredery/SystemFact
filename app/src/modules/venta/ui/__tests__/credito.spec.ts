@@ -5,20 +5,23 @@
  * - the vendored rejection-code strings must be literal-equal to the cobros
  *   catalog (`CREDITO_RECHAZO_CODES`) so the UI map cannot drift (test-only
  *   cross-module import; the runtime module never imports cobros);
- * - `derivarVencimiento` must equal `fechaVencimiento` from the cobros domain
- *   on the same inputs (drift guard), pinning the R-V19 scenario
- *   2026-03-01 + 15 → 2026-03-16;
+ * - the restricted-role surface (`CREDITO_RECHAZADO`, a venta-owned code) is ONE
+ *   neutral guidance card and never reuses a specific credit surface (S2b);
  * - `derivarFormaVenta` must mirror the backend rule
  *   `esVentaCredito = !esConsumidorFinal && tipoCliente === "CREDITO"`
  *   (see `leerPerfilCreditoEnTx` in saldo-cxc.repository.ts — NOT the
  *   `creditoHabilitado` flag).
+ *
+ * S2: `derivarVencimiento` is GONE with its drift guard — the due date is now
+ * computed server-side by the cobros domain rule and shipped as a plain string
+ * on the confirm verdict (pinned by `confirmar-venta.test.ts` and
+ * `en-mora.test.ts`).
  */
 
 import { CREDITO_RECHAZO_CODES } from "@/modules/cobros/domain/credito";
-import { fechaVencimiento } from "@/modules/cobros/domain/en-mora";
+import { CREDITO_RECHAZADO } from "../../domain/errors";
 import {
   derivarFormaVenta,
-  derivarVencimiento,
   RECHAZO_CODIGO_CLIENTE_EN_MORA,
   RECHAZO_CODIGO_CREDITO_NO_HABILITADO,
   RECHAZO_CODIGO_LIMITE_EXCEDIDO,
@@ -69,23 +72,30 @@ describe("superficieRechazoCredito — vendored code pin", () => {
   });
 });
 
-describe("derivarVencimiento", () => {
-  it("pins the R-V19 scenario: 2026-03-01 + 15 → 2026-03-16", () => {
-    const emision = new Date("2026-03-01T15:00:00Z");
-    expect(derivarVencimiento(emision.toISOString(), 15)).toBe("2026-03-16");
+// S2b: the RESTRICTED verdict for a caller outside ROLES_COBROS is ONE neutral
+// surface — same card for mora, limit and not-enabled, no hint and no figure.
+describe("superficieRechazoCredito — restricted-role neutral surface (S2b)", () => {
+  it("maps the venta-owned CREDITO_RECHAZADO code to a neutral guidance card", () => {
+    const restringido = superficieRechazoCredito(CREDITO_RECHAZADO);
+    expect(restringido).not.toBeNull();
+    expect(restringido!.variante).toBe("credito-restringido");
+    expect(restringido!.titulo).toBe("Credit sale not authorized");
+    expect(restringido!.texto).toBe(
+      "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale.",
+    );
+    // Neutral copy: no figure, no reason (limit / mora / term) in the surface.
+    expect(restringido!.texto).not.toMatch(/limit|overdue|mora|plazo|días|days/i);
+    expect(restringido!.titulo).not.toMatch(/limit|overdue|mora|plazo/i);
   });
 
-  it("matches cobros fechaVencimiento on the same inputs (drift guard)", () => {
-    const emision = new Date("2026-03-01T15:00:00Z");
-    expect(derivarVencimiento(emision.toISOString(), 15)).toBe(
-      fechaVencimiento(emision, 15),
-    );
-    expect(derivarVencimiento(emision.toISOString(), 0)).toBe(
-      fechaVencimiento(emision, 0),
-    );
-    expect(derivarVencimiento(emision.toISOString(), 30)).toBe(
-      fechaVencimiento(emision, 30),
-    );
+  it("never reuses a specific credit surface or its copy", () => {
+    const restringido = superficieRechazoCredito(CREDITO_RECHAZADO)!;
+    for (const code of VENDORED_CODES) {
+      const especifico = superficieRechazoCredito(code)!;
+      expect(restringido.titulo).not.toBe(especifico.titulo);
+      expect(restringido.texto).not.toBe(especifico.texto);
+      expect(restringido.variante).not.toBe(especifico.variante);
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { VENTANA_INTENTOS_MS, evaluarThrottle } from "../domain/login-throttle";
+import { VENTANA_INTENTOS_MS, evaluarThrottle, evaluarThrottleUsuario } from "../domain/login-throttle";
 import type { AlmacenIntentosLogin, ResultadoIntento } from "../application/verificar-throttle-login";
 
 /**
@@ -28,6 +28,17 @@ import type { AlmacenIntentosLogin, ResultadoIntento } from "../application/veri
  * it, and it serializes only the SAME pair — two different users, or one user from two
  * addresses, never queue behind each other.
  *
+ * AFTER the pair check and before the insert, the same transaction reads the failures of the
+ * USERNAME across every address and applies the username ceiling (`evaluarThrottleUsuario`).
+ * There is deliberately NO lock on the username (odd/tasks/login-throttle-username-ceiling.md,
+ * R1): a username-level lock would be a resource an attacker could hold to block a victim, so
+ * the only advisory lock stays the pair lock. The honest cost is that the ceiling is SOFT:
+ * concurrent attempts on different pairs read the same committed rows and can overshoot it.
+ * A refusal only ever follows >= 20 COMMITTED failures, never contention.
+ *
+ * The expired-row sweep runs AFTER the commit, best-effort: no row-lock work while advisory
+ * locks are held, and a failed sweep must never turn an allowed attempt into an error.
+ *
  * The policy decision lives here rather than in the application layer for one reason: it
  * must run INSIDE the locked transaction to be meaningful. The pair separation it depends
  * on is proven by the integration tests against real SQL, not by a fake store.
@@ -36,7 +47,7 @@ export const almacenIntentosPrisma: AlmacenIntentosLogin = {
   async intentar(ip, clave, ahoraMs) {
     const corte = new Date(ahoraMs - VENTANA_INTENTOS_MS);
 
-    return prisma.$transaction(async (tx): Promise<ResultadoIntento> => {
+    const resultado = await prisma.$transaction(async (tx): Promise<ResultadoIntento> => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ip}|${clave}`}))`;
 
       const filas = await tx.loginIntento.findMany({
@@ -58,17 +69,43 @@ export const almacenIntentosPrisma: AlmacenIntentosLogin = {
         return { permitido: false, esperarMs: veredicto.esperarMs };
       }
 
+      // Username ceiling: any ip, newest first (same load-bearing order as above), bounded.
+      const filasUsuario = await tx.loginIntento.findMany({
+        where: { nombreUsuarioNormalizado: clave, creadoEn: { gte: corte } },
+        select: { creadoEn: true },
+        orderBy: { creadoEn: "desc" },
+        take: 500,
+      });
+
+      const veredictoUsuario = evaluarThrottleUsuario(
+        filasUsuario.map((fila) => fila.creadoEn.getTime()),
+        ahoraMs,
+      );
+
+      if (veredictoUsuario.bloqueado) {
+        return { permitido: false, esperarMs: veredictoUsuario.esperarMs };
+      }
+
       const fila = await tx.loginIntento.create({
         data: { ip, nombreUsuarioNormalizado: clave, creadoEn: new Date(ahoraMs) },
         select: { id: true },
       });
 
-      // Sweep rides along in the same transaction: cheap with the standalone `creadoEn`
-      // index, and it keeps the row count tied to the window instead of to history.
-      await tx.loginIntento.deleteMany({ where: { creadoEn: { lt: corte } } });
-
       return { permitido: true, id: fila.id };
     });
+
+    if (resultado.permitido) {
+      // Sweep AFTER the commit: cheap with the standalone `creadoEn` index, it keeps the row
+      // count tied to the window instead of to history. Best-effort: a failure is reported on
+      // stderr like the other counter operations and never fails the allowed attempt.
+      try {
+        await prisma.loginIntento.deleteMany({ where: { creadoEn: { lt: corte } } });
+      } catch (error) {
+        console.error("[auth.throttle] attempt counter unavailable (sweep); continuing without it", error);
+      }
+    }
+
+    return resultado;
   },
 
   async descartar(id) {

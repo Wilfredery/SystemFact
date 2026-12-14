@@ -82,7 +82,9 @@ describe("USUARIO login-flow column guard (real DB)", () => {
 
   it("(1) the real enlazarAuthSub bind still works", async () => {
     const sub = randomUUID();
-    expect(await enlazarAuthSub({ authSub: sub, usuarioId, empresaId: fx.empresaA.id })).toEqual({ ok: true });
+    expect(
+      await enlazarAuthSub({ authSub: sub, usuarioId, empresaId: fx.empresaA.id, provisionadoPorOperador: true }),
+    ).toEqual({ ok: true });
     const stored = await getHarnessDb().usuario.findUniqueOrThrow({ where: { id: usuarioId } });
     expect(stored.authUserId).toBe(sub);
   });

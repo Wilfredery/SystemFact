@@ -10,6 +10,7 @@ import {
 } from "../domain/errors";
 import type { ProveedorResult } from "../domain/proveedor";
 import {
+  bloquearProveedorEnTx,
   proveedorByIdEnEmpresa,
   tieneComprasNoCanceladas,
   desactivarProveedorEnTx,
@@ -47,6 +48,12 @@ export async function desactivarProveedor(
   ctx: TenantCtx,
   input: DesactivarProveedorInput,
 ): Promise<DesactivarProveedorResult> {
+  // Row lock FIRST (audit PR-4): a concurrent purchase draft holds `FOR KEY SHARE` on this
+  // row while it reads the supplier, so the two serialize and the probe below sees the
+  // committed purchase (or the draft sees `activo=false`).
+  if (!(await bloquearProveedorEnTx(tx, ctx.empresaId, input.id))) {
+    return buildError(PROVEEDOR_NO_ENCONTRADO);
+  }
   const actual = await proveedorByIdEnEmpresa(tx, ctx.empresaId, input.id);
   if (actual === null) {
     return buildError(PROVEEDOR_NO_ENCONTRADO);

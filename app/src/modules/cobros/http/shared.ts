@@ -29,12 +29,15 @@ import { type CobroErrorCode } from "../domain/errors";
 import { SESION_INVALIDA, VALIDATION_ERROR } from "./validations";
 
 /**
- * Cobros collections + reads. Board 03 of the factura.penpot wireframe is the
- * source of truth (owner, 2026-11-18, "wireframe wins" per the board-02
- * precedent): its header shows a Cobrador collecting, so Cobrador joins.
- * Despachador stays denied (R-C6) — unchanged.
+ * Cobros collections + reads. The group itself lives in `../domain/roles.ts`
+ * (single declarative source, pure domain) so it can travel through the
+ * application port for other modules; re-exported here so every cobros action
+ * keeps importing it from its own shared module (no call-site churn).
+ * Board 03 of the factura.penpot wireframe is the source of truth (owner,
+ * 2026-11-18, "wireframe wins" per the board-02 precedent): its header shows a
+ * Cobrador collecting, so Cobrador joins. Despachador stays denied (R-C6).
  */
-export const ROLES_COBROS = ["Administrador", "Operador", "Cobrador"];
+export { ROLES_COBROS } from "../domain/roles";
 /** Refunds require an authorizing role (Administrador only, §10 / R-C6). */
 export const ROLES_REEMBOLSO = ["Administrador"];
 

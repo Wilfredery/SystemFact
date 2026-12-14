@@ -849,6 +849,9 @@ model LoginIntento {
   // Standalone index for the sweep, whose predicate is on `creadoEn` alone; the compound
   // index above cannot serve it, and an unindexed delete per attempt is a DoS lever.
   @@index([creadoEn])
+  // Username-only ceiling (audit PR-6): every address for one normalized username inside the
+  // window, newest first. The compound index above leads with `ip`, so it cannot serve this.
+  @@index([nombreUsuarioNormalizado, creadoEn])
   @@map("LOGIN_INTENTO")
 }
 

@@ -36,6 +36,7 @@ import {
 } from "../domain/errors";
 import { calcularNuevoCostoPromedioPorValor } from "../domain/costo-promedio";
 import { verificarTechoDeStock } from "../domain/inventario";
+import { calcularDeltaDevolucion } from "../domain/delta-devolucion";
 import type {
   InventarioStockRow,
   InventorySource,
@@ -1114,12 +1115,13 @@ export async function registrarReposicionCancelacionEnTx(
 // fase-5d — B04 credit-note stock effect (devolucion seam, design D5).
 // One movement per returned line under the SAME ascending-product-id lock
 // order as the exit/entry batches: VENDIBLE restock is a positive
-// ENTRADA_DEVOLUCION delta, DANADO disposal is a negative SALIDA_MERMA delta
-// with the same hard shortage block as the sale exit. `notaCreditoId` links
-// every movement to its NC; `costoPromedio` is untouched (replenish only).
-// A product may appear in SEVERAL lines with MIXED reposicion — each line
-// mutates the running balance in input order, and a DANADO shortage throws so
-// the caller's transaction rolls back every prior line's movement with the NC.
+// ENTRADA_DEVOLUCION delta, DANADO disposal is a ZERO-NET SALIDA_MERMA delta
+// (the unit already left the shelf when it came back damaged, so a second debit
+// would be a phantom loss — S1 of odd/tasks/stock-refund-fixes.md).
+// `notaCreditoId` links every movement to its NC; `costoPromedio` is untouched
+// (replenish only). A product may appear in SEVERAL lines with MIXED
+// reposicion — each line applies its own signed delta to the running balance in
+// input order, and the shared pure rule keeps the caller's preflight honest.
 // ---------------------------------------------------------------------------
 
 /** One returned unit line: product, positive magnitude, disposal class. */
@@ -1127,7 +1129,7 @@ export interface DevolucionLineaEnTx {
   readonly productoId: number;
   /** Positive magnitude (a `Decimal(12,3)` string); the sign is the port's job. */
   readonly cantidad: string;
-  /** `VENDIBLE` restocks stock; `DANADO` disposes it as merma (never re-sold). */
+  /** `VENDIBLE` restocks stock; `DANADO` is a zero-net merma (never re-sold). */
   readonly tipoReposicion: TipoReposicion;
 }
 
@@ -1154,20 +1156,25 @@ const MOVIMIENTO_POR_REPOSICION: Record<TipoReposicion, TipoMovimiento> = {
  *   B. LOCKS — per DISTINCT product, ascending product-id order, upsert +
  *      `SELECT ... FOR UPDATE` (identical to the exit/entry lock order, so a
  *      devolucion can never deadlock against a concurrent confirm).
- *   C. APPLY — per line, `VENDIBLE` credits the running balance (positive
- *      `ENTRADA_DEVOLUCION` movement, cannot go negative) and `DANADO` debits it
- *      (negative `SALIDA_MERMA` movement, hard `STOCK_INSUFICIENTE_BLOQUEO`
- *      block so a damaged return of more units than held can never persist).
- *      Every movement carries `notaCreditoId` + before/after; a DANADO shortage
- *      THROWS so the enclosing devolucion transaction rolls back the NC, the
- *      NCF and every already-applied line together.
+ *   C. APPLY — per line, apply the SIGNED delta of the shared pure rule
+ *      (`calcularDeltaDevolucion`): `VENDIBLE` credits the running balance
+ *      (positive `ENTRADA_DEVOLUCION` movement, ceiling-checked) and `DANADO`
+ *      writes a ZERO-NET `SALIDA_MERMA` (`cantidadMovida` 0.000, before ==
+ *      after) leaving `INVENTARIO.cantidad` untouched — the unit was already
+ *      disposed on the physical return, so it is never subject to the ceiling
+ *      and never blocks on available stock (a sold-out shelf still accepts a
+ *      damaged return). Every movement carries `notaCreditoId` + before/after,
+ *      and the ACTUALIZAR audit row is written even at delta 0 (pinned
+ *      decision: one movement + one audit per returned line is unconditional,
+ *      and the append-only audit is the only evidence the damaged unit was
+ *      received and disposed).
  *
  * Unlike the sale exit there is NO aggregate pre-check phase: mixed
  * VENDIBLE/DANADO lines for one product have no aggregate "demand", and the
- * per-line hard block inside the same transaction yields the same
- * all-or-nothing guarantee (a rejected line rolls back prior writes).
+ * per-line application inside the same transaction yields the same
+ * all-or-nothing guarantee (a failing line rolls back prior writes).
  *
- * @throws InventarioDomainError(INVENTARIO_NO_ENCONTRADO | STOCK_INSUFICIENTE_BLOQUEO | STOCK_MAXIMO_EXCEDIDO | CANTIDAD_INVALIDA)
+ * @throws InventarioDomainError(INVENTARIO_NO_ENCONTRADO | STOCK_MAXIMO_EXCEDIDO | CANTIDAD_INVALIDA)
  */
 export async function registrarDevolucionEnTx(
   tx: PrismaTx,
@@ -1194,7 +1201,7 @@ export async function registrarDevolucionEnTx(
     bloqueados.set(productoId, { inventarioId, actual: cantidad });
   }
 
-  // Phase C: per-line credit/debit + one movement + audit. Never cost.
+  // Phase C: per-line delta + one movement + audit. Never cost.
   const resultados: SalidaMovimientoAplicado[] = [];
   for (const linea of input.lineas) {
     const estado = bloqueados.get(linea.productoId)!;
@@ -1208,18 +1215,14 @@ export async function registrarDevolucionEnTx(
       });
     }
 
+    // SIGN-GATED guards: the shared pure rule is the ONLY decision point, so
+    // this write and the crear-devolucion preflight cannot disagree. A positive
+    // delta (VENDIBLE) must fit the Decimal(12,3) column; a zero delta (DANADO)
+    // skips BOTH guards — nothing is credited, nothing is consumed.
+    const delta = calcularDeltaDevolucion(linea.tipoReposicion, cantidad);
     const anterior = estado.actual;
-    const esMerma = movimiento === TipoMovimiento.SALIDA_MERMA;
-    const delta = esMerma ? cantidad.negated() : cantidad;
     const nueva = anterior.plus(delta);
-    if (nueva.isNegative()) {
-      throw new InventarioDomainError(STOCK_INSUFICIENTE_BLOQUEO, {
-        productoId: linea.productoId,
-        available: anterior.toFixed(3),
-        requested: cantidad.toFixed(3),
-      });
-    }
-    if (!esMerma) {
+    if (delta.isPositive()) {
       verificarTechoDeStock(nueva, {
         productoId: linea.productoId,
         inventarioId: estado.inventarioId,
