@@ -7,6 +7,10 @@ import {
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { Producto } from "../domain/producto";
+import {
+  VENTANA_PRODUCTO_LISTADO_MS,
+  corteVentanaProductoListado,
+} from "../domain/listado-ventana";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   CODIGO_PRODUCTO_DUPLICADO,
@@ -650,19 +654,9 @@ export async function registrarProductoDesactivadoEnTx(
  * ~x60 lower than one-row-per-render.
  */
 
-/** The one-minute sliding window (ms) of REQ-PROD-010. */
-export const VENTANA_PRODUCTO_LISTADO_MS = 60_000;
-
-/**
- * The window's opening cut: rows with `fechaHora >= cut` mean "still inside
- * this listing's open window". Pure UTC-instant arithmetic (no SD calendar).
- */
-export function corteVentanaProductoListado(
-  ahora: Date,
-  ventanaMs: number = VENTANA_PRODUCTO_LISTADO_MS,
-): Date {
-  return new Date(ahora.getTime() - ventanaMs);
-}
+// The window lives in the pure domain (shared with the categoria listing, audit
+// PR-7 S5); re-exported here so existing imports keep working.
+export { VENTANA_PRODUCTO_LISTADO_MS, corteVentanaProductoListado };
 
 export async function registrarProductoListadoEnTx(
   tx: PrismaTx,

@@ -47,6 +47,10 @@ export const REPORTE_DGII_VENTANA_EXCEDIDA = "REPORTE_DGII_VENTANA_EXCEDIDA";
 /** An assembled DGII TXT part exceeds the 50 MiB response cap, so it cannot be served. */
 export const REPORTE_DGII_TAMANO_EXCEDIDO = "REPORTE_DGII_TAMANO_EXCEDIDO";
 
+/** A CSV export was requested without both `desde` and `hasta`, or over more than 366 days
+ * (audit PR-7 S4) — rejected before any query so one request cannot read the whole history. */
+export const REPORTE_EXPORTACION_RANGO = "REPORTE_EXPORTACION_RANGO";
+
 export type ReporteErrorCode =
   | typeof REPORTE_NO_AUTORIZADO
   | typeof REPORTE_VALIDACION
@@ -55,7 +59,8 @@ export type ReporteErrorCode =
   | typeof REPORTE_DGII_MONTO_INVALIDO
   | typeof REPORTE_DGII_CODIGO_INVALIDO
   | typeof REPORTE_DGII_VENTANA_EXCEDIDA
-  | typeof REPORTE_DGII_TAMANO_EXCEDIDO;
+  | typeof REPORTE_DGII_TAMANO_EXCEDIDO
+  | typeof REPORTE_EXPORTACION_RANGO;
 
 /** Ordered catalog — a test asserts every code yields a stable message. */
 export const REPORTES_ERROR_CODES: readonly ReporteErrorCode[] = [
@@ -67,6 +72,7 @@ export const REPORTES_ERROR_CODES: readonly ReporteErrorCode[] = [
   REPORTE_DGII_CODIGO_INVALIDO,
   REPORTE_DGII_VENTANA_EXCEDIDA,
   REPORTE_DGII_TAMANO_EXCEDIDO,
+  REPORTE_EXPORTACION_RANGO,
 ];
 
 const MESSAGES: Readonly<Record<ReporteErrorCode, string>> = {
@@ -86,6 +92,8 @@ const MESSAGES: Readonly<Record<ReporteErrorCode, string>> = {
     "Debe indicar un período dentro de un solo mes calendario para los archivos DGII 606, 607 y 608; exporte mes a mes",
   [REPORTE_DGII_TAMANO_EXCEDIDO]:
     "El archivo DGII excede el tamaño máximo permitido; reduzca el período o el alcance de la consulta",
+  [REPORTE_EXPORTACION_RANGO]:
+    "Para exportar indique las fechas desde y hasta; el período no puede superar los 366 días",
 };
 
 export function messageFor(code: ReporteErrorCode): string {

@@ -122,8 +122,11 @@ describe("guardarTasasItbis (real DB, RLS on)", () => {
 
   it("two concurrent saves race: one wins, the loser gets TEN_CONCURRENCIA_CONFLICTO", async () => {
     const [a, b] = await Promise.all([
-      withTenantTransaction(ctxAdmin, (tx) => guardarTasasItbis(tx, ctxAdmin, "7", AHORA)),
-      withTenantTransaction(ctxAdmin, (tx) => guardarTasasItbis(tx, ctxAdmin, "16", AHORA)),
+      // Pure ADDITIONS (nothing removed): since audit PR-7 S2, removing an
+      // in-use rate is refused before any write, which would mask the race
+      // these saves exist to exercise.
+      withTenantTransaction(ctxAdmin, (tx) => guardarTasasItbis(tx, ctxAdmin, "18,16,0,7", AHORA)),
+      withTenantTransaction(ctxAdmin, (tx) => guardarTasasItbis(tx, ctxAdmin, "18,16,0,8", AHORA)),
     ]);
     const resultados = [a, b];
     const okOnes = resultados.filter((r) => r.ok);
@@ -136,8 +139,11 @@ describe("guardarTasasItbis (real DB, RLS on)", () => {
   });
 
   it("a non-admin session is refused BY THE DATABASE (second wall)", async () => {
+    // Pure ADDITION (nothing removed): since audit PR-7 S2, removing an in-use
+    // rate is refused before any write, which would mask the RLS wall this
+    // test exists to exercise.
     const r = await withTenantTransaction(ctxOperador, (tx) =>
-      guardarTasasItbis(tx, ctxOperador, "7", AHORA),
+      guardarTasasItbis(tx, ctxOperador, "18,16,0,7", AHORA),
     );
     // The RLS policy blocks the close (UPDATE) and would block the INSERT.
     // The use case distinguishes the denial (row still present and unchanged)

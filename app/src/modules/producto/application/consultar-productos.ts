@@ -19,6 +19,7 @@ import {
   messageFor,
   type ProductoErrorCode,
 } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   contarConsultaProductosEnTx,
   consultarProductosEnTx,
@@ -77,7 +78,7 @@ export async function consultarProductos(
   if (query.limit < 1 || query.limit > 100) {
     return buildError(LIMITE_PAGINACION_INVALIDO);
   }
-  if (query.page < 1) {
+  if (query.page < 1 || query.page > PAGINA_MAXIMA) {
     return buildError(PAGINA_INVALIDA);
   }
 

@@ -22,6 +22,7 @@ import {
   normalizarPagina,
   normalizarTamanoPagina,
 } from "@/shared/domain/pagination";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 
 /**
  * A full-calendar-period preset (DB-5 "date filters MUST support both full calendar
@@ -75,6 +76,22 @@ function normalizarId(
     throw new ReporteDomainError(REPORTE_VALIDACION, { campo });
   }
   return valor;
+}
+
+/** Longest window (calendar days, both ends included) a CSV export may cover (audit PR-7 S4). */
+export const MAX_DIAS_EXPORTACION = 366;
+
+const MS_POR_DIA = 86_400_000;
+
+/**
+ * True when the filter carries BOTH `desde` and `hasta` and the window spans at most
+ * {@link MAX_DIAS_EXPORTACION} calendar days. `hasta` is the END of its SD day, so the
+ * inclusive day count is the ceiling of the distance in days (a one-day window is 1).
+ */
+export function rangoExportacionValido(filtro: ReporteFiltro): boolean {
+  if (filtro.desde === undefined || filtro.hasta === undefined) return false;
+  const dias = Math.ceil((filtro.hasta.getTime() - filtro.desde.getTime()) / MS_POR_DIA);
+  return dias <= MAX_DIAS_EXPORTACION;
 }
 
 /** A bare SD calendar date `YYYY-MM-DD` (validated downstream by the seam). */
@@ -255,6 +272,12 @@ export function normalizarFiltro(
     page: normalizarPagina(entrada.page),
     pageSize: normalizarTamanoPagina(entrada.pageSize),
   };
+
+  // Audit PR-7 S6: a page above the shared ceiling is transport-invalid before
+  // any query — a huge page number is an arbitrarily deep `OFFSET` scan.
+  if (filtro.page > PAGINA_MAXIMA) {
+    throw new ReporteDomainError(REPORTE_VALIDACION, { campo: "page" });
+  }
 
   const sucursalId = normalizarId(entrada.sucursalId, "sucursalId");
   if (sucursalId !== undefined) filtro.sucursalId = sucursalId;

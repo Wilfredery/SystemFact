@@ -55,6 +55,11 @@ export const TEN_MARGEN_GLOBAL_INVALIDO = "TEN_MARGEN_GLOBAL_INVALIDO";
 // mismatch or a lost optimistic-lock race): nothing was written.
 export const TEN_MARGEN_GLOBAL_CONFLICTO = "TEN_MARGEN_GLOBAL_CONFLICTO";
 
+// Removing an ITBIS rate from the allowed list while active products still use
+// it (audit PR-7 S2, owner decision 2026-12-13): nothing was written. The use
+// case builds the user message with the counts (`mensajeTasaItbisEnUso`).
+export const TEN_TASA_ITBIS_EN_USO = "TEN_TASA_ITBIS_EN_USO";
+
 export const TEN_ERROR_CODES = [
   TEN_OPS_NO_AUTORIZADO,
   TEN_SUCURSAL_NO_VALIDA,
@@ -74,6 +79,7 @@ export const TEN_ERROR_CODES = [
   TEN_TASA_ITBIS_INVALIDA,
   TEN_MARGEN_GLOBAL_INVALIDO,
   TEN_MARGEN_GLOBAL_CONFLICTO,
+  TEN_TASA_ITBIS_EN_USO,
 ] as const;
 
 export type TenantErrorCode = (typeof TEN_ERROR_CODES)[number];
@@ -114,8 +120,20 @@ const TEN_ERROR_MESSAGES: Readonly<Record<TenantErrorCode, string>> = {
     "El margen global no es válido: debe ser un porcentaje entre 0 y 999.99, con hasta 2 decimales.",
   [TEN_MARGEN_GLOBAL_CONFLICTO]:
     "El margen global cambió mientras lo editaba; se recargó el valor actual, revise y vuelva a guardar.",
+  [TEN_TASA_ITBIS_EN_USO]:
+    "No puede quitar una tasa de ITBIS que todavía usan productos: cámbieles la tasa antes.",
 };
 
 export function messageFor(code: TenantErrorCode): string {
   return TEN_ERROR_MESSAGES[code];
+}
+
+/**
+ * User message for `TEN_TASA_ITBIS_EN_USO`: "N productos todavía usan la tasa X %"
+ * (singular for 1). `tasa` is the rate in its plain spelling (`18`, `16.5`).
+ */
+export function mensajeTasaItbisEnUso(productos: number, tasa: string): string {
+  return productos === 1
+    ? `1 producto todavía usa la tasa ${tasa} %`
+    : `${productos} productos todavía usan la tasa ${tasa} %`;
 }

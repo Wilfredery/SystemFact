@@ -51,7 +51,7 @@ const MESSAGES: Record<ProductoErrorCode, string> = {
   [MARGEN_PORCENTAJE_INVALIDO]: "El margen debe estar entre 0 y 999.99 con hasta 2 decimales",
   [VIGENCIA_INVALIDA]: "La fecha de vigencia hasta no puede ser menor que la fecha desde",
   [LIMITE_PAGINACION_INVALIDO]: "El límite de paginación debe estar entre 1 y 100",
-  [PAGINA_INVALIDA]: "La página debe ser mayor o igual a 1",
+  [PAGINA_INVALIDA]: "La página debe estar entre 1 y 1000",
   [CANTIDAD_INVALIDA]: "La cantidad debe ser mayor o igual a cero",
   [NO_AUTORIZADO]: "No tiene permisos para realizar esta acción",
   [SESION_INVALIDA]: "Sesión no válida o expirada",

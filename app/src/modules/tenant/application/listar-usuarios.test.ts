@@ -16,6 +16,7 @@ import {
 } from "../infrastructure/usuario-repository";
 import { conSucursalAmpliadaEnTx } from "@/modules/reportes/infrastructure/widen-sucursal-guc";
 import { listarUsuarios } from "./listar-usuarios";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 
 jest.mock("@/modules/reportes/infrastructure/widen-sucursal-guc", () => ({
   conSucursalAmpliadaEnTx: jest.fn(
@@ -148,5 +149,18 @@ describe("listarUsuarios — read scope", () => {
     const args = (listarUsuariosEnTx as jest.Mock).mock.calls[0][2];
     expect(args).not.toHaveProperty("empresaId");
     expect(args).not.toHaveProperty("sucursalId");
+  });
+});
+
+describe("listarUsuarios page ceiling (audit PR-7 S6)", () => {
+  it("clamps a page above PAGINA_MAXIMA so the offset stays bounded", async () => {
+    const result = await listarUsuarios(tx, ctx, { page: 99_999_999, pageSize: 100 });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data.page).toBe(PAGINA_MAXIMA);
+    expect(listarUsuariosEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx,
+      expect.objectContaining({ offset: (PAGINA_MAXIMA - 1) * 100, limit: 100 }),
+    );
   });
 });

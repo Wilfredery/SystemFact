@@ -184,6 +184,77 @@ export async function leerTasaItbisConfigEnTx(
 // version; the shared seam returns only {clave, valor}). No row = no margin.
 // ---------------------------------------------------------------------------
 
+export type ResultadoCierreTasaItbis = "cerrada" | "no_autorizado" | "conflicto";
+
+/**
+ * Close the current TASA_ITBIS row's window at `ahora` under the optimistic
+ * lock (`id` + `empresaId` + `version`), keeping the application layer off
+ * Prisma (ADR-013). A zero-row update is either a lost race (the row changed:
+ * "conflicto") or an RLS denial (the row is still there UNCHANGED:
+ * "no_autorizado").
+ */
+export async function cerrarVentanaTasaItbisEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  fila: { readonly id: number; readonly version: number },
+  ahora: Date,
+): Promise<ResultadoCierreTasaItbis> {
+  const cerrado = await tx.configuracionEmpresa.updateMany({
+    where: { id: fila.id, empresaId, version: fila.version },
+    data: { vigenciaFin: ahora, version: { increment: 1 } },
+  });
+  if (cerrado.count > 0) return "cerrada";
+  const aun = await tx.configuracionEmpresa.findFirst({
+    where: { id: fila.id, empresaId },
+    select: { version: true },
+  });
+  return aun !== null && aun.version === fila.version ? "no_autorizado" : "conflicto";
+}
+
+/**
+ * First `vigenciaInicio` >= `deseado` that no TASA_ITBIS row of the empresa
+ * occupies (two saves in the same millisecond must not violate the compound
+ * unique). ONE query — step 1 ms past the latest start at or after `deseado`,
+ * the same shape `vigenciaInicioLibreMargenGlobalEnTx` uses.
+ */
+export async function vigenciaInicioLibreTasaItbisEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  deseado: Date,
+): Promise<Date> {
+  const ultimo = await tx.configuracionEmpresa.findFirst({
+    where: { empresaId, clave: CLAVE_TASA_ITBIS, vigenciaInicio: { gte: deseado } },
+    orderBy: { vigenciaInicio: "desc" },
+    select: { vigenciaInicio: true },
+  });
+  return ultimo === null ? deseado : new Date(ultimo.vigenciaInicio.getTime() + 1);
+}
+
+/**
+ * Open the NEW active TASA_ITBIS row from `vigenciaInicio` (far-future
+ * `vigenciaFin`, per the seed convention). The P2002 catch stays with the
+ * caller: mapping a raw duplicate into a business code is an application
+ * decision, not an infrastructure one.
+ */
+export async function crearFilaTasaItbisEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  valor: string,
+  vigenciaInicio: Date,
+): Promise<{ id: number }> {
+  return tx.configuracionEmpresa.create({
+    data: {
+      empresaId,
+      clave: CLAVE_TASA_ITBIS,
+      valor,
+      vigenciaInicio,
+      vigenciaFin: VIGENCIA_FIN_LEJANO,
+      activa: true,
+    },
+    select: { id: true },
+  });
+}
+
 export type FilaMargenGlobalConfig = Prisma.ConfiguracionEmpresaGetPayload<{
   select: {
     id: true;
@@ -225,14 +296,25 @@ export async function leerMargenGlobalConfigEnTx(
  * a writer with a later `ahora` just committed (a read bounded by the
  * caller's earlier `ahora` would miss it and open a second active row).
  * A set keeps the closed row `activa`, but a newer row always exists then, so
- * the newest active row is the one in force.
+ * the newest active row is the one in force. After a CLEAR that newer row is
+ * inactive and the older closed rows are still `activa`: a row whose window
+ * already ended at `ahora` is closed history, never "the current margin", so
+ * it is ignored (otherwise set -> change -> clear -> set sees the stale row and
+ * fails the version check forever). A row closed LATER than `ahora` (another
+ * writer committed with a later instant) still counts: its successor is newer.
  */
 export async function leerMargenGlobalVigenteParaEscrituraEnTx(
   tx: PrismaTx,
   empresaId: number,
+  ahora: Date = new Date(),
 ): Promise<FilaMargenGlobalConfig | null> {
   return tx.configuracionEmpresa.findFirst({
-    where: { empresaId, clave: CLAVE_MARGEN_GLOBAL, activa: true },
+    where: {
+      empresaId,
+      clave: CLAVE_MARGEN_GLOBAL,
+      activa: true,
+      vigenciaFin: { gt: ahora },
+    },
     orderBy: { vigenciaInicio: "desc" },
     select: {
       id: true,
