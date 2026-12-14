@@ -141,13 +141,18 @@ export async function aplicarCambioUsuarioEnTx(
   return { aplicado: true, version: versionEsperada + 1 };
 }
 
-/** Replace the user's role set (set semantics, S4): deleteMany + createMany in the same tx. */
+/** Replace the user's role set (set semantics, S4): deleteMany + createMany in the same tx.
+ * `USUARIO_ROL` has no `empresaId` column, so the tenant pin narrows through the owning
+ * `USUARIO` relation (AGENTS.md defense in depth). */
 export async function reemplazarRolesEnTx(
   tx: PrismaTx,
   usuarioId: number,
   rolIds: readonly number[],
+  empresaId: number,
 ): Promise<void> {
-  await tx.usuarioRol.deleteMany({ where: { usuarioId } });
+  await tx.usuarioRol.deleteMany({
+    where: { usuarioId, usuario: { empresaId } },
+  });
   await tx.usuarioRol.createMany({
     data: rolIds.map((rolId) => ({ usuarioId, rolId })),
   });

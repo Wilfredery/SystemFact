@@ -76,7 +76,7 @@ export async function filas607EnTx(
         f."total"::numeric(12,2)::text                                 AS "totalBruto",
         COALESCE(pg."cobros", 0)::numeric(12,2)::text                  AS "cobrosEfectivo"
       FROM "FACTURA" f
-      JOIN "CLIENTE" c ON c."id" = f."clienteId"
+      JOIN "CLIENTE" c ON c."id" = f."clienteId" AND c."empresaId" = ${e}
       LEFT JOIN (
         SELECT "facturaId", SUM("monto") AS "cobros"
         FROM "PAGO"
@@ -106,8 +106,8 @@ export async function filas607EnTx(
         (-(nc."monto" + nc."itbis"))::numeric(12,2)::text,
         0::numeric(12,2)::text
       FROM "NOTA_CREDITO" nc
-      JOIN "FACTURA" fo ON fo."id" = nc."facturaOriginalId"
-      JOIN "CLIENTE" c ON c."id" = nc."clienteId"
+      JOIN "FACTURA" fo ON fo."id" = nc."facturaOriginalId" AND fo."empresaId" = ${e}
+      JOIN "CLIENTE" c ON c."id" = nc."clienteId" AND c."empresaId" = ${e}
       WHERE nc."empresaId" = ${e}
         AND nc."estado" = 'VIGENTE'
         AND (${desde}::timestamptz IS NULL OR nc."fechaEmision" >= ${desde})
@@ -128,8 +128,8 @@ export async function filas607EnTx(
         (nd."monto" + nd."itbis")::numeric(12,2)::text,
         0::numeric(12,2)::text
       FROM "NOTA_DEBITO" nd
-      JOIN "FACTURA" fo ON fo."id" = nd."facturaOriginalId"
-      JOIN "CLIENTE" c ON c."id" = nd."clienteId"
+      JOIN "FACTURA" fo ON fo."id" = nd."facturaOriginalId" AND fo."empresaId" = ${e}
+      JOIN "CLIENTE" c ON c."id" = nd."clienteId" AND c."empresaId" = ${e}
       WHERE nd."empresaId" = ${e}
         AND nd."estado" = 'VIGENTE'
         AND (${desde}::timestamptz IS NULL OR nd."fechaEmision" >= ${desde})

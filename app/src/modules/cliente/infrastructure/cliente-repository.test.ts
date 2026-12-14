@@ -21,6 +21,7 @@ import { ANONIMIZADO_CAMPO } from "../domain/anonimizacion";
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import * as widenSucursal from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 
 // The generated Prisma client is ESM-only; tests replace it with the minimal
 // runtime surface the repository actually touches (proveedor precedent).
@@ -660,5 +661,83 @@ describe("W2-2: the client data export reads company-wide (L8), read-only", () =
     const eventos: string[] = [];
     await auditoriaParaExportarEnEmpresa(txExportGrabador(eventos, ""), 4, 9, 6);
     expect(eventos).toEqual(["auditoria"]);
+  });
+});
+
+describe("export read ctx derives the REAL esAdmin from the session user's roles", () => {
+  function txSesion(opciones: {
+    readonly sucursal: string | null;
+    readonly usuario: string | null;
+    readonly roles: readonly string[] | null;
+  }): { tx: PrismaTx; findFirst: jest.Mock } {
+    const findFirst = jest.fn().mockResolvedValue(
+      opciones.roles === null
+        ? null
+        : { roles: opciones.roles.map((nombre) => ({ rol: { nombre } })) },
+    );
+    const tx = {
+      usuario: { findFirst },
+      venta: { findMany: jest.fn().mockResolvedValue([]) },
+      factura: { findMany: jest.fn().mockResolvedValue([]) },
+      notaCredito: { findMany: jest.fn().mockResolvedValue([]) },
+      notaDebito: { findMany: jest.fn().mockResolvedValue([]) },
+      movimientoAuditoria: { findMany: jest.fn().mockResolvedValue([]) },
+      $queryRaw: jest.fn().mockResolvedValue([
+        { sucursal: opciones.sucursal, usuario: opciones.usuario },
+      ]),
+      $executeRaw: jest.fn().mockResolvedValue(1),
+    } as unknown as PrismaTx;
+    return { tx, findFirst };
+  }
+
+  async function capturarCtx(
+    tx: PrismaTx,
+    ejecutar: (tx: PrismaTx) => Promise<unknown>,
+  ): Promise<TenantCtx> {
+    let capturado: TenantCtx | null = null;
+    const espia = jest
+      .spyOn(widenSucursal, "conSucursalAmpliadaEnTx")
+      .mockImplementation(async (_tx, ctx, lectura) => {
+        capturado = ctx;
+        return lectura(_tx);
+      });
+    try {
+      await ejecutar(tx);
+    } finally {
+      espia.mockRestore();
+    }
+    if (capturado === null) throw new Error("widen no fue invocado");
+    return capturado;
+  }
+
+  it("non-admin session user => esAdmin false in the widen ctx", async () => {
+    const { tx, findFirst } = txSesion({
+      sucursal: "3",
+      usuario: "8",
+      roles: ["Operador"],
+    });
+    const ctxLeido = await capturarCtx(tx, (t) => auditoriaParaExportarEnEmpresa(t, 4, 9, 6));
+    expect(ctxLeido).toEqual({ empresaId: 4, sucursalId: 3, usuarioId: 8, esAdmin: false });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { id: 8, empresaId: 4 },
+      select: { roles: { select: { rol: { select: { nombre: true } } } } },
+    });
+  });
+
+  it("admin session user => esAdmin true in the widen ctx", async () => {
+    const { tx } = txSesion({
+      sucursal: "3",
+      usuario: "8",
+      roles: ["Operador", "Administrador"],
+    });
+    const ctxLeido = await capturarCtx(tx, (t) => documentosParaExportarEnEmpresa(t, 4, 9, 11));
+    expect(ctxLeido.esAdmin).toBe(true);
+    expect(ctxLeido.usuarioId).toBe(8);
+  });
+
+  it("unknown/foreign session user => esAdmin false (deny)", async () => {
+    const { tx } = txSesion({ sucursal: "3", usuario: "8", roles: null });
+    const ctxLeido = await capturarCtx(tx, (t) => auditoriaParaExportarEnEmpresa(t, 4, 9, 6));
+    expect(ctxLeido.esAdmin).toBe(false);
   });
 });

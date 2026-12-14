@@ -107,7 +107,7 @@ export async function topVendedoresEnTx(
       SUM(d."subtotalLinea")::numeric(12, 2)::text                   AS "monto"
     FROM "DETALLE_VENTA" d
     JOIN "VENTA" v   ON v."id" = d."ventaId"
-    JOIN "PRODUCTO" p ON p."id" = d."productoId"
+    JOIN "PRODUCTO" p ON p."id" = d."productoId" AND p."empresaId" = ${ctx.empresaId}
     WHERE v."empresaId" = ${ctx.empresaId}
       AND v."estado" = 'CONFIRMADA'
       AND (${desde}::timestamptz IS NULL OR v."fecha" >= ${desde})
