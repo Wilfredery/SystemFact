@@ -1,3 +1,9 @@
+## [0.73.10](https://github.com/Wilfredery/SystemFact/compare/v0.73.9...v0.73.10) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** tres refuerzos de la auditoría: reemplazar los roles de un usuario ahora elimina únicamente filas ligadas a usuarios de su propia empresa (el borrado antes no fijaba la empresa); las lecturas del registro fiscal 607 y del producto más vendido del tablero fijan ahora la empresa en sus uniones con FACTURA, CLIENTE y PRODUCTO; y la exportación de datos de un cliente deriva el indicador de administrador de los roles reales del usuario en la base de datos en vez de darlo por cierto.
+
 ## [0.73.9](https://github.com/Wilfredery/SystemFact/compare/v0.73.8...v0.73.9) (2026-12-14)
 
 ### Bug Fixes

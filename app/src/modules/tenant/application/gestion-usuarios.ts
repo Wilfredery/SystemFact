@@ -189,6 +189,7 @@ export async function cambiarRolesUsuario(
     tx,
     objetivo.id,
     catalogo.map((rol) => rol.id),
+    ctx.empresaId,
   );
   await registrarAuditUsuarioEnTx(
     tx,

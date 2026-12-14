@@ -106,7 +106,7 @@ describe("cambiarRolesUsuario", () => {
     expect(m.bloquear).toHaveBeenCalledWith(tx, ctx, 20, GRUPO);
     expect(m.bloquear.mock.invocationCallOrder[0]).toBeLessThan(m.leer.mock.invocationCallOrder[0]);
     expect(m.aplicar).toHaveBeenCalledWith(tx, 1, 20, 3, {});
-    expect(m.reemplazar).toHaveBeenCalledWith(tx, 20, [1, 2]);
+    expect(m.reemplazar).toHaveBeenCalledWith(tx, 20, [1, 2], 1);
     expect(m.audit).toHaveBeenCalledTimes(1);
     expect(m.audit).toHaveBeenCalledWith(
       tx,
@@ -535,5 +535,35 @@ describe("moverUsuarioDeSucursal", () => {
     await expect(moverUsuarioDeSucursal(tx, ctx, input, GRUPO)).rejects.toThrow("db down");
     expect(m.activar).toHaveBeenCalledWith(tx, 5);
     expect(m.audit).not.toHaveBeenCalled();
+  });
+});
+
+describe("reemplazarRolesEnTx pins the deleteMany to the session empresaId", () => {
+  const { reemplazarRolesEnTx } = jest.requireActual<
+    typeof import("../infrastructure/usuario-gestion-repository")
+  >("../infrastructure/usuario-gestion-repository");
+
+  it("scopes the delete to the usuario of the given empresa (other empresas out of reach)", async () => {
+    const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
+    const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const txReal = {
+      usuarioRol: { deleteMany, createMany },
+    } as unknown as PrismaTx;
+
+    await reemplazarRolesEnTx(txReal, 20, [1, 2], 9);
+
+    expect(deleteMany).toHaveBeenCalledTimes(1);
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: { usuarioId: 20, usuario: { empresaId: 9 } },
+    });
+    expect(deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      createMany.mock.invocationCallOrder[0],
+    );
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        { usuarioId: 20, rolId: 1 },
+        { usuarioId: 20, rolId: 2 },
+      ],
+    });
   });
 });
