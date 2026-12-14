@@ -1,3 +1,11 @@
+## [0.73.5](https://github.com/Wilfredery/SystemFact/compare/v0.73.4...v0.73.5) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** the endpoint that receives browser security-violation reports (CSP) now counts its logging allowance once per violation instead of once per request, so a single request carrying many violations can no longer write many log lines for the price of one. A request that carries no valid violation no longer uses up any of the allowance. The answer to the browser does not change.
+* **ci:** the merge gate now treats a skipped required check as a failure (only the pull-request-only checks may be skipped outside a pull request), and the version-bump rule is now judged by the copy of the guard on the target branch, so a pull request can no longer weaken the rule that checks it. The guard itself now also requires a version bump when it changes.
+* **ci:** the production smoke and demo workflows now run only from master, and their browser configuration refuses any address other than the production site (or localhost for a local run), so a repository setting can no longer send production credentials elsewhere. A dead report-upload step was removed.
+
 ## [0.73.4](https://github.com/Wilfredery/SystemFact/compare/v0.73.3...v0.73.4) (2026-12-14)
 
 ### Bug Fixes

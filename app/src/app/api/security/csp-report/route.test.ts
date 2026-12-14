@@ -17,7 +17,13 @@
  */
 
 import { GET, POST } from "./route";
-import { CSP_VIOLATION_EVENT, MAX_REPORT_BYTES, MAX_LOGGED_REPORTS } from "@/lib/security/csp-report";
+import {
+  CSP_VIOLATION_EVENT,
+  LOG_WINDOW_MS,
+  MAX_LOGGED_REPORTS,
+  MAX_LOGS_PER_WINDOW,
+  MAX_REPORT_BYTES,
+} from "@/lib/security/csp-report";
 
 const ENDPOINT = "https://systemfact.vercel.app/api/security/csp-report";
 
@@ -50,13 +56,20 @@ function loggedLines(log: jest.SpyInstance): Record<string, unknown>[] {
 }
 
 let log: jest.SpyInstance;
+let now: jest.SpyInstance;
+// The log budget is module-level state shared by every test in this file: each test runs in its own
+// fresh window (the clock jumps two windows ahead) so no test inherits another one's spent tokens.
+let clock = 10_000_000;
 
 beforeEach(() => {
   log = jest.spyOn(console, "log").mockImplementation(() => undefined);
+  clock += 2 * LOG_WINDOW_MS;
+  now = jest.spyOn(Date, "now").mockReturnValue(clock);
 });
 
 afterEach(() => {
   log.mockRestore();
+  now.mockRestore();
 });
 
 describe("POST /api/security/csp-report — legacy application/csp-report", () => {
@@ -290,6 +303,58 @@ describe("POST /api/security/csp-report — hostile and broken input", () => {
     expect(log).not.toHaveBeenCalled();
     // The cap is enforced by cancelling the stream, never by buffering all of it.
     expect(pulled).toBeLessThan(64);
+  });
+});
+
+describe("POST /api/security/csp-report — log budget is charged per emitted report", () => {
+  function batchOf(count: number): string {
+    return JSON.stringify(
+      Array.from({ length: count }, (_, i) => ({
+        type: "csp-violation",
+        url: "https://systemfact.vercel.app/login",
+        body: { documentURL: "https://systemfact.vercel.app/login", lineNumber: i },
+      })),
+    );
+  }
+
+  it("charges one token per report of a batch, not one per request", async () => {
+    // 15 requests x 2 reports = the whole window budget. Charged per request, the 16th and 17th
+    // requests would still find tokens and log.
+    for (let i = 0; i < MAX_LOGS_PER_WINDOW / 2; i += 1) {
+      const res = await POST(post(batchOf(2), "application/reports+json"));
+      expect(res.status).toBe(204);
+    }
+    expect(log).toHaveBeenCalledTimes(MAX_LOGS_PER_WINDOW);
+
+    const res = await POST(post(batchOf(2), "application/reports+json"));
+
+    expect(res.status).toBe(204);
+    expect(await res.text()).toBe("");
+    expect(log).toHaveBeenCalledTimes(MAX_LOGS_PER_WINDOW);
+  });
+
+  it("logs only as many reports of a batch as the remaining budget covers", async () => {
+    for (let i = 0; i < MAX_LOGS_PER_WINDOW - 1; i += 1) {
+      await POST(post(JSON.stringify({ "csp-report": LEGACY }), "application/csp-report"));
+    }
+    log.mockClear();
+
+    const res = await POST(post(batchOf(5), "application/reports+json"));
+
+    expect(res.status).toBe(204);
+    expect(log).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not spend budget on bodies that emit no report", async () => {
+    for (let i = 0; i < MAX_LOGS_PER_WINDOW + 10; i += 1) {
+      const res = await POST(post("{not json", "application/csp-report"));
+      expect(res.status).toBe(204);
+    }
+    expect(log).not.toHaveBeenCalled();
+
+    await POST(post(JSON.stringify({ "csp-report": LEGACY }), "application/csp-report"));
+
+    expect(log).toHaveBeenCalledTimes(1);
   });
 });
 
