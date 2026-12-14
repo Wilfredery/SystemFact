@@ -118,7 +118,7 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     });
 
     const result = await withTenantTransaction(ctx, (tx) =>
-      consultarFacturaParaImpresion(tx, ctx, { facturaId }),
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, true),
     );
 
     expect(result.ok).toBe(true);
@@ -201,7 +201,7 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     });
 
     const result = await withTenantTransaction(ctx, (tx) =>
-      consultarFacturaParaImpresion(tx, ctx, { facturaId: foreign.id }),
+      consultarFacturaParaImpresion(tx, ctx, { facturaId: foreign.id }, true),
     );
 
     expect(result.ok).toBe(false);
@@ -224,12 +224,44 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     await db.venta.update({ where: { id: ventaId }, data: { estado: "CANCELADA" } });
 
     const result = await withTenantTransaction(ctx, (tx) =>
-      consultarFacturaParaImpresion(tx, ctx, { facturaId }),
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, true),
     );
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.estado).toBe("CANCELADA");
     expect(result.data.saldo).toBeNull();
+  });
+
+  // Audit PR-3 (S5): the balance is the money view, so a caller outside
+  // ROLES_COBROS prints the SAME VIGENTE invoice without it — the screen's
+  // documented null-saldo degrade (formaPago "—"), not a failed read.
+  it("a caller outside ROLES_COBROS reads a VIGENTE invoice with saldo null, and an authorized caller keeps the balance (S5)", async () => {
+    const db = getHarnessDb();
+    const catA = (await db.categoria.findFirst({ where: { empresaId: ctx.empresaId } }))!.id;
+    const prod = await crearProductoVenta({ empresaId: ctx.empresaId, categoriaId: catA, codigo: "FPS", precioVenta: "100.00", tasa: 18 });
+    await fijarStock(ctx.sucursalId, prod.id, "5.000");
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const { facturaId } = await venderYConfirmar(prod.id, "1");
+
+    const restringido = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, false),
+    );
+
+    expect(restringido.ok).toBe(true);
+    if (!restringido.ok) return;
+    expect(restringido.data.estado).toBe("VIGENTE");
+    expect(restringido.data.saldo).toBeNull();
+    // The rest of the document still prints from persisted data.
+    expect(restringido.data.total).toBeTruthy();
+    expect(restringido.data.lineas).toHaveLength(1);
+
+    const autorizado = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, true),
+    );
+
+    expect(autorizado.ok).toBe(true);
+    if (!autorizado.ok) return;
+    expect(autorizado.data.saldo).not.toBeNull();
   });
 });

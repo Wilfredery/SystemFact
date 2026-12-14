@@ -577,6 +577,35 @@ describe("consultarProductosAction", () => {
     expect(withTenantTransaction).toHaveBeenCalled();
   });
 
+  // Audit PR-3 (S4): the listing carries the product's own margin, so the action
+  // must decide the margin flag ONCE per request from the manage group (never per
+  // row) and hand it to the use case. A view-only caller gets `false`.
+  it("S4: hands the ROLES_GESTION_PRODUCTOS projection flag to the use case once per request", async () => {
+    mockSupabase();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // ROLES_VER_PRODUCTOS
+      .mockResolvedValueOnce(false); // ROLES_GESTION_PRODUCTOS
+    (leerTasasItbisEnTx as jest.Mock).mockResolvedValue(["18", "16", "0"]);
+    (consultarProductos as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: { ...CONSULTA_VACIA, items: [{ id: 7 }, { id: 8 }] },
+    });
+
+    await consultarProductosAction({ page: 1, limit: 25 });
+
+    expect(tieneRolPermitidoEnTx).toHaveBeenNthCalledWith(1, expect.anything(), 1, 1, ROLES_VER_PRODUCTOS);
+    expect(tieneRolPermitidoEnTx).toHaveBeenNthCalledWith(2, expect.anything(), 1, 1, ROLES_GESTION_PRODUCTOS);
+    // ONE lookup for the whole page, never one per row (2 rows, 2 calls total).
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+    expect(consultarProductos).toHaveBeenCalledWith(
+      expect.anything(),
+      mockCtx,
+      expect.anything(),
+      ["18", "16", "0"],
+      false,
+    );
+  });
+
   it("S1: an invalid query returns VALIDATION_ERROR without delegating", async () => {
     const result = await consultarProductosAction({ page: 1, limit: 101 });
 
@@ -996,7 +1025,7 @@ describe("read actions: rate list from the database (S4, S15)", () => {
     const result = await consultarProductosAction({ page: 1, limit: 25 });
 
     expect(leerTasasItbisEnTx).toHaveBeenCalledWith(expect.anything(), mockCtx.empresaId, expect.any(Date));
-    expect(consultarProductos).toHaveBeenCalledWith(expect.anything(), mockCtx, expect.anything(), TASAS);
+    expect(consultarProductos).toHaveBeenCalledWith(expect.anything(), mockCtx, expect.anything(), TASAS, true);
     expect(result.ok && result.data.tasasItbis).toEqual(TASAS);
   });
 
