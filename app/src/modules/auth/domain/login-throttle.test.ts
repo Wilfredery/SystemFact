@@ -1,9 +1,13 @@
 import {
   ESPERA_BASE_MS,
   ESPERA_MAXIMA_MS,
+  POLITICA_PAR,
+  POLITICA_USUARIO,
   UMBRAL_INTENTOS,
   VENTANA_INTENTOS_MS,
+  esperaParaIntentos,
   evaluarThrottle,
+  evaluarThrottleUsuario,
   normalizarClaveUsuario,
   normalizarIp,
 } from "./login-throttle";
@@ -175,5 +179,108 @@ describe("normalizarIp — x-forwarded-for is attacker-controlled text", () => {
   it("never returns more than the column can hold", () => {
     const enorme = "9".repeat(500);
     expect(normalizarIp(enorme).length).toBeLessThanOrEqual(45);
+  });
+});
+
+describe("policy objects — both curves pinned (R6)", () => {
+  it("pins the pair policy to the historical constants", () => {
+    expect(POLITICA_PAR).toEqual({ umbral: 5, esperaBaseMs: 30_000, esperaMaximaMs: 900_000 });
+    expect(POLITICA_PAR.umbral).toBe(UMBRAL_INTENTOS);
+    expect(POLITICA_PAR.esperaBaseMs).toBe(ESPERA_BASE_MS);
+    expect(POLITICA_PAR.esperaMaximaMs).toBe(ESPERA_MAXIMA_MS);
+  });
+
+  it("pins the username policy", () => {
+    expect(POLITICA_USUARIO).toEqual({ umbral: 20, esperaBaseMs: 60_000, esperaMaximaMs: 300_000 });
+  });
+
+  it("esperaParaIntentos defaults to the pair curve and takes a policy", () => {
+    expect(esperaParaIntentos(4)).toBe(0);
+    expect(esperaParaIntentos(5)).toBe(30_000);
+    expect(esperaParaIntentos(6)).toBe(60_000);
+    expect(esperaParaIntentos(5, POLITICA_PAR)).toBe(30_000);
+    expect(esperaParaIntentos(500)).toBe(900_000);
+
+    expect(esperaParaIntentos(19, POLITICA_USUARIO)).toBe(0);
+    expect(esperaParaIntentos(20, POLITICA_USUARIO)).toBe(60_000);
+    expect(esperaParaIntentos(21, POLITICA_USUARIO)).toBe(120_000);
+    expect(esperaParaIntentos(22, POLITICA_USUARIO)).toBe(240_000);
+    expect(esperaParaIntentos(23, POLITICA_USUARIO)).toBe(300_000);
+    expect(esperaParaIntentos(500, POLITICA_USUARIO)).toBe(300_000);
+  });
+});
+
+describe("evaluarThrottleUsuario — the username-only ceiling", () => {
+  const ahora = 1_800_000_000_000;
+  const falloresHace = (cantidad: number, paso = 1_000) =>
+    Array.from({ length: cantidad }, (_, i) => ahora - i * paso);
+
+  it("allows below the ceiling", () => {
+    expect(evaluarThrottleUsuario(falloresHace(19), ahora)).toEqual({
+      bloqueado: false,
+      intentosFallidos: 19,
+    });
+  });
+
+  it("refuses at the threshold with the base delay", () => {
+    expect(evaluarThrottleUsuario(falloresHace(20), ahora)).toEqual({
+      bloqueado: true,
+      intentosFallidos: 20,
+      esperarMs: 60_000,
+    });
+  });
+
+  it("doubles per extra failure and caps at five minutes", () => {
+    expect(evaluarThrottleUsuario(falloresHace(21), ahora)).toMatchObject({ esperarMs: 120_000 });
+    expect(evaluarThrottleUsuario(falloresHace(22), ahora)).toMatchObject({ esperarMs: 240_000 });
+    expect(evaluarThrottleUsuario(falloresHace(40), ahora)).toMatchObject({ esperarMs: 300_000 });
+  });
+
+  it("expires by elapsed time since the newest failure, not by count", () => {
+    const viejos = falloresHace(20).map((t) => t - 61_000);
+    expect(evaluarThrottleUsuario(viejos, ahora)).toEqual({ bloqueado: false, intentosFallidos: 20 });
+
+    const aun = falloresHace(20).map((t) => t - 30_000);
+    expect(evaluarThrottleUsuario(aun, ahora)).toEqual({
+      bloqueado: true,
+      intentosFallidos: 20,
+      esperarMs: 30_000,
+    });
+  });
+
+  it("ignores failures outside the 15 minute window", () => {
+    const fuera = Array.from({ length: 30 }, () => ahora - VENTANA_INTENTOS_MS - 1);
+    expect(evaluarThrottleUsuario(fuera, ahora)).toEqual({ bloqueado: false, intentosFallidos: 0 });
+  });
+
+  it("evaluarThrottle with the default policy is the pair policy", () => {
+    const cinco = falloresHace(5);
+    expect(evaluarThrottle(cinco, ahora)).toEqual(evaluarThrottle(cinco, ahora, POLITICA_PAR));
+    expect(evaluarThrottle(cinco, ahora, POLITICA_USUARIO)).toEqual({
+      bloqueado: false,
+      intentosFallidos: 5,
+    });
+  });
+});
+
+describe("normalizarClaveUsuario — non-ASCII names share one bucket (R5)", () => {
+  it("keeps ASCII behavior: trim and lower-case", () => {
+    expect(normalizarClaveUsuario("  Admin ")).toBe("admin");
+    expect(normalizarClaveUsuario("Ana.Perez_9")).toBe("ana.perez_9");
+  });
+
+  it.each([
+    ["Kelvin sign U+212A", "\u212Aevin"],
+    ["dotted capital I U+0130", "adm\u0130n"],
+    ["no-break space inside", "ad\u00A0min"],
+    ["zero-width space inside", "ad\u200Bmin"],
+    ["fullwidth letters", "\uFF41\uFF44\uFF4D\uFF49\uFF4E"],
+  ])("%s lands in the constant bucket", (_nombre, entrada) => {
+    expect(normalizarClaveUsuario(entrada)).toBe("~no-ascii");
+  });
+
+  it("never collapses a non-ASCII spelling onto a real ASCII account key", () => {
+    expect(normalizarClaveUsuario("\u212Aevin")).not.toBe(normalizarClaveUsuario("kevin"));
+    expect(normalizarClaveUsuario("adm\u0130n")).not.toBe(normalizarClaveUsuario("admin"));
   });
 });

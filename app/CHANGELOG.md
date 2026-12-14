@@ -1,3 +1,9 @@
+## [0.73.6](https://github.com/Wilfredery/SystemFact/compare/v0.73.5...v0.73.6) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** guessing the password of one username from many different addresses is now slowed down. After 20 failed attempts on the same username within 15 minutes (from any address), further attempts are delayed for a while (1 minute, doubling up to 5 minutes), and the delay lifts by itself; it is never a permanent lock. The existing limit per address and username is unchanged. Usernames written with non-standard characters now share one counter. This adds a database index for the new check.
+
 ## [0.73.5](https://github.com/Wilfredery/SystemFact/compare/v0.73.4...v0.73.5) (2026-12-14)
 
 ### Bug Fixes
