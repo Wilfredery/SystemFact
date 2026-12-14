@@ -18,6 +18,8 @@ import { anonimizarCliente } from "../application/anonimizar-cliente";
 import { reactivarCliente } from "../application/reactivar-cliente";
 import { tieneRolPermitidoEnTx } from "../infrastructure/cliente-repository";
 import { messageFor, NO_AUTORIZADO, SESION_INVALIDA, VALIDATION_ERROR } from "../domain/errors";
+import type { Cliente } from "../domain/cliente";
+import { toDto } from "./shared";
 
 jest.mock("@/lib/supabase/client", () => ({ createClient: jest.fn() }));
 jest.mock("@/modules/tenant/infrastructure/tenant-runtime", () => ({
@@ -176,8 +178,12 @@ describe("actualizarClienteAction", () => {
     });
     const result = await actualizarClienteAction({ id: 5, version: 2, nombre: "Nuevo" });
     expect(result.ok).toBe(true);
-    // Only ONE role check (CRUD): no credit fields carried.
-    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(1);
+    // TWO role checks (re-pinned from 1, JD-A-004): the CRUD gate, then the
+    // UNCONDITIONAL ROLES_GESTION_CREDITO projection flag that decides whether
+    // the returned DTO may carry credit terms. The second call is a projection
+    // read, NOT a gate — no credit field was carried, so the credit GATE that
+    // can refuse an edit never ran.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
   });
 
   it("credit-field edit by a non-admin → NO_AUTORIZADO, use case NOT called", async () => {
@@ -207,6 +213,12 @@ describe("actualizarClienteAction", () => {
     });
     expect(result.ok).toBe(true);
     expect(actualizarCliente).toHaveBeenCalled();
+    // Manage gate + credit gate + the projection flag for toDto (JD-A-004).
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(3);
+    if (!result.ok) throw new Error("expected ok");
+    // Authorized shape: the projection flag is true, so the terms are present.
+    expect(result.data.limiteCredito).toBe("0.00");
+    expect(result.data.plazoCreditoDias).toBe(30);
   });
 
   it.each([
@@ -237,6 +249,31 @@ describe("obtenerClienteAction", () => {
     const result = await obtenerClienteAction({ id: 4 });
     expect(result.ok === true && result.data.id).toBe(4);
   });
+
+  it("S1 restricted role: both credit terms are null and creditoHabilitado is still returned", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // view gate
+      .mockResolvedValueOnce(false); // ROLES_GESTION_CREDITO projection flag
+    (obtenerCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+    });
+
+    const result = await obtenerClienteAction({ id: 4 });
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data.limiteCredito).toBeNull();
+    expect(result.data.plazoCreditoDias).toBeNull();
+    expect(result.data.creditoHabilitado).toBe(true);
+    // One gate + one flag query on the same transaction, never a per-read reuse
+    // of the other action's `puedeVerCredito` boolean.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("listarClientesAction", () => {
@@ -252,7 +289,46 @@ describe("listarClientesAction", () => {
       ok: true, data: { items: [makeCliente()], total: 1, page: 1 },
     });
     const result = await listarClientesAction({ page: 1, limit: 25 });
+    // Administrador shape: the ROLES_GESTION_CREDITO flag is true for the
+    // mocked caller, so the credit terms cross the boundary unchanged.
     expect(result.ok === true && result.data.items[0].limiteCredito).toBe("0.00");
+  });
+
+  it("S1 restricted role: BOTH credit terms are null, creditoHabilitado still present, ONE flag query for N rows", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // view gate (Operador/Despachador)
+      .mockResolvedValueOnce(false); // ROLES_GESTION_CREDITO projection flag
+    (listarClientes as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: {
+        items: [
+          makeCliente({
+            creditoHabilitado: true,
+            limiteCredito: new Decimal("20000.00"),
+            plazoCreditoDias: 15,
+          }),
+          makeCliente({ id: 6, nombre: "Bar Doña Tatica" }),
+        ],
+        total: 2,
+        page: 1,
+      },
+    });
+
+    const result = await listarClientesAction({ page: 1, limit: 25 });
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data.items).toHaveLength(2);
+    for (const row of result.data.items) {
+      // No term anywhere in the payload — not `undefined`, and never a value.
+      expect(row.limiteCredito).toBeNull();
+      expect(row.plazoCreditoDias).toBeNull();
+      // Owner decision: the yes/no flag stays visible to sales roles.
+      expect(typeof row.creditoHabilitado).toBe("boolean");
+    }
+    expect(result.data.items[0].creditoHabilitado).toBe(true);
+    // Computed ONCE per request (view gate + flag), never once per row (2 rows).
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
   });
 
   // F2 slice B task 2.3 (R-V27, DTO contract test ONLY — zero production change;
@@ -366,6 +442,8 @@ describe("reactivarClienteAction (PR4 V2-4/V2-9)", () => {
       limiteCredito: "0.00",
     });
     expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(expect.anything(), 1, 1, ["Administrador"]);
+    // Admin gate + the projection flag for toDto (JD-A-004).
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
     expect(reactivarCliente).toHaveBeenCalledWith(expect.anything(), mockCtx, { id: 9, version: 5 });
     expect((withTenantTransaction as jest.Mock).mock.calls[0][2]).toEqual({ suscripcion: "verificar" });
   });
@@ -375,6 +453,8 @@ describe("reactivarClienteAction (PR4 V2-4/V2-9)", () => {
     const result = await reactivarClienteAction({ id: 9, version: 5 });
     expect(result.ok === false && result.error.code).toBe(NO_AUTORIZADO);
     expect(reactivarCliente).not.toHaveBeenCalled();
+    // A refused write returns before the projection flag: it costs nothing.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(1);
   });
   it("no session → SESION_INVALIDA, no transaction", async () => {
     (getCurrentTenantContext as jest.Mock).mockResolvedValue(null);
@@ -476,14 +556,48 @@ describe("Cliente role seam (Clientes screen S3)", () => {
     );
   });
 
-  it("a plain creation by an admin needs no extra credit gate", async () => {
+  it("a credit-bearing creation by an admin keeps the terms and pays the third (projection) query", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
+    (crearCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+    });
+
+    const result = await crearClienteAction({
+      ...crearInput,
+      creditoHabilitado: true,
+      limiteCredito: "20000.00",
+      plazoCreditoDias: 15,
+    });
+
+    if (!result.ok) throw new Error("expected ok");
+    // Authorized shape unchanged (PRESERVE): the projection flag is true here, so
+    // the terms cross exactly as they did before this change.
+    expect(result.data.limiteCredito).toBe("20000.00");
+    expect(result.data.plazoCreditoDias).toBe(15);
+    expect(result.data.creditoHabilitado).toBe(true);
+    // manage gate + credit gate + the projection flag for toDto (JD-A-004).
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(3);
+  });
+
+  it("a plain creation by an admin runs no extra credit GATE, only the projection flag", async () => {
     mockSession();
     (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (crearCliente as jest.Mock).mockResolvedValue({ ok: true, data: makeCliente() });
 
     await crearClienteAction(crearInput);
 
-    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(1);
+    // TWO calls (re-pinned from 1, JD-A-004): the manage gate, then the
+    // UNCONDITIONAL ROLES_GESTION_CREDITO projection flag for toDto. The intent
+    // survives — a plain creation still runs no credit-gate authorization that
+    // can refuse it; the second call is a projection read. Pinning 1 again would
+    // mean the response DTO was built from a hardcoded flag.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -519,5 +633,134 @@ describe("obtenerPermisosClienteAction", () => {
 
     expect(result.ok === false && result.error.code).toBe(SESION_INVALIDA);
     expect(tieneRolPermitidoEnTx).not.toHaveBeenCalled();
+  });
+});
+
+// S1 (audit PR-3, JD-A-001) — `toDto(c, verCredito)`: the credit TERMS are
+// Administrador-only in the response projection, while the yes/no flag and the
+// classification stay visible to every view role (owner decisions 2026-12-13).
+// `verCredito` is a REQUIRED parameter with no default, so no call site can
+// silently fall back to "visible".
+describe("toDto credit projection (S1)", () => {
+  function clienteReal(overrides: Record<string, unknown> = {}): Cliente {
+    return makeCliente(overrides) as unknown as Cliente;
+  }
+
+  it("verCredito=false nulls BOTH credit terms and keeps creditoHabilitado/tipoCliente", () => {
+    const dto = toDto(
+      clienteReal({
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+      false,
+    );
+
+    expect(dto.limiteCredito).toBeNull();
+    expect(dto.plazoCreditoDias).toBeNull();
+    // Owner decision: sales roles keep the yes/no flag (and the type, which the
+    // POS derives the sale form from).
+    expect(dto.creditoHabilitado).toBe(true);
+    expect(dto.tipoCliente).toBe("MAYORISTA");
+  });
+
+  it("verCredito=true keeps the authorized shape unchanged", () => {
+    const dto = toDto(
+      clienteReal({
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+      true,
+    );
+
+    // Decimal-string money, never a float (AGENTS.md).
+    expect(dto.limiteCredito).toBe("20000.00");
+    expect(dto.plazoCreditoDias).toBe(15);
+  });
+});
+
+// JD-A-004 — the write path built a ClienteDto too. Each write action decides
+// the projection from ROLES_GESTION_CREDITO inside its own transaction, AFTER
+// its gates, so a caller whose manage group ever widens (or a new admin-ish
+// role reaching reactivar's ROLES_ADMIN_ONLY gate) cannot receive credit terms
+// just because the write succeeded. Fail closed: the flag is read, never assumed.
+describe("write-path credit projection wiring (JD-A-004)", () => {
+  it("crear: a false projection flag returns no credit terms but still reports creditoHabilitado", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // manage gate
+      .mockResolvedValueOnce(false); // ROLES_GESTION_CREDITO projection flag
+    (crearCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+    });
+
+    const result = await crearClienteAction(crearInput);
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data.limiteCredito).toBeNull();
+    expect(result.data.plazoCreditoDias).toBeNull();
+    expect(result.data.creditoHabilitado).toBe(true);
+    // The decision came from the role group, not a literal `true`: exactly one
+    // flag read beyond the manage gate.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+    expect(tieneRolPermitidoEnTx).toHaveBeenLastCalledWith(
+      expect.anything(), 1, 1, ["Administrador"],
+    );
+  });
+
+  it("actualizar: a false projection flag returns no credit terms but still reports creditoHabilitado", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // manage gate
+      .mockResolvedValueOnce(false); // projection flag
+    (actualizarCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({
+        id: 5,
+        version: 3,
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+    });
+
+    const result = await actualizarClienteAction({ id: 5, version: 2, nombre: "Nuevo" });
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data.limiteCredito).toBeNull();
+    expect(result.data.plazoCreditoDias).toBeNull();
+    expect(result.data.creditoHabilitado).toBe(true);
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+  });
+
+  it("reactivar: a false projection flag returns no credit terms but still reports creditoHabilitado", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      .mockResolvedValueOnce(true) // ROLES_ADMIN_ONLY gate
+      .mockResolvedValueOnce(false); // projection flag
+    (reactivarCliente as jest.Mock).mockResolvedValue({
+      ok: true,
+      data: makeCliente({
+        id: 9,
+        version: 6,
+        creditoHabilitado: true,
+        limiteCredito: new Decimal("20000.00"),
+        plazoCreditoDias: 15,
+      }),
+    });
+
+    const result = await reactivarClienteAction({ id: 9, version: 5 });
+
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.data.limiteCredito).toBeNull();
+    expect(result.data.plazoCreditoDias).toBeNull();
+    expect(result.data.creditoHabilitado).toBe(true);
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
   });
 });

@@ -84,12 +84,24 @@ export async function crearClienteAction(
 
     const result = await crearCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
-    return ok(toDto(result.data));
+    // Projection flag for the response DTO (fail closed, JD-A-004): credit
+    // TERMS are Administrador-only on every successful write, including a plain
+    // creation that carries no credit field. It is deliberately NOT the credit
+    // GATE above (that one only runs when the payload carries credit and can
+    // refuse the write); this one only decides what the response may carry.
+    const verCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_CREDITO,
+    );
+    return ok(toDto(result.data, verCredito));
   }, { suscripcion: "verificar" });
 }
 
 /**
- * Optimistic-lock edit. Ordinary fields require Admin+Operador; if the patch
+ * Optimistic-lock edit. Ordinary fields require Administrador
+ * (ROLES_GESTION_CLIENTES); if the patch
  * carries any credit-bearing field (`creditoHabilitado`, `limiteCredito`,
  * `plazoCreditoDias`, `tipoCliente`) the SAME command additionally requires
  * Administrador, checked server-side inside the transaction (design "Credit
@@ -134,7 +146,16 @@ export async function actualizarClienteAction(
 
     const result = await actualizarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
-    return ok(toDto(result.data));
+    // Projection flag for the response DTO (fail closed, JD-A-004): evaluated on
+    // EVERY successful edit, including an ordinary-field edit that carries no
+    // credit field and therefore never reached the credit gate above.
+    const verCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_CREDITO,
+    );
+    return ok(toDto(result.data, verCredito));
   }, { suscripcion: "verificar" });
 }
 
@@ -200,7 +221,17 @@ export async function reactivarClienteAction(
 
     const result = await reactivarCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
-    return ok(toDto(result.data));
+    // Projection flag for the response DTO (fail closed, JD-A-004): this action
+    // is gated by ROLES_ADMIN_ONLY, a DIFFERENT group than ROLES_GESTION_CREDITO,
+    // so the flag must be read — a literal `true` here would re-open the leak the
+    // moment either group widens.
+    const verCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_CREDITO,
+    );
+    return ok(toDto(result.data, verCredito));
   }, { suscripcion: "verificar" });
 }
 

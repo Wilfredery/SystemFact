@@ -213,6 +213,24 @@ describe("ClientesScreen — list, filters and pagination (S1, S4)", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("JD-A-003: a row whose credit terms are null (restricted DTO shape) renders without crashing and shows no amount", () => {
+    montar({
+      inicial: {
+        ok: true,
+        data: salida({
+          items: [{ ...ACME, limiteCredito: null, plazoCreditoDias: null }],
+          total: 1,
+        }),
+      },
+    });
+
+    const fila = screen.getByTestId("cliente-fila-4");
+    // The render guard: formatearMonto never receives null (no "RD$ NaN", no
+    // throw) and the missing term degrades to the table's plain dash.
+    expect(within(fila).queryByText(/RD\$/)).toBeNull();
+    expect(within(fila).getByText("—")).toBeInTheDocument();
+  });
+
   it("S1: the status filter re-queries from page 1 with the chosen estado", async () => {
     montar();
     resolverListado(salida({ items: [JUAN], total: 1 }));

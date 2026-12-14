@@ -333,6 +333,18 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
     version: 1,
   };
 
+  // S1 restricted DTO shape (audit PR-3): a view role without
+  // ROLES_GESTION_CREDITO receives the profile with BOTH credit terms null while
+  // the yes/no flag and the classification stay. Nullable — not optional — is
+  // what makes this fixture expressible without weakening the authorized one.
+  const CLIENTE_SIN_TERMINOS: import("@/modules/cliente/http/shared").ClienteDto = {
+    ...CLIENTE_CREDITO,
+    id: 7,
+    nombre: "Café Restringido",
+    limiteCredito: null,
+    plazoCreditoDias: null,
+  };
+
   beforeEach(() => {
     mockListar.mockResolvedValue({ ok: true as const, data: { items: [], total: 0, page: 1, limit: 25 } });
     mockProductos.mockResolvedValue({ ok: true as const, data: { items: [PRODUCTO_18], total: 1, page: 1 } });
@@ -351,6 +363,24 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
     expect(screen.getByText("CREDITO")).toBeInTheDocument();
     expect(screen.getByText("Limite: RD$ 20,000.00")).toBeInTheDocument();
     expect(screen.getByText("Plazo: 15 días")).toBeInTheDocument();
+  });
+
+  it("S1/JD-A-003: a null-term profile renders the badge and NO Limite/Plazo rows", async () => {
+    mockClientes.mockResolvedValue({
+      ok: true as const,
+      data: { items: [CLIENTE_SIN_TERMINOS], total: 1, page: 1 },
+    });
+    await renderPos(false);
+    fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "7" } });
+
+    // The CREDITO badge always renders for a derived-credit client; the terms
+    // are simply absent — no "Limite: undefined", no "Plazo: null".
+    expect(screen.getByText("CREDITO")).toBeInTheDocument();
+    expect(screen.queryByText(/Limite:/)).toBeNull();
+    expect(screen.queryByText(/Plazo:/)).toBeNull();
+    // Neutral fallback: the bare word, never the false "Crédito · 0 días".
+    expect(screen.getByText("Crédito")).toBeInTheDocument();
+    expect(screen.queryByText(/Crédito ·/)).toBeNull();
   });
 
   it("derives the indicator: CF default, crédito for a CREDITO client, cash for MINORISTA", async () => {

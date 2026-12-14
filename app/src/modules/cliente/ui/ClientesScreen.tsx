@@ -372,7 +372,7 @@ export function ClientesScreen({
                         {c.creditoHabilitado ? "Sí" : "No"}
                       </td>
                       <td className={CLASE_TABLA_TD_R}>
-                        {formatearMonto(c.limiteCredito)}
+                        {c.limiteCredito !== null ? formatearMonto(c.limiteCredito) : "—"}
                       </td>
                       <td className={CLASE_TABLA_TD}>{c.plazoCreditoDias} días</td>
                     </>

@@ -39,9 +39,12 @@ interface ClienteOpcion {
   tipoCliente: string;
   esConsumidorFinal: boolean;
   creditoHabilitado: boolean;
-  /** Decimal-string money (DTO contract) — never parsed to number/float. */
-  limiteCredito: string;
-  plazoCreditoDias: number;
+  /** Decimal-string money (DTO contract) — never parsed to number/float.
+   *  Null when the caller lacks ROLES_GESTION_CREDITO (credit terms are
+   *  Administrador-only since audit PR-3). */
+  limiteCredito: string | null;
+  /** Null for the same reason as `limiteCredito`. */
+  plazoCreditoDias: number | null;
 }
 
 /** The selected client's credit facts, without identity. */
@@ -186,12 +189,19 @@ export function ClienteSelector({
             {registroAbierto ? "Close" : "New client"}
           </Button>
         </div>
-        {/* Derived-credit profile facts (D6, R-V19) — display only, no toggle. */}
+        {/* Derived-credit profile facts (D6, R-V19) — display only, no toggle.
+            Neutral fallback (JD-A-003): a view role without credit visibility
+            receives the terms as null, so each row renders ONLY when present —
+            never "Limite: undefined" nor "Plazo: null". */}
         {perfilSeleccionado !== null && esCredito && (
           <div className="mt-2 flex items-center gap-3 text-sm text-ink">
             <Badge variant="secondary">CREDITO</Badge>
-            <span>Limite: {formatearMonto(perfilSeleccionado.limiteCredito)}</span>
-            <span>Plazo: {perfilSeleccionado.plazoCreditoDias} días</span>
+            {perfilSeleccionado.limiteCredito !== null && (
+              <span>Limite: {formatearMonto(perfilSeleccionado.limiteCredito)}</span>
+            )}
+            {perfilSeleccionado.plazoCreditoDias !== null && (
+              <span>Plazo: {perfilSeleccionado.plazoCreditoDias} días</span>
+            )}
           </div>
         )}
         {perfilSeleccionado !== null && perfilSeleccionado.esConsumidorFinal && (
