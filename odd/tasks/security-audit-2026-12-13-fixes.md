@@ -51,9 +51,9 @@ RLS WITH CHECK on INVENTARIO/DETALLE_VENTA/DETALLE_NOTA_CREDITO/DETALLE_COMPRA/M
 Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtime uses systemfact_app so low); FORCE RLS missing only on _prisma_migrations and LOGIN_INTENTO (by design).
 
 ## Owner open items
-- Pending legal terms are not enforced by write Server Actions (documented limitation, auth/README.md:218-220): accept risk or add one shared check.
-- Admin of branch A can move a branch-B user then edit them (approved spec): fix misleading comment in tenant/http/shared.ts.
-- Supabase hosted: keep signups disabled; Vercel: confirm it overwrites client x-real-ip / x-forwarded-for.
+- RESOLVED 2026-12-14 (owner decision): pending legal terms not enforced by write Server Actions → **ACCEPT RISK** (documented limitation, auth/README.md:218-220); the login acceptance gate still applies; revisit before the first sale.
+- RESOLVED 2026-12-14 (PR-9): Admin of branch A can move a branch-B user then edit them (approved spec) — misleading comment in tenant/http/shared.ts corrected to "move first, then edit".
+- RESOLVED 2026-12-14: Supabase hosted signups stay disabled (standing). Vercel header overwrite **CONFIRMED** from the provider's official docs (vercel.com/docs/headers/request-headers): "we currently overwrite the `X-Forwarded-For` header and do not forward external IPs. This restriction is in place to prevent IP spoofing" — the edge replaces client-sent x-real-ip/x-forwarded-for, so the login throttle's IP source cannot be forged by the visitor.
 
 ## Deferred (owner): Paddle
 
