@@ -48,6 +48,17 @@ describe("LOGIN_INTENTO — policy shape", () => {
     }
   });
 
+  it("has the (nombreUsuarioNormalizado, creadoEn) index the username ceiling reads", async () => {
+    const [fila] = await prisma.$queryRawUnsafe<{ def: string }[]>(
+      `SELECT indexdef AS def
+         FROM pg_indexes
+        WHERE schemaname = 'public'
+          AND tablename = 'LOGIN_INTENTO'
+          AND indexname = 'LOGIN_INTENTO_nombreUsuarioNormalizado_creadoEn_idx'`,
+    );
+    expect(fila?.def).toContain('("nombreUsuarioNormalizado", "creadoEn")');
+  });
+
   it("grants no policy to anon or authenticated", async () => {
     // On the hosted project those roles exist and are the ones PostgREST uses; a policy that
     // named them would open the counter to the data API.
