@@ -52,6 +52,7 @@ jest.mock("@/modules/tenant/infrastructure/tenant-runtime", () => ({
   getCurrentTenantContext: jest.fn(),
 }));
 
+import type { TipoMovimiento } from "@/generated/prisma/client";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { crearVenta, cancelarVenta } from "@/modules/venta/application/venta-service";
@@ -189,7 +190,7 @@ function devolver(
 /** Before/after of the LAST movement of `tipo` on this branch row. */
 async function ultimoMovimiento(
   inventarioId: number,
-  tipoMovimiento: string,
+  tipoMovimiento: TipoMovimiento,
 ): Promise<{ cantidadMovida: string; cantidadAnterior: string; cantidadNueva: string }> {
   const row = await getHarnessDb().movimientoInventario.findFirst({
     where: { inventarioId, tipoMovimiento },
