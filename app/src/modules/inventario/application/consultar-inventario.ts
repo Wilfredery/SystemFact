@@ -42,8 +42,11 @@ export interface InventarioResumen {
   readonly totalProductos: number;
   readonly bajoStock: number;
   readonly agotados: number;
-  /** Decimal(12,2)-compatible string (money is never a float). */
-  readonly valorInventario: string;
+  /**
+   * Decimal(12,2)-compatible string (money is never a float), or `null` when the
+   * caller is not allowed to see the inventory value (role exposure, PR-3/S3).
+   */
+  readonly valorInventario: string | null;
 }
 
 export interface ConsultarInventarioOutput {
@@ -69,6 +72,12 @@ export async function consultarInventario(
   tx: PrismaTx,
   ctx: TenantCtx,
   query: ConsultarInventarioQuery,
+  /**
+   * Whether the response may carry the inventory value. Required (fail closed:
+   * an authorization flag never defaults open) and decided by the adapter from
+   * `ROLES_GESTION_INVENTARIO` inside the same transaction.
+   */
+  puedeVerValor: boolean,
 ): Promise<ConsultarInventarioResult> {
   if (query.limit < 1 || query.limit > 100) {
     return buildError(LIMITE_PAGINACION_INVALIDO);
@@ -92,8 +101,16 @@ export async function consultarInventario(
     estado: classifyStockKpi(row.cantidad, row.stockMinimo),
   }));
 
+  // Exposure rule (PR-3/S3): the money KPI is manage-group only. The summary query
+  // is shared with the three stock counters every role still receives, so the
+  // figure is withheld at this projection boundary instead of being dropped from
+  // the read (the repository query is a single statement over the same base).
+  const resumenVisible: InventarioResumen = puedeVerValor
+    ? resumen
+    : { ...resumen, valorInventario: null };
+
   return {
     ok: true,
-    data: { items, total, page, limit: query.limit, resumen, categorias },
+    data: { items, total, page, limit: query.limit, resumen: resumenVisible, categorias },
   };
 }

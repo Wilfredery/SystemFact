@@ -63,6 +63,7 @@ async function verInventario(
   rol: string,
   envUser: string,
   veAjustar: boolean,
+  verValor: boolean,
 ): Promise<void> {
   const nombreUsuario = requireEnv(envUser);
   requireEnv("E2E_PASSWORD");
@@ -76,18 +77,27 @@ async function verInventario(
 
   await expect(page.getByRole("heading", { name: "Inventario", exact: true })).toBeVisible();
 
-  // The four KPI cards.
+  // The three stock KPI cards are for every role; the money card is manage-group
+  // only (the server nulls `valorInventario` for everyone else).
   for (const [testid, etiqueta] of [
     ["total", "Total productos"],
     ["bajo", "Bajo stock"],
     ["agotados", "Agotados"],
-    ["valor", "Valor de inventario"],
   ] as const) {
     const tarjeta = page.getByTestId(`inventario-kpi-${testid}`);
     await expect(tarjeta).toBeVisible();
     await expect(tarjeta).toContainText(etiqueta);
   }
-  await expect(page.getByTestId("inventario-kpi-valor")).toContainText(/RD\$/);
+  if (verValor) {
+    const tarjetaValor = page.getByTestId("inventario-kpi-valor");
+    await expect(tarjetaValor).toBeVisible();
+    await expect(tarjetaValor).toContainText("Valor de inventario");
+    await expect(tarjetaValor).toContainText(/RD\$/);
+  } else {
+    // Content assertion, not a bare no-error pass: the card is absent.
+    await expect(page.getByTestId("inventario-kpi-valor")).toHaveCount(0);
+    await expect(page.getByText("Valor de inventario")).toHaveCount(0);
+  }
 
   // The seeded fixture product is listed, with its status badge.
   const filaProducto = page.locator(FILAS).filter({ hasText: E2E_PRODUCT });
@@ -142,14 +152,14 @@ async function verInventario(
 
 test.describe("/inventario consulta (inventario-consulta T4)", () => {
   test("Administrador sees the inventory list, KPIs, filters and the + Ajustar link", async ({ page }) => {
-    await verInventario(page, "Administrador", "E2E_USER", true);
+    await verInventario(page, "Administrador", "E2E_USER", true, true);
   });
 
   test("Operador sees the inventory list, KPIs and filters, without adjust controls", async ({ page }) => {
-    await verInventario(page, "Operador", "E2E_OPERADOR_USER", false);
+    await verInventario(page, "Operador", "E2E_OPERADOR_USER", false, false);
   });
 
   test("Despachador sees the inventory list, KPIs and filters, without adjust controls", async ({ page }) => {
-    await verInventario(page, "Despachador", "E2E_DESPACHADOR_USER", false);
+    await verInventario(page, "Despachador", "E2E_DESPACHADOR_USER", false, false);
   });
 });

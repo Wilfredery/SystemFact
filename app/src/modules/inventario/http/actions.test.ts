@@ -282,6 +282,49 @@ describe("consultarInventarioAction", () => {
       1,
       ROLES_VER_INVENTARIO,
     );
+    // S3: the money KPI visibility is decided by the manage group, in the same
+    // transaction and AFTER the view gate.
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledTimes(2);
+    expect(tieneRolPermitidoEnTx).toHaveBeenLastCalledWith(
+      expect.anything(),
+      1,
+      1,
+      ROLES_GESTION_INVENTARIO,
+    );
+    expect(consultarInventario).toHaveBeenCalledWith(
+      expect.anything(),
+      mockCtx,
+      expect.objectContaining({ page: 1, limit: 25 }),
+      true,
+    );
+  });
+
+  it("passes puedeVerValor=false for a caller outside the manage group", async () => {
+    mockSession();
+    (tieneRolPermitidoEnTx as jest.Mock)
+      // ROLES_VER_INVENTARIO admits Operador/Despachador …
+      .mockResolvedValueOnce(true)
+      // … but the value KPI is manage-group only.
+      .mockResolvedValueOnce(false);
+    const data = {
+      items: [],
+      total: 0,
+      page: 1,
+      limit: 25,
+      resumen: { totalProductos: 0, bajoStock: 0, agotados: 0, valorInventario: null },
+      categorias: [],
+    };
+    (consultarInventario as jest.Mock).mockResolvedValue({ ok: true, data });
+
+    const result = await consultarInventarioAction({ page: 1, limit: 25 });
+
+    expect(result).toEqual({ ok: true, data });
+    expect(consultarInventario).toHaveBeenCalledWith(
+      expect.anything(),
+      mockCtx,
+      expect.objectContaining({ page: 1, limit: 25 }),
+      false,
+    );
   });
 
   it("treats cleared filter fields as no filter", async () => {
@@ -297,7 +340,7 @@ describe("consultarInventarioAction", () => {
       busqueda: undefined,
       categoriaId: undefined,
       estado: undefined,
-    });
+    }, true);
   });
 
   it("rejects a category id beyond the database integer range with VALIDATION_ERROR", async () => {
