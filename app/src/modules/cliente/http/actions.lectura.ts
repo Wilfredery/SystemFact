@@ -53,9 +53,20 @@ export async function obtenerClienteAction(
       return error(NO_AUTORIZADO, "No tiene permisos para ver clientes");
     }
 
+    // Projection flag: the credit TERMS are Administrador-only. Computed inside
+    // THIS transaction (the screen's `obtenerPermisosClienteAction` opens its
+    // own, so reusing its boolean would be a cross-transaction read) and passed
+    // to `toDto`, which fails closed without it.
+    const verCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_CREDITO,
+    );
+
     const result = await obtenerCliente(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
-    return ok(toDto(result.data));
+    return ok(toDto(result.data, verCredito));
   }, { suscripcion: "omitir" });
 }
 
@@ -82,10 +93,19 @@ export async function listarClientesAction(
       return error(NO_AUTORIZADO, "No tiene permisos para listar clientes");
     }
 
+    // Same projection flag as the single read, decided ONCE per request — never
+    // inside the row mapping (a per-row membership query would be N lookups).
+    const verCredito = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_CREDITO,
+    );
+
     const result = await listarClientes(tx, ctx, parsed.data);
     if (!result.ok) return error(result.code, result.message);
     return ok({
-      items: result.data.items.map(toDto),
+      items: result.data.items.map((c) => toDto(c, verCredito)),
       total: result.data.total,
       page: result.data.page,
     });

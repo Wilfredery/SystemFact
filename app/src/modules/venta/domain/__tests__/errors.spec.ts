@@ -16,6 +16,7 @@ import {
   FACTURA_AUTOMATICA_FALTA,
   STOCK_INSUFICIENTE_BLOQUEO,
   STOCK_MAXIMO_EXCEDIDO,
+  CREDITO_RECHAZADO,
   FECHA_VENTA_FUTURA,
   FECHA_VENTA_RETROACTIVA_EXCEDIDA,
   type VentaErrorCode,
@@ -62,10 +63,23 @@ describe("venta error catalog — 5c confirm delta (R-V13 / R-V15)", () => {
     // Board 02 remediation: promoted from an ad-hoc PosScreen UI code into
     // the frozen catalog (discounted drafts are view/cancel only, ADR-018).
     EDICION_DESCUENTO_NO_DISPONIBLE: true,
+    // Audit PR-3 role exposure (S2b): the ONE neutral rejection a caller
+    // outside ROLES_COBROS receives instead of a specific credit-gate code.
+    CREDITO_RECHAZADO: true,
   };
 
-  it("carries exactly 29 stable codes (28 + the board-02 EDICION delta)", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(29);
+  it("carries exactly 30 stable codes (29 + the role-exposure CREDITO_RECHAZADO delta)", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(30);
+  });
+
+  it("exposes the restricted-role credit rejection with neutral, figure-free copy", () => {
+    expect(CREDITO_RECHAZADO).toBe("CREDITO_RECHAZADO");
+    expect(messageFor(CREDITO_RECHAZADO)).toBe(
+      "No se puede confirmar esta venta a crédito con su usuario; solicítelo a un administrador",
+    );
+    // Neutral by construction (JD risk 5): no figure and no mora/limit/
+    // not-enabled distinction, so the copy cannot become a hint channel.
+    expect(messageFor(CREDITO_RECHAZADO)).not.toMatch(/\d/);
   });
 
   it("exposes the stock-ceiling code with venta's own copy (never inventario's)", () => {

@@ -171,11 +171,15 @@ export function InventarioScreen({
         <TarjetaKpi testid="total" etiqueta="Total productos" valor={String(data.resumen.totalProductos)} />
         <TarjetaKpi testid="bajo" etiqueta="Bajo stock" valor={String(data.resumen.bajoStock)} />
         <TarjetaKpi testid="agotados" etiqueta="Agotados" valor={String(data.resumen.agotados)} />
-        <TarjetaKpi
-          testid="valor"
-          etiqueta="Valor de inventario"
-          valor={formatearMonto(data.resumen.valorInventario)}
-        />
+        {/* The money card is manage-group only: the server nulls the value for every
+            other role, and the card is simply not rendered (no empty shell). */}
+        {data.resumen.valorInventario !== null && (
+          <TarjetaKpi
+            testid="valor"
+            etiqueta="Valor de inventario"
+            valor={formatearMonto(data.resumen.valorInventario)}
+          />
+        )}
       </section>
 
       <div className="flex flex-col gap-2 sm:flex-row">

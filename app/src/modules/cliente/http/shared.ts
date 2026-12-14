@@ -39,8 +39,11 @@ export function error(code: ClienteErrorCode, message: string): ActionResult<nev
 /**
  * Explicit read DTO — Prisma models and the raw `decimal.js` Decimal never
  * cross the HTTP boundary. Money serializes as a fixed-point STRING so a client
- * cannot round-trip it through a float. Credit fields are carried so 5b/5c/6
- * read them without re-plumbing (listing/detail projection requirement).
+ * cannot round-trip it through a float. `creditoHabilitado` and `tipoCliente`
+ * cross for every view role (the POS derives the sale form from the type), but
+ * the credit TERMS are Administrador-only: both are NULLABLE and are null
+ * whenever the caller lacks `ROLES_GESTION_CREDITO`. Nullable — not optional —
+ * so an authorized caller cannot produce an `undefined` row by omission.
  */
 export type ClienteDto = {
   id: number;
@@ -51,15 +54,24 @@ export type ClienteDto = {
   tipoCliente: string;
   esConsumidorFinal: boolean;
   creditoHabilitado: boolean;
-  limiteCredito: string;
-  plazoCreditoDias: number;
+  /** Fixed-point money string, or null when the caller may not see credit terms. */
+  limiteCredito: string | null;
+  /** Credit term in days, or null when the caller may not see credit terms. */
+  plazoCreditoDias: number | null;
   activo: boolean;
   /** Ley 172-13: derived (inactive + placeholder telefono/direccion); no column. */
   anonimizado: boolean;
   version: number;
 };
 
-export function toDto(c: Cliente): ClienteDto {
+/**
+ * `verCredito` is REQUIRED and has no default: the projection must fail closed.
+ * It is decided by `ROLES_GESTION_CREDITO` inside the caller's own transaction
+ * (read AND write paths), never by "the operation succeeded" and never by a
+ * literal `true` — either would re-open the credit-term leak the moment a role
+ * group widens.
+ */
+export function toDto(c: Cliente, verCredito: boolean): ClienteDto {
   return {
     id: c.id,
     nombre: c.nombre,
@@ -69,8 +81,8 @@ export function toDto(c: Cliente): ClienteDto {
     tipoCliente: c.tipoCliente,
     esConsumidorFinal: c.esConsumidorFinal,
     creditoHabilitado: c.creditoHabilitado,
-    limiteCredito: c.limiteCredito.toFixed(2),
-    plazoCreditoDias: c.plazoCreditoDias,
+    limiteCredito: verCredito ? c.limiteCredito.toFixed(2) : null,
+    plazoCreditoDias: verCredito ? c.plazoCreditoDias : null,
     activo: c.activo,
     anonimizado: estaAnonimizado(c),
     version: c.version,

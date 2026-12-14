@@ -150,6 +150,35 @@ describe("obtenerProductoDetalle — suggested price (pricing-margin S1, S4, S5,
     expect(leerMargenGlobalEnTx).toHaveBeenCalledWith(expect.anything(), 1);
   });
 
+  // Audit PR-3 (S4): the SAME `puedeGestionar` flag that withholds the suggested
+  // price also blanks the product's own margin in the returned projection — the
+  // two are one capability, so a single flag must not leave one of them open.
+  it("S4: a non-manager's projection carries no own margin, and the manager's keeps both the margin and the suggestion", async () => {
+    (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue({
+      ...fila(),
+      margenPorcentaje: new Decimal("30.00"),
+    });
+    conCostoYMargen("100.00", "50.00");
+
+    const restringido = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, false);
+    expect(restringido.ok).toBe(true);
+    if (restringido.ok) {
+      expect(restringido.producto.margenPorcentaje).toBeNull();
+      expect(restringido.precioSugerido).toBeNull();
+    }
+
+    const gestor = await obtenerProductoDetalle(makeTx(), ctx, { id: 10 }, TASAS, true);
+    expect(gestor.ok).toBe(true);
+    if (gestor.ok) {
+      expect(gestor.producto.margenPorcentaje).toBe("30.00");
+      expect(gestor.precioSugerido).toMatchObject({
+        ok: true,
+        margenAplicado: "30.00",
+        origenMargen: "PRODUCTO",
+      });
+    }
+  });
+
   it("S2/S3: a product with no own margin uses the global margin", async () => {
     (obtenerProductoDetalleEnTx as jest.Mock).mockResolvedValue(fila());
     conCostoYMargen("100.00", "50.00");

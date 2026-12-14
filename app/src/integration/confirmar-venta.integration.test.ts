@@ -217,7 +217,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     await marcarFacturaAutomatica(ctx.empresaId, false); // default false, explicit for intent
     const id = await crearBorrador(ctx, prod);
 
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("FACTURA_AUTOMATICA_FALTA");
 
@@ -233,7 +233,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
     const id = await crearBorrador(ctx, prod, { cantidad: "5" }); // 5 > 2 available
 
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("STOCK_INSUFICIENTE_BLOQUEO");
     expect(await getHarnessDb().factura.count({ where: { ventaId: id } })).toBe(0);
@@ -241,7 +241,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
 
     // Foreign branch: same tenant, but the session is bound to A2 while the sale is A1's.
     const ctx2 = ctxA2(fixture!);
-    const r2 = await withTenantTransaction(ctx2, (tx) => confirmarVenta(tx, ctx2, { id }));
+    const r2 = await withTenantTransaction(ctx2, (tx) => confirmarVenta(tx, ctx2, { id }, true));
     expect(r2.ok).toBe(false);
     if (!r2.ok) expect(r2.code).toBe("VENTA_NO_ENCONTRADO"); // behaves as not-found, zero disclosure
     expect((await getHarnessDb().venta.findUnique({ where: { id } }))?.estado).toBe("BORRADOR");
@@ -253,14 +253,14 @@ describe("confirmarVenta (real DB, RLS on)", () => {
 
     // No B02 row at all.
     const id1 = await crearBorrador(ctx, prod);
-    const r1 = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id1 }));
+    const r1 = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id1 }, true));
     expect(r1.ok).toBe(false);
     if (!r1.ok) expect(r1.code).toBe("NCF_SEC_INEXISTENTE");
 
     // Exhausted range (secuenciaActual === rangoFin).
     await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 600, secuenciaActual: 600 });
     const id2 = await crearBorrador(ctx, prod);
-    const r2 = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id2 }));
+    const r2 = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id2 }, true));
     expect(r2.ok).toBe(false);
     if (!r2.ok) expect(r2.code).toBe("NCF_AGOTADA");
     expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(600n); // unchanged
@@ -273,11 +273,11 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
     const id = await crearBorrador(ctx, prod);
 
-    const primero = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const primero = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(primero.ok).toBe(true);
     expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(522n);
 
-    const segundo = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const segundo = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(segundo.ok).toBe(false);
     if (!segundo.ok) expect(segundo.code).toBe("VENTA_INMUTABLE");
     // No second burn, exactly one invoice still.
@@ -292,8 +292,8 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     const id = await crearBorrador(ctx, prod);
 
     const [a, b] = await Promise.allSettled([
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true)),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true)),
     ]);
 
     const exitos = [a, b].filter((x) => x.status === "fulfilled" && x.value.ok);
@@ -328,7 +328,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
       return r.data.id;
     });
 
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(true);
     const db = getHarnessDb();
     const fac = (await db.factura.findFirst({ where: { ventaId: id } }))!;
@@ -348,8 +348,8 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     const idB = await crearBorrador(ctx, prod);
 
     await Promise.all([
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: idA })),
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: idB })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: idA }, true)),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: idB }, true)),
     ]);
 
     const db = getHarnessDb();
@@ -367,7 +367,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
     const id = await crearBorrador(ctx, prod);
 
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(true);
     const db = getHarnessDb();
     const facs = await db.factura.findMany({ where: { ventaId: id } });
@@ -402,7 +402,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     await sembrarFacturaVigente(ctx, clienteId, "B01000000500", "20000.00"); // pending == limit
     const id = await crearBorradorCliente(ctx, clienteId, prod);
 
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("LIMITE_CREDITO_EXCEDIDO");
 
@@ -464,9 +464,9 @@ describe("confirmarVenta (real DB, RLS on)", () => {
       // pass the gate on the pre-commit balance and park at the NCF lock; with
       // the client lock #2 parks at the gate instead. Either way two sessions
       // are waiting before the blocker is released.
-      const p1 = withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id1 }));
+      const p1 = withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: id1 }, true));
       await esperarUnEsperando(db, "confirm #1 parked at the NCF lock");
-      const p2 = withTenantTransaction(ctx2, (tx) => confirmarVenta(tx, ctx2, { id: id2 }));
+      const p2 = withTenantTransaction(ctx2, (tx) => confirmarVenta(tx, ctx2, { id: id2 }, true));
       await esperarUnEsperando(db, "both confirms parked", 2);
       releaseBlocker();
       [r1, r2] = await Promise.all([p1, p2]);
@@ -493,8 +493,8 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     const id = await crearBorradorCliente(ctx, clienteId, prod); // 118.00
 
     const resultados = await Promise.allSettled([
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true)),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true)),
     ]);
     const codigos = resultados.map((r) =>
       r.status === "fulfilled" ? (r.value.ok ? "OK" : r.value.code) : (r.reason as { code?: string }).code,
@@ -511,7 +511,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     const id = await crearBorrador(ctx, prod);
 
     // Successful confirm commits the sale + its single closing COBRO.
-    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }));
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
     expect(r.ok).toBe(true);
     const db = getHarnessDb();
     const fac = (await db.factura.findFirst({ where: { ventaId: id } }))!;
@@ -521,7 +521,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     const id2 = await crearBorrador(ctx, prod);
     await expect(
       withTenantTransaction(ctx, async (tx) => {
-        const rr = await confirmarVenta(tx, ctx, { id: id2 });
+        const rr = await confirmarVenta(tx, ctx, { id: id2 }, true);
         if (!rr.ok) throw new Error(`confirm falló: ${rr.code}`);
         throw new Error("abort-after-confirm");
       }),
@@ -587,7 +587,7 @@ describe("confirmarVenta (real DB, RLS on)", () => {
       // lock and the race poll times out (the intermittent v2r-10 flake).
       await lockHeld;
       const confirmPromise = withTenantTransaction(ctx, (tx) =>
-        confirmarVenta(tx, ctx, { id }),
+        confirmarVenta(tx, ctx, { id }, true),
       );
       await esperarUnEsperando(db, "confirm parked at the NCF lock");
       // The draft edit commits while the confirm is parked: it replaces the

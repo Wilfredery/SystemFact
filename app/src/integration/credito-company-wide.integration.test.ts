@@ -174,7 +174,7 @@ async function crearCobroEnSucursal(sucursalCtx: TenantCtx, facturaId: number, m
 
 /** Drive the FULL confirm flow on the acting-A1 branch. */
 function confirmarEnA1(ventaId: number) {
-  return withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }));
+  return withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }, true));
 }
 
 type Resultado = Awaited<ReturnType<typeof confirmarEnA1>>;

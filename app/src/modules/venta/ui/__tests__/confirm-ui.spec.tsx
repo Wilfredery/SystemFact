@@ -180,13 +180,15 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       ...exitoConfirmar(),
       data: {
         ...exitoConfirmar().data,
-        credito: { forma: "CREDITO", plazoCreditoDias: 15, fechaEmision: "2026-03-01T15:00:00.000Z" },
+        credito: { forma: "CREDITO", fechaVencimiento: "2026-03-16", fechaEmision: "2026-03-01T15:00:00.000Z" },
       },
     });
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
     fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
-    expect(await screen.findByText(/Due date:/)).toBeInTheDocument();
+    // S2: the due date is SERVER-computed and printed as a plain string.
+    const strip = await screen.findByText(/Due date:/);
+    expect(strip.textContent).toContain("2026-03-16");
     expect(mockPush).not.toHaveBeenCalled();
   });
 
@@ -264,6 +266,35 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await settle();
   });
 
+  it("the void-sale control is single-shot: disabled on FIRST click and one action call despite a second click (R-V16 concurrency)", async () => {
+    await renderPos([CONFIRMADA_4], true);
+      await expandirBorradores();
+    await screen.findByTestId("venta-fila-4");
+    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+      target: { value: "Customer rejected" },
+    });
+    const voidButton = within(dialog).getByRole("button", { name: "Void sale" });
+
+    // Controllable pending promise: the button must disable on FIRST click.
+    let resolver: ((v: { ok: true; data: { id: number; estado: string } }) => void) | null = null;
+    mockCancelar.mockImplementation(
+      () => new Promise((resolve) => { resolver = resolve; }),
+    );
+
+    fireEvent.click(voidButton);
+    expect(voidButton).toBeDisabled();
+    // Second click while in-flight must NOT fire a second cancel (single-shot).
+    fireEvent.click(voidButton);
+    expect(mockCancelar).toHaveBeenCalledTimes(1);
+    expect(mockCancelar).toHaveBeenCalledWith({ id: 4, motivo: "Customer rejected" });
+
+    resolver!({ ok: true, data: { id: 4, estado: ESTADO_VENTA.CANCELADA } });
+    await settle();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("the void-sale dialog button is destructive (solid red), never the green primary (button-color-semantics S4)", async () => {
     await renderPos([CONFIRMADA_4], true);
     await expandirBorradores();
@@ -288,6 +319,9 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     ["CLIENTE_EN_MORA", "Client has overdue invoices", "Sales on credit are blocked while the client keeps invoices past their due term."],
     ["LIMITE_CREDITO_EXCEDIDO", "Credit limit exceeded", "This sale would exceed the client's authorized credit limit."],
     ["CREDITO_NO_HABILITADO", "Credit not enabled for this client", "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated."],
+    // S2b: the restricted verdict for a caller outside ROLES_COBROS — ONE neutral
+    // surface, no specific copy and no raw code on screen.
+    ["CREDITO_RECHAZADO", "Credit sale not authorized", "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale."],
   ])("renders the distinct rejection surface for %s", async (code, titulo, texto) => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();

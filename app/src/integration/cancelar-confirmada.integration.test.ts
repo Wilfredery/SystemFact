@@ -71,7 +71,7 @@ async function confirmarVentaLista(ctx: TenantCtx): Promise<{ ventaId: number; p
   await marcarFacturaAutomatica(ctx.empresaId);
   await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
   const ventaId = await crearBorrador(ctx, prod.id, "5");
-  const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }));
+  const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }, true));
   if (!r.ok) throw new Error(`confirmarVenta falló: ${r.code}`);
   return { ventaId, productoId: prod.id };
 }
@@ -251,7 +251,7 @@ describe("cancelarVenta confirmada (real DB, RLS on)", () => {
     const ventaId = await crearBorrador(ctx, prod.id, "5");
 
     const [a, b] = await Promise.allSettled([
-      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId })),
+      withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id: ventaId }, true)),
       withTenantTransaction(ctx, (tx) => cancelarVenta(tx, ctx, { id: ventaId })),
     ]);
     // At most one of the two lifecycles fully commits its guarded flip.

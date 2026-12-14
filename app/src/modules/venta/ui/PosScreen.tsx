@@ -62,7 +62,7 @@ import { DiscountPanel } from "./DiscountPanel";
 import { DraftList, type BorradorFila } from "./DraftList";
 import { ProductSearch } from "./ProductSearch";
 import { Totales } from "./Totales";
-import { derivarFormaVenta, derivarVencimiento, superficieRechazoCredito, type SuperficieRechazoCredito } from "./credito";
+import { derivarFormaVenta, superficieRechazoCredito, type SuperficieRechazoCredito } from "./credito";
 
 type Mensaje =
   | { kind: "ok"; text: string }
@@ -108,10 +108,11 @@ export function PosScreen({
   // state) and the display-only verdict of the last confirm (defensive read, D7).
   const [perfil, setPerfil] = useState<PerfilClienteSeleccion | null>(null);
   // Display-only credit verdict of the last confirm (D7); read defensively so a
-  // later slice-B revert cannot break the UI.
+  // later slice-B revert cannot break the UI. The due date arrives SERVER-computed
+  // (audit PR-3 S2): the client's payment term never reaches the browser.
   type VeredictoCredito =
     | { forma: "CONTADO" }
-    | { forma: "CREDITO"; plazoCreditoDias: number; fechaEmision: string };
+    | { forma: "CREDITO"; fechaVencimiento: string; fechaEmision: string };
   const [veredicto, setVeredicto] = useState<VeredictoCredito | null>(null);
   // D3/R-V22: money received is CLIENT STATE ONLY — never a payload field.
   const [dineroRecibido, setDineroRecibido] = useState("");
@@ -130,6 +131,9 @@ export function PosScreen({
     ncf: string | null;
   } | null>(null);
   const [motivo, setMotivo] = useState("");
+  // Concurrency: the void is fiscal (608) — disable on first click like the
+  // draft confirm; the server revalidates anyway (AGENTS.md idempotency rule).
+  const [anulandoId, setAnulandoId] = useState<number | null>(null);
   const targetKey = keypadObjetivo === null
     ? (lineas[0] !== undefined
         ? { campo: "cantidad" as const, productoId: lineas[0].productoId }
@@ -353,6 +357,9 @@ export function PosScreen({
    * authority; the reason is UI-mandatory only.
    */
   async function anularVenta(id: number) {
+    if (anulandoId !== null) return;
+    setAnulandoId(id);
+    try {
     const r = await cancelarVentaAction({ id, motivo: motivo.trim() });
     if (!r.ok) {
       setMensaje({ kind: "error", code: r.error.code, text: r.error.message });
@@ -363,6 +370,9 @@ export function PosScreen({
       text: `Sale #${id} voided — invoice annulled (Formato 608), stock restocked.`,
     });
     cerrarAnulacion();
+    } finally {
+      setAnulandoId(null);
+    }
     void recargarBorradores();
   }
 
@@ -549,18 +559,16 @@ export function PosScreen({
               variant={forma === "CREDITO" ? "secondary" : "outline"}
             >
               {forma === "CREDITO"
-                ? `Crédito · ${perfil?.plazoCreditoDias ?? 0} días`
+                ? perfil !== null && perfil.plazoCreditoDias !== null
+                  ? `Crédito · ${perfil.plazoCreditoDias} días`
+                  : "Crédito"
                 : cliente.id === null
                   ? "Cash (Consumidor Final)"
                   : "Cash"}
             </Badge>
             {veredicto !== null && veredicto.forma === "CREDITO" && (
               <span className="text-sm text-muted">
-                Due date:{" "}
-                {derivarVencimiento(
-                  veredicto.fechaEmision,
-                  veredicto.plazoCreditoDias,
-                )}
+                Due date: {veredicto.fechaVencimiento}
               </span>
             )}
           </div>
@@ -678,7 +686,7 @@ export function PosScreen({
               type="button"
               variant="destructive"
               size="pos"
-              disabled={motivo.trim() === ""}
+              disabled={motivo.trim() === "" || anulandoId !== null}
               onClick={() => {
                 if (anulacion === null) return;
                 void anularVenta(anulacion.id);

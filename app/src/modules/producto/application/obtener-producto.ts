@@ -77,7 +77,9 @@ export async function obtenerProductoDetalle(
     return buildError(PRODUCTO_NO_ENCONTRADO);
   }
 
-  const producto = mapearProductoConsulta(fila, tasasPermitidas);
+  // Audit PR-3 (S4): the SAME capability flag decides both the suggestion and the
+  // product's own margin in the projection — cost-derived figures, manager-only.
+  const producto = mapearProductoConsulta(fila, tasasPermitidas, puedeGestionar);
   if (!puedeGestionar) {
     return { ok: true, producto, precioSugerido: null };
   }

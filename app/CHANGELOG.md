@@ -1,3 +1,9 @@
+## [0.73.3](https://github.com/Wilfredery/SystemFact/compare/v0.73.2...v0.73.3) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** several money figures that belong only to managers now stay out of other roles' screens and API responses: the client's credit limit and term (sales roles keep seeing whether credit is enabled — yes/no), the branch inventory value on the inventory screen, the product margin, and the pending balance on the printed invoice. When a credit sale is rejected, a Despachador now sees one neutral message instead of the specific reason, and the POS shows the invoice due date (computed by the server) instead of the credit term.
+
 ## [0.73.2](https://github.com/Wilfredery/SystemFact/compare/v0.73.1...v0.73.2) (2026-12-14)
 
 ### Bug Fixes

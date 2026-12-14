@@ -136,7 +136,17 @@ export async function consultarProductosAction(
       return error(TASA_ITBIS_CONFIG_FALTANTE, messageFor(TASA_ITBIS_CONFIG_FALTANTE));
     }
 
-    const result = await consultarProductos(tx, ctx, parseResult.data, tasas);
+    // Audit PR-3 (S4): the listing carries the product's own margin (cost-derived),
+    // so it is admin-only. Resolved ONCE per request from the manage group, never
+    // per row; a refused caller returns above and costs no extra lookup.
+    const verMargen = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_PRODUCTOS,
+    );
+
+    const result = await consultarProductos(tx, ctx, parseResult.data, tasas, verMargen);
     if (!result.ok) {
       return error(result.code, result.message);
     }

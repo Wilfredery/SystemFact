@@ -80,8 +80,13 @@ describe("consultarInventario (real DB)", () => {
     await crearProducto("Z-INACTIVO", "Producto inactivo", { categoriaId, stockMinimo: 1, cantidad: "99", costo: "1.00", activo: false });
   });
 
-  const consultar = (query: Parameters<typeof consultarInventario>[2]) =>
-    withTenantTransaction(ctx, (tx) => consultarInventario(tx, ctx, query));
+  // Every fixture in this suite is the Administrador (manage group), so the value
+  // KPI is visible by default; `puedeVerValor` is threaded explicitly so the
+  // restricted case below shows what a non-manager receives.
+  const consultar = (
+    query: Parameters<typeof consultarInventario>[2],
+    puedeVerValor = true,
+  ) => withTenantTransaction(ctx, (tx) => consultarInventario(tx, ctx, query, puedeVerValor));
 
   it("lists active products with branch stock; inactive products and other companies never appear", async () => {
     const result = await consultar({ page: 1, limit: 25 });
@@ -160,6 +165,17 @@ describe("consultarInventario (real DB)", () => {
     expect(filtrado.data.resumen).toMatchObject({ totalProductos: 6, bajoStock: 2, agotados: 3 });
     // Value = 8*100.00 + 5*10.50 + 0*50 + 0*7 + 10*0 = 852.50
     expect(filtrado.data.resumen.valorInventario).toBe("852.50");
+  });
+
+  it("withholds the inventory value from a caller outside the manage group", async () => {
+    const result = await consultar({ page: 1, limit: 25 }, false);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The money figure never leaves the server for a restricted role …
+    expect(result.data.resumen.valorInventario).toBeNull();
+    // … while the stock counters the restricted screen still shows are exact.
+    expect(result.data.resumen).toMatchObject({ totalProductos: 6, bajoStock: 2, agotados: 3 });
   });
 
   it("treats minimum 0 with stock 0 as agotado, and ignores stock held in another branch", async () => {

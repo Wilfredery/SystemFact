@@ -3,6 +3,9 @@
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { listarVentas, obtenerVenta } from "../application/venta-service";
 import { consultarFacturaParaImpresion, type FacturaParaImpresionVista } from "../application/consultar-factura-impresion";
+// R-K1: the collections role group reaches venta ONLY through the cobros
+// application port, never the cobros HTTP adapter and never a duplicated list.
+import { ROLES_COBROS } from "@/modules/cobros/application/credit-port";
 import { tieneRolPermitidoEnTx } from "../infrastructure/venta-repository";
 import type { VentaDetalle } from "../infrastructure/venta-repository";
 import {
@@ -170,6 +173,10 @@ export type FacturaParaImpresionDto = FacturaParaImpresionVista;
  * steps as obtenerVentaAction — zod, tenant context, role-gated tenant
  * transaction — with zero business logic. The view is a representation of the
  * persisted record (S4): it never mints an NCF, never mutates anything.
+ *
+ * Audit PR-3 (S5): the derived balance is money, so it is limited to ROLES_COBROS.
+ * One extra membership lookup runs in this same transaction after the sale gate;
+ * every other role still receives the document, just without `saldo`.
  */
 export async function consultarFacturaParaImpresionAction(
   input: unknown,
@@ -185,7 +192,13 @@ export async function consultarFacturaParaImpresionAction(
     if (!permitido) {
       return fail(NO_AUTORIZADO, "No tiene permisos para ver facturas");
     }
-    const result = await consultarFacturaParaImpresion(tx, ctx, parsed.data);
+    const verSaldo = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_COBROS,
+    );
+    const result = await consultarFacturaParaImpresion(tx, ctx, parsed.data, verSaldo);
     if (!result.ok) return fail(result.code, result.message);
     return ok(result.data);
   }, { suscripcion: "omitir" });
