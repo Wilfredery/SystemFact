@@ -130,6 +130,9 @@ export function PosScreen({
     ncf: string | null;
   } | null>(null);
   const [motivo, setMotivo] = useState("");
+  // Concurrency: the void is fiscal (608) — disable on first click like the
+  // draft confirm; the server revalidates anyway (AGENTS.md idempotency rule).
+  const [anulandoId, setAnulandoId] = useState<number | null>(null);
   const targetKey = keypadObjetivo === null
     ? (lineas[0] !== undefined
         ? { campo: "cantidad" as const, productoId: lineas[0].productoId }
@@ -353,6 +356,9 @@ export function PosScreen({
    * authority; the reason is UI-mandatory only.
    */
   async function anularVenta(id: number) {
+    if (anulandoId !== null) return;
+    setAnulandoId(id);
+    try {
     const r = await cancelarVentaAction({ id, motivo: motivo.trim() });
     if (!r.ok) {
       setMensaje({ kind: "error", code: r.error.code, text: r.error.message });
@@ -363,6 +369,9 @@ export function PosScreen({
       text: `Sale #${id} voided — invoice annulled (Formato 608), stock restocked.`,
     });
     cerrarAnulacion();
+    } finally {
+      setAnulandoId(null);
+    }
     void recargarBorradores();
   }
 
@@ -549,7 +558,9 @@ export function PosScreen({
               variant={forma === "CREDITO" ? "secondary" : "outline"}
             >
               {forma === "CREDITO"
-                ? `Crédito · ${perfil?.plazoCreditoDias ?? 0} días`
+                ? perfil !== null && perfil.plazoCreditoDias !== null
+                  ? `Crédito · ${perfil.plazoCreditoDias} días`
+                  : "Crédito"
                 : cliente.id === null
                   ? "Cash (Consumidor Final)"
                   : "Cash"}
@@ -678,7 +689,7 @@ export function PosScreen({
               type="button"
               variant="destructive"
               size="pos"
-              disabled={motivo.trim() === ""}
+              disabled={motivo.trim() === "" || anulandoId !== null}
               onClick={() => {
                 if (anulacion === null) return;
                 void anularVenta(anulacion.id);

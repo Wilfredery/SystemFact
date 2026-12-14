@@ -264,6 +264,35 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await settle();
   });
 
+  it("the void-sale control is single-shot: disabled on FIRST click and one action call despite a second click (R-V16 concurrency)", async () => {
+    await renderPos([CONFIRMADA_4], true);
+      await expandirBorradores();
+    await screen.findByTestId("venta-fila-4");
+    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+      target: { value: "Customer rejected" },
+    });
+    const voidButton = within(dialog).getByRole("button", { name: "Void sale" });
+
+    // Controllable pending promise: the button must disable on FIRST click.
+    let resolver: ((v: { ok: true; data: { id: number; estado: string } }) => void) | null = null;
+    mockCancelar.mockImplementation(
+      () => new Promise((resolve) => { resolver = resolve; }),
+    );
+
+    fireEvent.click(voidButton);
+    expect(voidButton).toBeDisabled();
+    // Second click while in-flight must NOT fire a second cancel (single-shot).
+    fireEvent.click(voidButton);
+    expect(mockCancelar).toHaveBeenCalledTimes(1);
+    expect(mockCancelar).toHaveBeenCalledWith({ id: 4, motivo: "Customer rejected" });
+
+    resolver!({ ok: true, data: { id: 4, estado: ESTADO_VENTA.CANCELADA } });
+    await settle();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("the void-sale dialog button is destructive (solid red), never the green primary (button-color-semantics S4)", async () => {
     await renderPos([CONFIRMADA_4], true);
     await expandirBorradores();
