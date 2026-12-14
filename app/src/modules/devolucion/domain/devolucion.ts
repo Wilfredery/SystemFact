@@ -48,8 +48,10 @@ export {
  * Stock-replenishment classification of a returned unit (frozen Prisma enum
  * `TipoReposicion`, kept as a local union so the domain stays generated-client
  * free — same discipline as `TipoNcf` in the ncf domain).
- *   VENDIBLE → the unit can be re-sold: `ENTRADA_DEVOLUCION`,
- *   DANADO   → the unit is a total loss:  `SALIDA_MERMA`.
+ *   VENDIBLE → the unit can be re-sold: `ENTRADA_DEVOLUCION` (+cantidad).
+ *   DANADO   → the unit is a total loss:  `SALIDA_MERMA` with delta 0 — the
+ *              disposal happened on the physical return; the ledger records it
+ *              without a second debit (S1, odd/tasks/stock-refund-fixes.md).
  */
 export const TIPO_REPOSICION = {
   VENDIBLE: "VENDIBLE",

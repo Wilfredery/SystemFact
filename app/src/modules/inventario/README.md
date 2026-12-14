@@ -25,7 +25,7 @@ and the company-wide weighted-average cost.
 | Listing (`listar-inventario`) | Branch-scoped, paginated, KPI-classified stock view. |
 | Purchase entry (`registrar-entrada-compra`) | **Implemented in fase-3-4b.** Adds stock at the session branch, appends `ENTRADA_COMPRA` movements carrying `compraId`, and updates company-wide `costoPromedio` after a locked-row ceiling preflight. |
 | Sale exit + reposition (`registrar-salidas-venta`) | **Implemented in fase-5c pr5c3.** `registrarSalidasVenta` debits branch stock with one `SALIDA_VENTA` movement per line and HARD-blocks a shortage; `registrarReposicionCancelacion` restores net stock on confirmed-sale cancellation with one `REPOSICION_CANCELACION` movement and checks the ceiling. Neither touches `costoPromedio`. |
-| Return (`registrarDevolucion`) | **Implemented in fase-5d.** VENDIBLE lines add stock and DANADO lines record merma; locked stock and cumulative checks precede fiscal writes, and VENDIBLE additions obey the same stock ceiling. |
+| Return (`registrarDevolucion`) | **Implemented in fase-5d.** VENDIBLE lines add stock; DANADO lines write a ZERO-NET `SALIDA_MERMA` movement (cantidadMovida 0.000) and never change the branch balance; locked stock and cumulative checks precede fiscal writes, and VENDIBLE additions obey the same stock ceiling. |
 
 ## Sale exit and reposition (fase-5c pr5c3)
 
@@ -108,8 +108,10 @@ never mutates costoPromedio" cases.
 Transfer callers remain unimplemented. Fase-5d implements the B04 return flow:
 VENDIBLE stock is preflighted from the locked branch snapshot before consuming
 B04 or writing the credit note; the repository repeats the stock-ceiling check
-immediately before each update. DANADO returns remain an inventory exit and
-cannot reduce stock below zero.
+immediately before each update. DANADO returns are a zero-net disposal: the
+movement row is written with cantidadMovida 0.000 but the branch balance never
+changes, so a damaged return is accepted even on a sold-out shelf and can never
+drive stock negative.
 
 ## Tests
 

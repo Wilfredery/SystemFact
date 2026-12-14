@@ -1,3 +1,11 @@
+## [0.73.2](https://github.com/Wilfredery/SystemFact/compare/v0.73.1...v0.73.2) (2026-12-14)
+
+### Bug Fixes
+
+* **inventario:** returning a DAMAGED unit (DANADO) on a credit note debited the branch stock a second time. The unit had already left the shelf when it was taken back damaged, so the ledger showed a phantom loss and the return was even rejected when the shelf was already empty. The damaged line now records a zero-net movement (0.000) that never changes the branch balance, and the return succeeds on a sold-out shelf. Sellable (VENDIBLE) returns restock exactly as before.
+
+* **cobros:** cancelling a sale erased its payments from history (they flipped to REVERTIDO), which rewrote already-closed cash-register days after the fact and could even leave a refund recorded against cash the system had just un-recorded. Cancelling now touches NO payment: every COBRO and REEMBOLSO keeps its recorded state and amount, so closed cash days never move and no balance can go negative.
+
 ## [0.73.1](https://github.com/Wilfredery/SystemFact/compare/v0.73.0...v0.73.1) (2026-12-13)
 
 ### Bug Fixes

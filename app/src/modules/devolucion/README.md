@@ -7,7 +7,8 @@ configured `PLAZO_DEVOLUCION` window (Santo Domingo calendar days), burning one
 B04 sequence value and creating a `VIGENTE` credit note whose money **freezes
 the ORIGINAL sale line** (unit price + ITBIS rate — the frozen mirror, R-D5).
 Restock is classified per line: `VENDIBLE` → `ENTRADA_DEVOLUCION` movement or
-`DANADO` → `SALIDA_MERMA`, via the inventario seam.
+`DANADO` → zero-net `SALIDA_MERMA` (cantidadMovida 0.000, balance untouched),
+via the inventario seam.
 
 > **Note on structure.** The repo has **no `index.ts` barrel in any module**
 > (imports always target concrete files), so this module deliberately has no
@@ -59,9 +60,10 @@ Codes 601–605 in the frozen venta catalog (now 24 codes):
   remains subject to the cap.
 - **Inventory:** per AGENTS.md, stock is never edited directly — every unit
   produces a `MovimientoInventario` (`ENTRADA_DEVOLUCION` for VENDIBLE,
-  `SALIDA_MERMA` for DANADO) through the `inventario` module's
-  `registrarDevolucion`. A `DANADO` loss over the locked balance throws and
-  rolls back the whole note.
+  `SALIDA_MERMA` with delta 0 for DANADO) through the `inventario` module's
+  `registrarDevolucion`. A DANADO line never changes the branch balance (the
+  unit was disposed on the physical return), so it is accepted on a sold-out
+  shelf and never blocks; only VENDIBLE lines move stock.
 - **Fiscal discipline:** NCs are never deleted and have no draft state —
   created `VIGENTE` in one atomic step with the consumed B04; audit rows are
   append-only and roll back with the note.

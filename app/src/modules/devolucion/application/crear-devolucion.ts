@@ -83,6 +83,7 @@ import {
   STOCK_MAXIMO_EXCEDIDO as INVENTARIO_STOCK_MAXIMO_EXCEDIDO,
 } from "@/modules/inventario/domain/errors";
 import { verificarTechoDeStock } from "@/modules/inventario/domain/inventario";
+import { calcularDeltaDevolucion } from "@/modules/inventario/domain/delta-devolucion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import {
@@ -364,11 +365,17 @@ export async function crearDevolucion(
       acumulado.set(linea.productoId, ya.plus(cantidades[i]));
     }
 
-    // Preflight every VENDIBLE stock increase against the locked branch snapshot
-    // before consuming B04 or writing the NC, details, or audit. Simulate lines
-    // in input order so DANADO reductions affect later VENDIBLE lines exactly as
-    // they will in the repository. The repository repeats this shared check as
-    // defense-in-depth immediately before each stock update.
+    // Preflight every returned line against the locked branch snapshot before
+    // consuming B04 or writing the NC, details, or audit. The per-line delta is
+    // the SAME pure rule the repository applies (`calcularDeltaDevolucion`), and
+    // the guards are derived from its SIGN, so the simulated balance here and
+    // the real one there cannot disagree: a VENDIBLE line credits the balance
+    // (and must stay under the Decimal(12,3) ceiling) while a DANADO line leaves
+    // it UNCHANGED (the unit was already disposed on the physical return), so
+    // sibling VENDIBLE + DANADO lines of one product agree by construction.
+    // Lines are simulated in input order, each one seeing the previous one. The
+    // repository repeats this shared check as defense-in-depth immediately
+    // before each stock update.
     const stockPorProducto = new Map(
       stockBloqueado.map((stock) => [stock.productoId, stock]),
     );
@@ -376,11 +383,9 @@ export async function crearDevolucion(
       const linea = lineas[i];
       const stock = stockPorProducto.get(linea.productoId)!;
       const cantidad = cantidades[i];
-      const nueva =
-        linea.tipoReposicion === "VENDIBLE"
-          ? stock.cantidad.plus(cantidad)
-          : stock.cantidad.minus(cantidad);
-      if (linea.tipoReposicion === "VENDIBLE") {
+      const delta = calcularDeltaDevolucion(linea.tipoReposicion, cantidad);
+      const nueva = stock.cantidad.plus(delta);
+      if (delta.isPositive()) {
         verificarTechoDeStock(nueva, {
           productoId: linea.productoId,
           inventarioId: stock.inventarioId,
@@ -432,8 +437,10 @@ export async function crearDevolucion(
     );
 
     // Post-write stock effect. Any InventarioDomainError raised here (bad
-    // motivo, NaN balance, DANADO loss over stock) propagates and the wrapper
-    // rolls back EVERYTHING — NC, details, NCF, audit, stock together.
+    // motivo, a `Decimal(12,3)` ceiling overflow on a VENDIBLE restock)
+    // propagates and the wrapper rolls back EVERYTHING — NC, details, NCF,
+    // audit, stock together. A DANADO line is zero-net, so it can never fail
+    // here on stock availability.
     await registrarDevolucion(tx, ctx, {
       notaCreditoId: notaCredito.id,
       motivo: input.motivo.trim(),
