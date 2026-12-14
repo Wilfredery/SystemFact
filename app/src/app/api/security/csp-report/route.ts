@@ -17,7 +17,7 @@
  *    throw. Oversized bodies are never read, so a hostile POST cannot buy memory.
  *
  * Log-volume honesty (Judgment Day advisory): memory is bounded per request, but log LINES are
- * bounded per request AND per instance by the rate budget in `@/lib/security/csp-report`
+ * bounded per request AND per instance by the rate budget (one token per emitted report) in `@/lib/security/csp-report`
  * (`shouldLogViolationNow`). That budget is per serverless instance: it is real protection per
  * instance, not a global guarantee — the durable global guarantee belongs to a Vercel Firewall
  * rate rule on this path, recommended in odd/tasks/csp-reporting-and-bump-guard.md for the
@@ -27,7 +27,14 @@
  * `GET` answers 405 — this endpoint is not a data source, and a 200 here would invite scraping.
  */
 
-import { MAX_REPORT_BYTES, logCspViolations, parseCspReports, shouldLogViolationNow } from "@/lib/security/csp-report";
+import {
+  MAX_LOGGED_REPORTS,
+  MAX_REPORT_BYTES,
+  logCspViolations,
+  parseCspReports,
+  shouldLogViolationNow,
+  type CspViolationReport,
+} from "@/lib/security/csp-report";
 
 /** The single answer a browser can act on: "received, nothing to say". */
 function noContent(): Response {
@@ -89,9 +96,15 @@ export async function POST(request: Request): Promise<Response> {
   const body = await readBoundedBody(request);
   if (!body.ok) return noContent();
 
-  if (shouldLogViolationNow()) {
-    logCspViolations(parseCspReports(request.headers.get("content-type"), body.text));
+  // Parse first, then charge ONE budget token per report that would be emitted: a request that
+  // carries no violation spends nothing, and a batch cannot log N lines for a single token.
+  const reports = parseCspReports(request.headers.get("content-type"), body.text).slice(0, MAX_LOGGED_REPORTS);
+  const allowed: CspViolationReport[] = [];
+  for (const report of reports) {
+    if (!shouldLogViolationNow()) break;
+    allowed.push(report);
   }
+  logCspViolations(allowed);
 
   return noContent();
 }

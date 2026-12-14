@@ -8,7 +8,7 @@
  * pipeline de entrega debe subir la versión (app/package.json +
  * .release-please-manifest.json + app/CHANGELOG.md, al menos uno de los tres).
  * Todo lo demás es exento y nunca falla: docs, odd, markdown, README/LICENSE,
- * tests y las propias herramientas (app/tools/**).
+ * tests y las herramientas (app/tools/**, salvo el propio guardián y su test: GUARD_FILES).
  *
  * Uso:
  *   node tools/scripts/check-version-bump.mjs <base-sha>
@@ -52,6 +52,22 @@ export const EXEMPT_GLOBS = [
   "app/e2e/**",
   "app/e2e-prod/**",
   "app/e2e-prod-demo/**",
+];
+
+/**
+ * El guardián y su test viven en app/tools/** pero NO son exentos (S2, odd/tasks/ci-gate-hardening.md):
+ * el job version-bump corre la copia de la BASE, y un PR que debilita estos archivos debe, al
+ * menos, pagar el bump y quedar visible en el changelog.
+ */
+export const GUARD_FILES = [
+  "app/tools/scripts/check-version-bump.mjs",
+  "app/tools/scripts/check-version-bump.test.mjs",
+  // La decisión del ci-gate y el chequeo de origen de los lanes de producción
+  // también juzgan cada PR: tocarlos exige bump (PR-5, verificador, WARNING 1).
+  "app/tools/ci/ci-gate-decision.mjs",
+  "app/tools/ci/ci-gate-decision.test.mjs",
+  "app/tools/ci/assert-lane-origin.ts",
+  "app/tools/ci/assert-lane-origin.test.ts",
 ];
 
 /** Los tres archivos que debe tocar el PR para satisfacer el bump. */
@@ -113,6 +129,7 @@ const EXEMPT_MATCHERS = EXEMPT_GLOBS.map(globToRegExp);
 
 /** ¿La ruta es exenta? (ruta relativa a la raíz del repo, separador `/`). */
 export function isExempt(path) {
+  if (GUARD_FILES.includes(path)) return false;
   return EXEMPT_MATCHERS.some((matcher) => matcher.test(path));
 }
 
