@@ -3,7 +3,8 @@
  *
  * Pagination is the SHARED contract (`shared/domain/pagination`): page ≥ 1 and
  * pageSize clamped to [1, 100], offset derived from them here so no code path
- * can issue an unbounded scan. The filters are forwarded trimmed, and a blank
+ * can issue an unbounded scan. A page above `PAGINA_MAXIMA` (audit PR-7 S6) is
+ * clamped down so a huge page number cannot become a deep `OFFSET` scan. The filters are forwarded trimmed, and a blank
  * search term is not a filter at all. Tenant scope (`empresaId`, and the branch
  * through the `usuario_select` RLS policy) comes from the caller's context
  * only — this surface accepts no empresa/sucursal parameter. An Administrador
@@ -19,6 +20,7 @@ import {
   normalizarPagina,
   normalizarTamanoPagina,
 } from "@/shared/domain/pagination";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   contarUsuariosEnTx,
   listarUsuariosEnTx,
@@ -55,7 +57,7 @@ export async function listarUsuarios(
   ctx: TenantCtx,
   input: ListarUsuariosInput,
 ): Promise<ListarUsuariosResult> {
-  const page = normalizarPagina(input.page);
+  const page = Math.min(normalizarPagina(input.page), PAGINA_MAXIMA);
   const pageSize = normalizarTamanoPagina(input.pageSize);
   const offset = calcularOffset(page, pageSize);
 

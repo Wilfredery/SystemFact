@@ -2,9 +2,10 @@ import { listarCategorias } from "./listar-categorias";
 import {
   listarCategoriasEnEmpresa,
   contarCategoriasEnEmpresa,
-  registrarAuditCategoriaEnTx,
+  registrarCategoriaListadoEnTx,
 } from "../infrastructure/categoria-repository";
 import { VALIDATION_ERROR } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { ListarCategoriasQuery } from "../infrastructure/categoria-repository";
@@ -12,7 +13,7 @@ import type { ListarCategoriasQuery } from "../infrastructure/categoria-reposito
 jest.mock("../infrastructure/categoria-repository", () => ({
   listarCategoriasEnEmpresa: jest.fn(),
   contarCategoriasEnEmpresa: jest.fn(),
-  registrarAuditCategoriaEnTx: jest.fn(),
+  registrarCategoriaListadoEnTx: jest.fn(),
 }));
 
 const ctx: TenantCtx = {
@@ -51,13 +52,13 @@ describe("listarCategorias", () => {
       expect(result.data.page).toBe(2);
     }
     // Read audit inside the same transaction (design: listings are audited).
-    expect(registrarAuditCategoriaEnTx).toHaveBeenCalledWith(
+    // Throttled read audit (audit PR-7 S5): one row per 60 s window, decided in the repository.
+    expect(registrarCategoriaListadoEnTx).toHaveBeenCalledWith(
       expect.anything(),
       ctx,
-      "LEER",
       2,
-      null,
       { count: 5, total: 30 },
+      expect.any(Date),
     );
   });
 
@@ -74,6 +75,19 @@ describe("listarCategorias", () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe(VALIDATION_ERROR);
+  });
+
+  it("audit PR-7 S6: a page above PAGINA_MAXIMA fails validation without any query; the last page passes", async () => {
+    const result = await listarCategorias(makeTx(), ctx, { page: PAGINA_MAXIMA + 1, limit: 25 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe(VALIDATION_ERROR);
+    expect(listarCategoriasEnEmpresa).not.toHaveBeenCalled();
+    expect(registrarCategoriaListadoEnTx).not.toHaveBeenCalled();
+
+    (listarCategoriasEnEmpresa as jest.Mock).mockResolvedValue([]);
+    (contarCategoriasEnEmpresa as jest.Mock).mockResolvedValue(0);
+    const ultima = await listarCategorias(makeTx(), ctx, { page: PAGINA_MAXIMA, limit: 25 });
+    expect(ultima.ok).toBe(true);
   });
 
   it("CAT-003-B: inactive rows stay out unless incluirInactivas is set", async () => {

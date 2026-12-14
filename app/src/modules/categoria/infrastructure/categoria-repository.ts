@@ -5,6 +5,7 @@ import {
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
+import { corteVentanaProductoListado } from "@/modules/producto/domain/listado-ventana";
 import type { Categoria } from "../domain/categoria";
 import { NOMBRE_CATEGORIA_DUPLICADO, CategoriaDomainError } from "../domain/errors";
 
@@ -295,6 +296,37 @@ export async function registrarAuditCategoriaEnTx(
     valorNuevo: acotarParaAuditoria(valoresNuevos),
     motivo,
   });
+}
+
+/**
+ * Audit row for a category LISTING read, throttled to at most ONE row per actor
+ * (empresa + usuario) per rolling 60 s window (audit PR-7 S5). It is the producto
+ * listing mechanism: the same window ({@link corteVentanaProductoListado}) and the
+ * same bounded `findFirst` over the `MOVIMIENTO_AUDITORIA` (empresaId, usuarioId,
+ * fechaHora) index, run inside the caller's transaction. A row already inside the
+ * window means nothing is appended (no retro-merge). Same accepted race as producto:
+ * two parallel same-actor listings may each append once.
+ */
+export async function registrarCategoriaListadoEnTx(
+  tx: PrismaTx,
+  ctx: TenantCtx,
+  page: number,
+  valoresNuevos: Record<string, unknown>,
+  ahora: Date = new Date(),
+): Promise<void> {
+  const ventanaAbierta = await tx.movimientoAuditoria.findFirst({
+    where: {
+      empresaId: ctx.empresaId,
+      usuarioId: ctx.usuarioId,
+      accion: AccionAuditoria.LEER,
+      entidad: "Categoria",
+      fechaHora: { gte: corteVentanaProductoListado(ahora) },
+    },
+    orderBy: [{ fechaHora: "desc" }, { id: "desc" }],
+    take: 1,
+  });
+  if (ventanaAbierta !== null) return;
+  await registrarAuditCategoriaEnTx(tx, ctx, "LEER", page, null, valoresNuevos);
 }
 
 /**

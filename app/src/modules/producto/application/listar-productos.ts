@@ -8,6 +8,7 @@ import {
 } from "../domain/errors";
 import type { Producto } from "../domain/producto";
 import { esTasaEnLista } from "@/shared/domain/tasas-itbis";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { ListarProductosQuery } from "../infrastructure/producto-repository";
 import {
   contarProductos,
@@ -46,7 +47,7 @@ export async function listarProductos(
   if (query.limit < 1 || query.limit > 100) {
     return buildError(LIMITE_PAGINACION_INVALIDO);
   }
-  if (query.page < 1) {
+  if (query.page < 1 || query.page > PAGINA_MAXIMA) {
     return buildError(PAGINA_INVALIDA);
   }
 

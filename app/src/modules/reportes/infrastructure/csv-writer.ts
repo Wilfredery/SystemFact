@@ -71,6 +71,16 @@ function cotizar(campo: string): string {
 const NUMERO_DECIMAL_ESTRICTO = /^-?\d+(\.\d+)?$/;
 
 /**
+ * Leading characters a spreadsheet client skips or strips before it reads a cell as a
+ * formula: any whitespace, every C0 control character (\x00-\x20), DEL (\x7F) and the
+ * BOM (\uFEFF). The lead check runs after them, so `"\u0001=cmd"` cannot hide a formula
+ * (audit PR-7 S3). `\s` stays in the class so every case the old `trimStart` covered
+ * (non-breaking and other Unicode spaces) is still covered.
+ */
+// eslint-disable-next-line no-control-regex
+const PREFIJO_IGNORABLE = /^[\s\x00-\x20\x7F\uFEFF]+/;
+
+/**
  * Neutralize a spreadsheet-formula cell (audit run-3 CSV formula injection). The
  * export route serves `text/csv` straight to spreadsheet clients, so a data value
  * whose serialized text begins with `=`, `+`, `@`, Tab, or a `-` that does NOT start
@@ -92,7 +102,7 @@ const NUMERO_DECIMAL_ESTRICTO = /^-?\d+(\.\d+)?$/;
  */
 function neutralizarFormula(campo: string): string {
   if (campo.length === 0) return campo;
-  const recortado = campo.trimStart();
+  const recortado = campo.replace(PREFIJO_IGNORABLE, "");
   if (recortado.length > 0) {
     const primero = recortado[0]!;
     if (primero === "=" || primero === "+" || primero === "@") {

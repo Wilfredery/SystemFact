@@ -15,6 +15,7 @@ import {
   AuditoriaDomainError,
 } from "./errors";
 import { rangoFechasAUTC } from "./zona-horaria";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   calcularTotalPages,
   normalizarPagina,
@@ -133,6 +134,9 @@ function normalizarId(
   return valor;
 }
 
+/** Audit PR-7 S6: the trimmed free-text term is capped at this length. */
+export const TEXTO_LIBRE_MAXIMO = 100;
+
 /**
  * Trim a transport string to a non-empty value, or `undefined` when absent, null, or
  * whitespace-only. A blank value means "not provided", NOT an invalid one — the caller
@@ -163,12 +167,23 @@ export function normalizarAccion(
 
 /**
  * Normalise a raw consultation request into a DB-ready {@link AuditoriaFiltro}:
- * page floored to ≥1, page size clamped to `[1,100]` (500 → 100, never accepted),
- * free text trimmed and dropped when blank, ids validated as positive integers, an
+ * page floored to ≥1 and capped at `PAGINA_MAXIMA` (audit PR-7 S6), page size
+ * clamped to `[1,100]` (500 → 100, never accepted), free text trimmed, dropped
+ * when blank and capped at 100 characters, ids validated as positive integers, an
  * unknown `accion` rejected, and the SD date range converted to UTC bounds. Throws
- * `AUDITORIA_VALIDACION` on a transport-invalid `accion` or locator id.
+ * `AUDITORIA_VALIDACION` on a transport-invalid `accion`, locator id, over-ceiling
+ * `page` or over-limit `texto`.
+ *
+ * The 100-character cap on the trimmed term (audit PR-7 S6) lives here rather than
+ * as a named constant on the shared contract: it is this screen's audit-list rule.
  */
 export function normalizarFiltro(entrada: AuditoriaFiltroEntrada): AuditoriaFiltro {
+  // Audit PR-7 S6: a page above the shared ceiling is transport-invalid before
+  // any query — a huge page number is an arbitrarily deep `OFFSET` scan.
+  const page = normalizarPagina(entrada.page);
+  if (page > PAGINA_MAXIMA) {
+    throw new AuditoriaDomainError(AUDITORIA_VALIDACION, { campo: "page" });
+  }
   const filtro: {
     accion?: AccionAuditoria;
     usuarioId?: number;
@@ -179,7 +194,7 @@ export function normalizarFiltro(entrada: AuditoriaFiltroEntrada): AuditoriaFilt
     page: number;
     pageSize: number;
   } = {
-    page: normalizarPagina(entrada.page),
+    page,
     pageSize: normalizarTamanoPagina(entrada.pageSize),
   };
 
@@ -193,7 +208,14 @@ export function normalizarFiltro(entrada: AuditoriaFiltroEntrada): AuditoriaFilt
   if (sucursalId !== undefined) filtro.sucursalId = sucursalId;
 
   const texto = normalizarTexto(entrada.texto);
-  if (texto !== undefined) filtro.texto = texto;
+  if (texto !== undefined) {
+    // Audit PR-7 S6: the free-text term is capped AFTER trimming, so padding a
+    // long term with spaces does not smuggle an over-limit value past the cap.
+    if (texto.length > TEXTO_LIBRE_MAXIMO) {
+      throw new AuditoriaDomainError(AUDITORIA_VALIDACION, { campo: "texto" });
+    }
+    filtro.texto = texto;
+  }
 
   // A blank / whitespace-only date is "not provided", not an invalid one; only a
   // non-empty but malformed SD date reaches the conversion helper and fails loud.

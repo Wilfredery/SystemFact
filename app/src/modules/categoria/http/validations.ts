@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 
 export const zCrearCategoriaInput = z.object({
   nombre: z.string().trim().min(1).max(255),
@@ -7,7 +8,7 @@ export const zCrearCategoriaInput = z.object({
 export type CrearCategoriaInputDto = z.infer<typeof zCrearCategoriaInput>;
 
 export const zListarCategoriasQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   incluirInactivas: z.coerce.boolean().default(false),
 });

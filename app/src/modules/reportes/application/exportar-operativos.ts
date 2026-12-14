@@ -35,6 +35,7 @@ import {
 } from "../infrastructure/operacional-repository";
 import { estadoInventarioEnTx } from "../infrastructure/dashboard-repository";
 import { conPermisoOperativo, ventanaDe } from "./operacional";
+import { refusalDeRangoExportacion } from "./exportar-rango";
 
 /** A server-generated CSV document plus the suggested download filename. */
 export interface CsvResultado {
@@ -65,6 +66,9 @@ export async function generarCsvOperativo(
   if (!OPERATIVOS_EXPORTABLES.includes(reporteId)) {
     return error(REPORTE_NO_AUTORIZADO, messageFor(REPORTE_NO_AUTORIZADO));
   }
+  // Audit PR-7 S4: window exports need desde+hasta (<= 366 days); role gate first.
+  const rechazo = await refusalDeRangoExportacion(tx, ctx, reporteId, filtro);
+  if (rechazo !== null) return rechazo;
 
   if (reporteId === REPORTE_ID.VENTAS) {
     return conPermisoOperativo(tx, ctx, REPORTE_ID.VENTAS, async (txw) => {

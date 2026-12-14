@@ -1,3 +1,8 @@
+## [0.73.7](https://github.com/Wilfredery/SystemFact/compare/v0.73.6...v0.73.7) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** lote de correcciones de la auditoría: la ventana del margen global ya no puede reutilizarse después de borrarse; no se puede quitar una tasa de ITBIS mientras haya productos usándola (el mensaje dice cuántos, por tasa); las exportaciones CSV neutralizan fórmulas de hoja de cálculo que llegan precedidas por caracteres de control invisibles; las exportaciones por rango de fechas se limitan a 366 días y exigen ambas fechas; listar categorías escribe a lo sumo una fila de auditoría por usuario cada 60 segundos; todas las listas tapan la página pedida en 1000 y el término de búsqueda de auditoría en 100 caracteres.
 ## [0.73.6](https://github.com/Wilfredery/SystemFact/compare/v0.73.5...v0.73.6) (2026-12-14)
 
 ### Bug Fixes

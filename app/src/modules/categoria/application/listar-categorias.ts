@@ -7,10 +7,11 @@ import {
 } from "../domain/errors";
 import type { Categoria, CategoriaResult } from "../domain/categoria";
 import type { ListarCategoriasQuery } from "../infrastructure/categoria-repository";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   listarCategoriasEnEmpresa,
   contarCategoriasEnEmpresa,
-  registrarAuditCategoriaEnTx,
+  registrarCategoriaListadoEnTx,
 } from "../infrastructure/categoria-repository";
 
 export interface ListarCategoriasOutput {
@@ -37,10 +38,12 @@ export async function listarCategorias(
   tx: PrismaTx,
   ctx: TenantCtx,
   query: ListarCategoriasQuery,
+  ahora: Date = new Date(),
 ): Promise<ListarCategoriasResult> {
   if (
     !Number.isInteger(query.page) ||
     query.page < 1 ||
+    query.page > PAGINA_MAXIMA ||
     !Number.isInteger(query.limit) ||
     query.limit < 1 ||
     query.limit > 100
@@ -53,10 +56,14 @@ export async function listarCategorias(
     contarCategoriasEnEmpresa(tx, ctx, query),
   ]);
 
-  await registrarAuditCategoriaEnTx(tx, ctx, "LEER", query.page, null, {
-    count: items.length,
-    total,
-  });
+  // One audit row per user/empresa per 60 s (audit PR-7 S5), the producto window.
+  await registrarCategoriaListadoEnTx(
+    tx,
+    ctx,
+    query.page,
+    { count: items.length, total },
+    ahora,
+  );
 
   return { ok: true, data: { items, total, page: query.page } };
 }

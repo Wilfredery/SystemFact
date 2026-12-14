@@ -6,6 +6,7 @@ import {
   listarCategoriasProductoEnTx,
 } from "../infrastructure/producto-repository";
 import { LIMITE_PAGINACION_INVALIDO, PAGINA_INVALIDA } from "../domain/errors";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
@@ -201,5 +202,13 @@ describe("consultarProductos", () => {
 
     expect(consultarProductosEnTx).not.toHaveBeenCalled();
     expect(contarConsultaProductosEnTx).not.toHaveBeenCalled();
+  });
+});
+
+describe("consultarProductos page ceiling (audit PR-7 S6)", () => {
+  it("refuses a page above PAGINA_MAXIMA with PAGINA_INVALIDA before counting", async () => {
+    mockRepo([fila()]);
+    const r = await consultarProductos(makeTx(), ctx, { page: PAGINA_MAXIMA + 1, limit: 25 }, TASAS, true);
+    expect(!r.ok && r.code).toBe(PAGINA_INVALIDA);
   });
 });

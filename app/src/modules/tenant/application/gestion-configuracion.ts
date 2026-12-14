@@ -27,7 +27,9 @@ import type { TenantCtx } from "../domain/tenant";
 import {
   TEN_CONCURRENCIA_CONFLICTO,
   TEN_OPS_NO_AUTORIZADO,
+  TEN_TASA_ITBIS_EN_USO,
   TEN_TASA_ITBIS_INVALIDA,
+  mensajeTasaItbisEnUso,
   messageFor,
   type TenantErrorCode,
 } from "../domain/errors";
@@ -35,17 +37,15 @@ import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/au
 import {
   ACCION_AUDITORIA,
 } from "@/modules/auditoria/domain/auditoria";
+import { parsearListaTasasItbis } from "@/shared/domain/tasas-itbis";
 import {
-  CLAVE_TASA_ITBIS,
-  parsearListaTasasItbis,
-} from "@/shared/domain/tasas-itbis";
-import {
+  cerrarVentanaTasaItbisEnTx,
+  crearFilaTasaItbisEnTx,
   leerTasaItbisConfigEnTx,
+  leerTasasItbisEnUsoEnTx,
+  vigenciaInicioLibreTasaItbisEnTx,
   type FilaTasaItbisConfig,
 } from "../infrastructure/administracion-config-repository";
-
-/** Far-future end the seed uses; the new row is open-ended in practice. */
-const VIGENCIA_FIN_LEJANO = new Date("2099-12-31T23:59:59.000Z");
 
 export interface TasaItbisGuardada {
   readonly valor: string;
@@ -56,32 +56,6 @@ export interface TasaItbisGuardada {
 export type GuardarTasasItbisResultado =
   | { readonly ok: true; readonly data: TasaItbisGuardada }
   | { readonly ok: false; readonly code: TenantErrorCode; readonly message: string };
-
-/**
- * Pick a free `vigenciaInicio`: the first instant >= `deseado` that no row of
- * this (empresaId, clave) already occupies (two saves in the same millisecond
- * must not violate the compound unique).
- */
-async function vigenciaInicioLibre(
-  tx: PrismaTx,
-  empresaId: number,
-  deseado: Date,
-): Promise<Date> {
-  let candidato = deseado;
-  for (let i = 0; i < 10; i++) {
-    const ocupado = await tx.configuracionEmpresa.findFirst({
-      where: {
-        empresaId,
-        clave: CLAVE_TASA_ITBIS,
-        vigenciaInicio: candidato,
-      },
-      select: { id: true },
-    });
-    if (ocupado === null) return candidato;
-    candidato = new Date(candidato.getTime() + 1);
-  }
-  return candidato;
-}
 
 /**
  * Save the submitted rate list for the session empresa. `valor` is the RAW
@@ -129,32 +103,48 @@ export async function guardarTasasItbis(
     }
   }
 
-  // 1. Close the current row's window at the change instant (optimistic lock).
+  // Removing a rate: blocked while ACTIVE products still use it (audit PR-7 S2).
+  // Nothing is written; the product rate must be changed first.
   if (actual !== null) {
-    const cerrado = await tx.configuracionEmpresa.updateMany({
-      where: {
-        id: actual.id,
-        empresaId: ctx.empresaId,
-        version: actual.version,
-      },
-      data: { vigenciaFin: ahora, version: { increment: 1 } },
-    });
-    if (cerrado.count === 0) {
-      // Distinguish a lost optimistic-lock race (someone else changed the row)
-      // from an authorization denial (RLS hid the row from a non-admin that
-      // reached the use case bypassing the action role gate): if the row is
-      // still there UNCHANGED, nobody raced - it is a permission refusal.
-      const aun = await tx.configuracionEmpresa.findUnique({
-        where: { id: actual.id },
-        select: { version: true },
-      });
-      if (aun !== null && aun.version === actual.version) {
+    const parseoActual = parsearListaTasasItbis(actual.valor);
+    const quitadas = parseoActual.ok
+      ? parseoActual.tasas.filter((t) => !parseo.tasas.some((n) => new Decimal(n).eq(t)))
+      : [];
+    if (quitadas.length > 0) {
+      const enUso = await leerTasasItbisEnUsoEnTx(tx, ctx.empresaId);
+      const mensajes: string[] = [];
+      for (const tasa of quitadas) {
+        const productos = enUso
+          .filter((g) => new Decimal(g.tasaItbis).eq(tasa))
+          .reduce((suma, g) => suma + g.productos, 0);
+        if (productos > 0) {
+          mensajes.push(mensajeTasaItbisEnUso(productos, new Decimal(tasa).toString()));
+        }
+      }
+      if (mensajes.length > 0) {
         return {
           ok: false,
-          code: TEN_OPS_NO_AUTORIZADO,
-          message: messageFor(TEN_OPS_NO_AUTORIZADO),
+          code: TEN_TASA_ITBIS_EN_USO,
+          message: mensajes.join("; "),
         };
       }
+    }
+  }
+
+  // 1. Close the current row's window at the change instant (optimistic lock).
+  // Prisma access stays in the repository (ADR-013); a zero-row update is
+  // either a lost race or an authorization denial, and the repository result
+  // distinguishes them (row still there UNCHANGED = RLS hid it: permission).
+  if (actual !== null) {
+    const cierre = await cerrarVentanaTasaItbisEnTx(tx, ctx.empresaId, actual, ahora);
+    if (cierre === "no_autorizado") {
+      return {
+        ok: false,
+        code: TEN_OPS_NO_AUTORIZADO,
+        message: messageFor(TEN_OPS_NO_AUTORIZADO),
+      };
+    }
+    if (cierre === "conflicto") {
       return {
         ok: false,
         code: TEN_CONCURRENCIA_CONFLICTO,
@@ -163,21 +153,12 @@ export async function guardarTasasItbis(
     }
   }
 
-  // 2. Open the new row from the change instant (never collides with history).
-  const vigenciaInicio = await vigenciaInicioLibre(tx, ctx.empresaId, ahora);
+  // 2. Open the new row from the change instant (never collides with history);
+  // the free-instant pick is ONE query in the repository (no loop).
+  const vigenciaInicio = await vigenciaInicioLibreTasaItbisEnTx(tx, ctx.empresaId, ahora);
   let creada: { id: number };
   try {
-    creada = await tx.configuracionEmpresa.create({
-      data: {
-        empresaId: ctx.empresaId,
-        clave: CLAVE_TASA_ITBIS,
-        valor: valorNuevo,
-        vigenciaInicio,
-        vigenciaFin: VIGENCIA_FIN_LEJANO,
-        activa: true,
-      },
-      select: { id: true },
-    });
+    creada = await crearFilaTasaItbisEnTx(tx, ctx.empresaId, valorNuevo, vigenciaInicio);
   } catch (err) {
     // Defensive: the +1 ms stepping makes a collision practically
     // impossible, but a raw P2002 must never reach the client as an

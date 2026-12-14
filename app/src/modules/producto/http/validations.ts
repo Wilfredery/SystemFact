@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { esTasaItbisFormatoValido } from "@/shared/domain/tasas-itbis";
 
 // Shape only: whether the rate is ALLOWED is decided by the use case against
@@ -31,7 +32,7 @@ export const zCrearProductoInput = z.object({
 export type CrearProductoInputDto = z.infer<typeof zCrearProductoInput>;
 
 export const zListarProductosQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   descripcion: z.string().trim().optional(),
   incluirInactivos: z.coerce.boolean().default(false),
@@ -43,7 +44,7 @@ export type ListarProductosQueryDto = z.infer<typeof zListarProductosQuery>;
 // activos/inactivos/todos; los llamadores anteriores siguen usando
 // `incluirInactivos` en el caso de uso.
 export const zConsultarProductosQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   busqueda: z.string().trim().optional(),
   categoriaId: z.coerce.number().int().positive().optional(),
