@@ -131,6 +131,7 @@ dominio; nunca se escriben inline en adaptadores ni componentes):
 | `AUTH_USUARIO_INACTIVO` | No existe fila `USUARIO` para ese `nombreUsuario`, o existe inactiva. |
 | `AUTH_ENLACE_CONFLICTO` | La fila ya está enlazada a **otro** `sub`; solo un admin decide si se reapunta. |
 | `AUTH_ENLACE_DUPLICADO` | Ese `sub` ya pertenece a otra fila `USUARIO` (índice parcial → `P2002`). |
+| `AUTH_ENLACE_NO_PROVISIONADO` | La fila está **sin enlazar** y el auth user no lleva el marcador de procedencia del operador (`app_metadata.provisioned_by = "operator"`, v0.73.8). Solo el primer enlace lo exige; los re-logins de filas ya enlazadas no consultan el marcador. |
 | `AUTH_ENLACE_NO_RESUELTO` | La fila no resolvió dentro de la empresa del ancla: no existe, o no es visible ahí. Cubre **un solo** código a propósito — esas dos causas son indistinguibles por construcción (el filtro `empresaId` y RLS las hacen invisibles por igual), y esa indistinguibilidad es justamente la defensa entre tenants. |
 
 Los mensajes de `AUTH_ENLACE_*` no revelan qué fila está en conflicto ni en qué `empresa`.

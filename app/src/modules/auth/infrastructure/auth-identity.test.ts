@@ -54,6 +54,8 @@ interface UsuarioStub {
   findFirst: jest.Mock;
   findUnique: jest.Mock;
   updateMany: jest.Mock;
+  /** Asserted in the "writes NOTHING at all" probe: never called. */
+  update: jest.Mock;
 }
 
 // The Prisma client is mocked at the module boundary. The doubles are created
@@ -65,6 +67,7 @@ jest.mock("@/lib/prisma", () => {
     findFirst: jest.fn(),
     findUnique: jest.fn(),
     updateMany: jest.fn(),
+    update: jest.fn(),
   };
   // Successful logins append one audit row through the auditoria write port.
   const movimientoAuditoria = { create: jest.fn() };
@@ -117,6 +120,7 @@ function supabaseWithUser(user: {
   id: string;
   email?: string | null;
   app_metadata?: Record<string, unknown>;
+  user_metadata?: Record<string, unknown>;
 } | null) {
   const conMarcador =
     user === null ? null : { ...user, app_metadata: user.app_metadata ?? { provisioned_by: "operator" } };
@@ -569,6 +573,33 @@ describe("loginWithCredenciales — lazy binding of authUserId", () => {
     // No audit row: the login never completed (same shape as the enlace
     // conflict path).
     expect(tx.movimientoAuditoria.create).not.toHaveBeenCalled();
+  });
+
+  it("ignores a forged user_metadata marker: only app_metadata counts (v0.73.8 gate)", async () => {
+    // The credential holder CAN set user_metadata (self-service API) but CANNOT
+    // set app_metadata (service role only). A marker present ONLY in
+    // user_metadata must therefore refuse the first bind exactly like its
+    // total absence — the read in auth-service takes app_metadata alone.
+    const supabase = supabaseWithUser({
+      id: SUB_A,
+      email: "ana@users.systemfact.internal",
+      app_metadata: {}, // no app_metadata marker
+      user_metadata: { provisioned_by: "operator" }, // forgeable channel only
+    });
+    usuario.findUnique.mockResolvedValueOnce(fila).mockResolvedValueOnce({
+      authUserId: null,
+    });
+
+    const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+    expect(res).toEqual({
+      ok: false,
+      code: AUTH_ENLACE_NO_PROVISIONADO,
+      message: messageFor(AUTH_ENLACE_NO_PROVISIONADO),
+      cuentaComoIntento: false,
+    });
+    expect(usuario.updateMany).not.toHaveBeenCalled();
+    expect(supabase.auth.signOut).toHaveBeenCalled();
   });
 
   it("is idempotent when the row is already bound to the SAME sub", async () => {
@@ -1283,6 +1314,46 @@ describe("RLS GUC pinning — the load-bearing defense-in-depth boundary", () =>
 
       expect(res).toEqual({ ok: true });
       expect(usuario.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("refuses an ABSENT row without the marker with NO_PROVISIONADO, not NO_RESUELTO", async () => {
+      // Gate ordering: the provenance check fires before any row resolution,
+      // so an absent row reads as the operator-actionable cause (provisioning
+      // drift) rather than the tenant-blind NO_RESUELTO. Either way nothing
+      // is bound and nothing is written — the indistinguishability that
+      // matters is never across empresas.
+      usuario.findUnique.mockResolvedValue(null);
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res).toEqual({
+        ok: false,
+        code: AUTH_ENLACE_NO_PROVISIONADO,
+        message: expect.any(String),
+      });
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+      expect(usuario.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes NOTHING at all on an unmarked first bind (CAS, row update, audit)", async () => {
+      usuario.findUnique.mockResolvedValue({ authUserId: null });
+
+      const res = await enlazarAuthSub({
+        authSub: SUB_A,
+        usuarioId: 42,
+        empresaId: 7,
+        provisionadoPorOperador: false,
+      });
+
+      expect(res.ok).toBe(false);
+      expect(usuario.updateMany).not.toHaveBeenCalled();
+      expect(tx.usuario.update).not.toHaveBeenCalled();
+      expect(tx.movimientoAuditoria.create).not.toHaveBeenCalled();
     });
 
     it("still reports AUTH_ENLACE_CONFLICTO for a row bound to a DIFFERENT sub, marker or not", async () => {

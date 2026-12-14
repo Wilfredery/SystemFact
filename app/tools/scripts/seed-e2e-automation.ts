@@ -142,17 +142,28 @@ async function asegurarAuthE2E(
     // identity/token steps crashed): identity lookup is per-user_id, the
     // insert is guarded, and the blanking is unconditional when the tokens
     // are still NULL (idempotent on a fully provisioned row).
+    //
+    // WHY provider_id = u.email, NOT the constant 'email' the bootstrap seed
+    // writes: GoTrue's unique index is (provider_id, provider) — verified on
+    // the local GoTrue (2026-12-14: the second identity with
+    // ('email','email') violates identities_provider_id_provider_unique) — so
+    // a constant is single-slot: only ONE auth user per database may hold it.
+    // The per-user value (the email itself) is what GoTrue's own admin API
+    // writes and never collides when this seed runs next to the bootstrap
+    // seed on the same database. Bootstrap's constant predates this and is
+    // prod-observed working, but it occupies that single slot — reconciling
+    // it is a deliberate future change, not an accidental drift.
     await db.$executeRaw`
       insert into auth.identities
         (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-      select u.id, 'email', 'email',
+      select u.id, u.email, 'email',
              jsonb_build_object('sub', u.id::text, 'email', u.email),
              u.created_at, u.created_at, u.created_at
         from auth.users u
          where lower(u.email) = ${correo}
            and not exists (
              select 1 from auth.identities i
-              where i.user_id = u.id and i.provider_id = 'email')`;
+              where i.user_id = u.id and i.provider_id = u.email)`;
     await db.$executeRaw`
       update auth.users
          set confirmation_token = '', recovery_token = '',
@@ -185,14 +196,14 @@ async function asegurarAuthE2E(
   await db.$executeRaw`
     insert into auth.identities
       (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-    select u.id, 'email', 'email',
+    select u.id, u.email, 'email',
            jsonb_build_object('sub', u.id::text, 'email', u.email),
            u.created_at, u.created_at, u.created_at
       from auth.users u
      where lower(u.email) = ${correo}
        and not exists (
          select 1 from auth.identities i
-          where i.user_id = u.id and i.provider_id = 'email')`;
+          where i.user_id = u.id and i.provider_id = u.email)`;
   // GoTrue's string-token scan 500s on NULL tokens (observed prod behavioral
   // note); the working rows carry '' for every token column.
   await db.$executeRaw`
