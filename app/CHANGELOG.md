@@ -1,3 +1,9 @@
+## [0.73.9](https://github.com/Wilfredery/SystemFact/compare/v0.73.8...v0.73.9) (2026-12-14)
+
+### Bug Fixes
+
+* **tenant:** corrected the misleading docblock on the "another branch" user flag: the disabled actions are the "move first, then edit" flow (the administrator may move the user to their own branch and then edit them), not a permanent prohibition.
+
 ## [0.73.8](https://github.com/Wilfredery/SystemFact/compare/v0.73.7...v0.73.8) (2026-12-14)
 
 ### Bug Fixes
