@@ -191,7 +191,7 @@ export async function actualizarProveedorEnTx(
   const newVersion = version + 1;
   try {
     const result = await tx.proveedor.updateMany({
-      where: { id, empresaId, version },
+      where: { id, empresaId, version, activo: true },
       data: { ...patch, version: newVersion },
     });
     if (result.count === 0) return { updated: false, newVersion: version };
@@ -218,9 +218,27 @@ export async function desactivarProveedorEnTx(
 ): Promise<{ deactivated: boolean }> {
   const result = await tx.proveedor.updateMany({
     where: { id, empresaId, activo: true },
-    data: { activo: false },
+    data: { activo: false, version: { increment: 1 } },
   });
   return { deactivated: result.count > 0 };
+}
+
+/**
+ * Row lock on the tenant's PROVEEDOR (`FOR UPDATE`), held to the end of the transaction.
+ * Taken BEFORE the purchase probe so a concurrent purchase draft (which holds
+ * `FOR KEY SHARE` on the row while it reads the supplier) serializes with the
+ * deactivation (audit PR-4). Returns false when the id is not the tenant's.
+ */
+export async function bloquearProveedorEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  proveedorId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "PROVEEDOR"
+    WHERE "id" = ${proveedorId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
 }
 
 export async function contarProveedoresEnEmpresa(

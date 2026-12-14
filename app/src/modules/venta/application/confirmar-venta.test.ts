@@ -238,6 +238,7 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
     (leerClienteParaElegibilidadEnTx as jest.Mock).mockResolvedValue({
       esConsumidorFinal: true,
       identificacionFiscal: null,
+      activo: true,
     });
     (leerStockSucursalEnTx as jest.Mock).mockResolvedValue([
       { productoId: 10, disponible: "50.000" },
@@ -277,6 +278,7 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
       esConsumidorFinal: false,
       identificacionFiscal: "131045677",
       plazoCreditoDias: 15,
+      activo: true,
     });
     (evaluarCreditoPort.evaluarCreditoCliente as jest.Mock).mockResolvedValue({
       forma: "CREDITO",
@@ -303,6 +305,21 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
       // A credit sale is NOT closed with an auto-COBRO (fixed 5c semantics).
       expect(registrarCobro).not.toHaveBeenCalled();
     }
+  });
+
+  it("PR-4: an inactive client rejects the confirm with CLIENTE_INACTIVO — no NCF consumed, no stock moved", async () => {
+    (leerClienteParaElegibilidadEnTx as jest.Mock).mockResolvedValue({
+      esConsumidorFinal: false,
+      identificacionFiscal: "131045677",
+      plazoCreditoDias: 0,
+      activo: false,
+    });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.code).toBe("CLIENTE_INACTIVO");
+    expect(consumirNcfEnTx).not.toHaveBeenCalled();
+    expect(leerStockSucursalEnTx).not.toHaveBeenCalled();
+    expect(evaluarCreditoPort.evaluarCreditoCliente).not.toHaveBeenCalled();
   });
 
   it("a credit rejection for a sale that is no longer BORRADOR reports VENTA_INMUTABLE (double-click, T5)", async () => {

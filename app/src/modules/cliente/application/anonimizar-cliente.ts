@@ -16,7 +16,7 @@ import {
 import { messageFor, type ClienteErrorCode } from "../domain/errors";
 import {
   anonimizarClienteEnTx,
-  bloquearClienteParaAnonimizarEnTx,
+  bloquearClienteEnTx,
   clienteByIdEnEmpresa,
   registrarAuditClienteEnTx,
   tieneDocumentosFiscalesEnTx,
@@ -73,7 +73,7 @@ export async function anonimizarCliente(
 
   // Lock the row BEFORE counting documents: a concurrent sale holds FOR SHARE
   // on it, so the count below cannot miss a just-saved sale.
-  if (!(await bloquearClienteParaAnonimizarEnTx(tx, ctx.empresaId, input.id))) {
+  if (!(await bloquearClienteEnTx(tx, ctx.empresaId, input.id))) {
     return buildError("CLIENTE_NO_ENCONTRADO");
   }
   // L8: documents of the client can live in ANOTHER branch. ONE company-wide read scope

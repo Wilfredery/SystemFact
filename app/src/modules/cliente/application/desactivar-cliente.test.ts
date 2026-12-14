@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 import { desactivarCliente } from "./desactivar-cliente";
 import {
+  bloquearClienteEnTx,
   clienteByIdEnEmpresa,
   tieneVentasNoCanceladas,
   desactivarClienteEnTx,
@@ -10,6 +11,7 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
 jest.mock("../infrastructure/cliente-repository", () => ({
+  bloquearClienteEnTx: jest.fn(),
   clienteByIdEnEmpresa: jest.fn(),
   tieneVentasNoCanceladas: jest.fn(),
   desactivarClienteEnTx: jest.fn(),
@@ -65,12 +67,37 @@ function makeCliente(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   jest.resetAllMocks();
     mockEventos.length = 0;
+  (bloquearClienteEnTx as jest.Mock).mockResolvedValue(true);
   (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente());
   (tieneVentasNoCanceladas as jest.Mock).mockResolvedValue(false);
   (desactivarClienteEnTx as jest.Mock).mockResolvedValue({ deactivated: true });
 });
 
 describe("desactivarCliente", () => {
+  it("PR-4: locks the row BEFORE the sale probe; a foreign id on the lock → CLIENTE_NO_ENCONTRADO, nothing else runs", async () => {
+    (bloquearClienteEnTx as jest.Mock).mockResolvedValue(false);
+    const result = await desactivarCliente(tx, ctx, { id: 5 });
+    expect(result.ok === false && result.code).toBe("CLIENTE_NO_ENCONTRADO");
+    expect(bloquearClienteEnTx).toHaveBeenCalledWith(tx, 1, 5);
+    expect(tieneVentasNoCanceladas).not.toHaveBeenCalled();
+    expect(desactivarClienteEnTx).not.toHaveBeenCalled();
+    expect(registrarAuditClienteEnTx).not.toHaveBeenCalled();
+  });
+
+  it("PR-4: the lock is taken before the probe", async () => {
+    const orden: string[] = [];
+    (bloquearClienteEnTx as jest.Mock).mockImplementation(async () => {
+      orden.push("lock");
+      return true;
+    });
+    (tieneVentasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      orden.push("probe");
+      return false;
+    });
+    await desactivarCliente(tx, ctx, { id: 5 });
+    expect(orden).toEqual(["lock", "probe"]);
+  });
+
   it("CLI-DEACT-A: soft-deactivates and writes one CANCELAR audit (activo flip)", async () => {
     const result = await desactivarCliente(tx, ctx, { id: 5 });
     expect(result.ok).toBe(true);

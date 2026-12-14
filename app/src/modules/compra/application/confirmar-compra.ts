@@ -4,6 +4,7 @@ import {
   COMPRA_NO_ENCONTRADA,
   CONCURRENCIA_CONFLICTO,
   CONFIG_RETENCION_FALTANTE,
+  PROVEEDOR_INACTIVO,
   PROVEEDOR_NO_ENCONTRADO,
   messageFor,
   CompraDomainError,
@@ -123,6 +124,9 @@ export async function confirmarCompra(
   );
   if (proveedor === null) {
     return buildError(PROVEEDOR_NO_ENCONTRADO);
+  }
+  if (!proveedor.activo) {
+    return buildError(PROVEEDOR_INACTIVO);
   }
 
   // Recompute totals purely from the stored frozen lines.

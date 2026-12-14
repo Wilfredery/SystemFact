@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { anonimizarCliente } from "./anonimizar-cliente";
 import {
   anonimizarClienteEnTx,
-  bloquearClienteParaAnonimizarEnTx,
+  bloquearClienteEnTx,
   clienteByIdEnEmpresa,
   registrarAuditClienteEnTx,
   tieneDocumentosFiscalesEnTx,
@@ -15,7 +15,7 @@ jest.mock("../infrastructure/cliente-repository", () => ({
   clienteByIdEnEmpresa: jest.fn(),
   tieneDocumentosFiscalesEnTx: jest.fn(),
   anonimizarClienteEnTx: jest.fn(),
-  bloquearClienteParaAnonimizarEnTx: jest.fn(),
+  bloquearClienteEnTx: jest.fn(),
   registrarAuditClienteEnTx: jest.fn(),
 }));
 
@@ -72,7 +72,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockEventos.length = 0;
   (clienteByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCliente());
-  (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockResolvedValue(true);
+  (bloquearClienteEnTx as jest.Mock).mockResolvedValue(true);
   (tieneDocumentosFiscalesEnTx as jest.Mock).mockResolvedValue(false);
   (anonimizarClienteEnTx as jest.Mock).mockResolvedValue({ anonimizado: true });
   tieneSaldoPendiente.mockResolvedValue(false);
@@ -81,14 +81,14 @@ beforeEach(() => {
 describe("anonimizarCliente", () => {
   it("race: the row lock is taken (tenant-scoped) BEFORE the fiscal-document count", async () => {
     await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
-    expect(bloquearClienteParaAnonimizarEnTx).toHaveBeenCalledWith(tx, 1, 5);
+    expect(bloquearClienteEnTx).toHaveBeenCalledWith(tx, 1, 5);
     expect(
-      (bloquearClienteParaAnonimizarEnTx as jest.Mock).mock.invocationCallOrder[0],
+      (bloquearClienteEnTx as jest.Mock).mock.invocationCallOrder[0],
     ).toBeLessThan((tieneDocumentosFiscalesEnTx as jest.Mock).mock.invocationCallOrder[0]);
   });
 
   it("race: lock finds no row → CLIENTE_NO_ENCONTRADO, no count, no writes", async () => {
-    (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockResolvedValue(false);
+    (bloquearClienteEnTx as jest.Mock).mockResolvedValue(false);
     const result = await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
     expect(result).toMatchObject({ ok: false, code: "CLIENTE_NO_ENCONTRADO" });
     expect(tieneDocumentosFiscalesEnTx).not.toHaveBeenCalled();
@@ -199,7 +199,7 @@ describe("anonimizarCliente", () => {
       await anonimizarCliente(tx, ctx, { id: 5 }, saldoPort);
       expect(tieneSaldoPendiente).toHaveBeenCalledWith(tx, ctx, 5);
       const orden = tieneSaldoPendiente.mock.invocationCallOrder[0];
-      expect((bloquearClienteParaAnonimizarEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(orden);
+      expect((bloquearClienteEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(orden);
       expect((tieneDocumentosFiscalesEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(orden);
       expect(orden).toBeLessThan((anonimizarClienteEnTx as jest.Mock).mock.invocationCallOrder[0]);
     });
@@ -225,7 +225,7 @@ describe("anonimizarCliente", () => {
 
   describe("W2-5: the cross-branch probes run in ONE widen scope (L8)", () => {
     function grabarOrden() {
-      (bloquearClienteParaAnonimizarEnTx as jest.Mock).mockImplementation(async () => {
+      (bloquearClienteEnTx as jest.Mock).mockImplementation(async () => {
         mockEventos.push("lock");
         return true;
       });

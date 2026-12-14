@@ -197,6 +197,14 @@ export async function leerProductosParaLineasVentaEnTx(
   productoIds: readonly number[],
 ): Promise<ProductoParaLineaVenta[]> {
   if (productoIds.length === 0) return [];
+  // Audit PR-4: share-lock the rows BEFORE reading `activo` so a concurrent deactivation
+  // (`FOR UPDATE`) serializes with this draft. Ascending unique ids = deterministic order.
+  const idsBloqueo = [...new Set(productoIds)].sort((a, b) => a - b);
+  await tx.$queryRaw`
+    SELECT "id" FROM "PRODUCTO"
+    WHERE "empresaId" = ${empresaId} AND "id" = ANY(${idsBloqueo}::int[])
+    ORDER BY "id"
+    FOR KEY SHARE`;
   const rows = await tx.producto.findMany({
     where: { empresaId, id: { in: [...productoIds] } },
     select: {
@@ -225,12 +233,17 @@ export async function leerProductosParaLineasVentaEnTx(
  */
 export async function leerStockSucursalEnTx(
   tx: PrismaTx,
+  empresaId: number,
   sucursalId: number,
   productoIds: readonly number[],
 ): Promise<StockSucursal[]> {
   if (productoIds.length === 0) return [];
   const rows = await tx.inventario.findMany({
-    where: { sucursalId, productoId: { in: [...productoIds] } },
+    where: {
+      sucursalId,
+      productoId: { in: [...productoIds] },
+      sucursal: { empresaId },
+    },
     select: { productoId: true, cantidad: true },
   });
   const disponibles = new Map(
@@ -402,10 +415,12 @@ export async function actualizarVentaBorradorEnTx(
  */
 export async function reemplazarLineasVentaEnTx(
   tx: PrismaTx,
+  empresaId: number,
   ventaId: number,
   lineas: readonly VentaLineaPersistir[],
 ): Promise<void> {
-  await tx.detalleVenta.deleteMany({ where: { ventaId } });
+  // Explicit tenant evidence on the delete (AGENTS.md): never rely on RLS alone.
+  await tx.detalleVenta.deleteMany({ where: { ventaId, venta: { empresaId } } });
   if (lineas.length === 0) return;
   await tx.detalleVenta.createMany({
     data: lineas.map((l) => ({
@@ -659,11 +674,24 @@ export async function leerClienteParaElegibilidadEnTx(
     readonly esConsumidorFinal: boolean;
     readonly identificacionFiscal: string | null;
     readonly plazoCreditoDias: number;
+    readonly activo: boolean;
   } | null
 > {
+  // Audit PR-4: `FOR KEY SHARE` (NOT `FOR SHARE`: the credit gate later takes `NO KEY UPDATE`
+  // on this row, and two confirms holding `FOR SHARE` would deadlock). It still conflicts with
+  // the deactivation's `FOR UPDATE`, so `activo` is read after the lock.
+  await tx.$queryRaw`
+    SELECT "id" FROM "CLIENTE"
+    WHERE "id" = ${clienteId} AND "empresaId" = ${empresaId}
+    FOR KEY SHARE`;
   const row = await tx.cliente.findFirst({
     where: { id: clienteId, empresaId },
-    select: { esConsumidorFinal: true, identificacionFiscal: true, plazoCreditoDias: true },
+    select: {
+      esConsumidorFinal: true,
+      identificacionFiscal: true,
+      plazoCreditoDias: true,
+      activo: true,
+    },
   });
   return row;
 }
@@ -1171,8 +1199,8 @@ export async function leerFacturaParaImpresionEnTx(
         regimenFiscal: true,
       },
     }),
-    tx.sucursal.findUnique({
-      where: { id: ctx.sucursalId },
+    tx.sucursal.findFirst({
+      where: { id: ctx.sucursalId, empresaId: ctx.empresaId },
       select: { nombre: true, direccion: true, telefono: true },
     }),
   ]);
