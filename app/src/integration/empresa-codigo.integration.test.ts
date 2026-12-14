@@ -400,7 +400,9 @@ describe("USUARIO.nombreUsuario prefix guard (real DB)", () => {
       const id = await crearUsuarioLegacy(`legacy-${randomUUID()}`);
       const sub = randomUUID();
 
-      expect(await enlazarAuthSub({ authSub: sub, usuarioId: id, empresaId: fx.empresaA.id })).toEqual({ ok: true });
+      expect(
+        await enlazarAuthSub({ authSub: sub, usuarioId: id, empresaId: fx.empresaA.id, provisionadoPorOperador: true }),
+      ).toEqual({ ok: true });
 
       const stored = await getHarnessDb().usuario.findUniqueOrThrow({ where: { id } });
       expect(stored.authUserId).toBe(sub);

@@ -281,7 +281,7 @@ describe("USUARIO / USUARIO_ROL role-aware RLS (real DB)", () => {
 
   // ── (5) Login flow and bootstrap exceptions ───────────────────────────
   describe("login-flow exception (minimal)", () => {
-    const anchor = () => ({ usuarioId: objetivoId, empresaId: fx.empresaA.id });
+    const anchor = () => ({ usuarioId: objetivoId, empresaId: fx.empresaA.id, provisionadoPorOperador: true });
 
     it("enlazarAuthSub still binds authUserId under a non-admin session, idempotently", async () => {
       const sub = randomUUID();

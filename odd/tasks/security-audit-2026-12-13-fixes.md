@@ -56,6 +56,12 @@ Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtim
 - Supabase hosted: keep signups disabled; Vercel: confirm it overwrites client x-real-ip / x-forwarded-for.
 
 ## Deferred (owner): Paddle
+
+> LOG 2026-12-14 (owner, via SYSTEMFACT-PENDING-RESUME): deferred items 1 (Paddle bugs) and 2
+> (subscription page UI) are SAVED FOR A FUTURE VERSION, together with the other deferred items
+> (3 enlazarAuthSub provenance hardening, 4 general hardening list, 5 owner open items). Work on
+> 3-5 resumed in odd/tasks/pending-audit-items.md; 1-2 stay parked until the owner reopens them
+> (they touch money, so 1 starts with a design + Judgment Day before any code).
 - src/proxy.ts PUBLIC_PATHS lacks /api/webhooks/paddle (webhook 307 to /login).
 - suscripciones/application/registrar-evento-paddle.ts:53-113 returns {ok:false} instead of throwing: partial commit leaves no open subscription; validate ends_at/canceled_at with Date.parse in mapeo-paddle.ts.
 - Subscription page: keep visible, show payment actions disabled with clear "not available in this version" wording (separate PR).

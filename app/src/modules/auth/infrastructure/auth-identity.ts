@@ -33,6 +33,7 @@ import {
   AUTH_ENLACE_CONFLICTO,
   AUTH_ENLACE_DUPLICADO,
   AUTH_ENLACE_NO_RESUELTO,
+  AUTH_ENLACE_NO_PROVISIONADO,
   messageFor,
   type AuthErrorCode,
 } from "@/modules/auth/domain/errors";
@@ -242,6 +243,16 @@ export async function enlazarAuthSub(anchor: {
   readonly authSub: string;
   readonly usuarioId: number;
   readonly empresaId: number;
+  /**
+   * OPERATOR PROVENANCE (audit hardening 2026-12-14): true only when the auth
+   * user's `app_metadata.provisioned_by === "operator"`. `app_metadata` is
+   * writable exclusively by the service role and rides inside the signed JWT,
+   * so a credential holder cannot forge it. It gates ONLY the first bind
+   * (authUserId NULL -> value): every operator provisioning path sets the
+   * marker at creation, and already-bound rows re-login idempotently without
+   * it, so no backfill of existing users is required.
+   */
+  readonly provisionadoPorOperador: boolean;
 }): Promise<EnlaceAuthResult> {
   try {
     return await prisma.$transaction(async (tx) => {
@@ -255,12 +266,28 @@ export async function enlazarAuthSub(anchor: {
         select: { authUserId: true },
       });
 
-      // Already linked to THIS sub → idempotent success, no write.
+      // Already linked to THIS sub → idempotent success, no write. Provenance
+      // is deliberately NOT consulted here: the gate protects the INITIAL
+      // link, and re-proving it on every login would block users whose auth
+      // rows predate the marker.
       if (actual?.authUserId === anchor.authSub) return { ok: true };
 
-      // Linked to a different sub → refuse, do not overwrite.
+      // Linked to a different sub → refuse, do not overwrite. (Also the verdict
+      // when a concurrent login won the race with a different sub; the
+      // provenance gate never fires because no unbound row is being claimed.)
       if (actual !== null && actual.authUserId !== null) {
         return conflicto();
+      }
+
+      // FIRST bind (row unbound, or absent): operator provenance is REQUIRED.
+      // Fail closed BEFORE any write — a self-registered auth user must never
+      // claim a provisioned USUARIO row by logging in, even if hosted signups
+      // were ever re-opened. When the row does not exist the code is
+      // indistinguishable from a marker refusal here by construction (both
+      // bind nothing), and the marker check is checked first because it is the
+      // operator-actionable cause for provisioning drift.
+      if (!anchor.provisionadoPorOperador) {
+        return noProvisionado();
       }
 
       const escritos = await tx.usuario.updateMany({
@@ -317,5 +344,13 @@ function noResuelto(): EnlaceAuthResult {
     ok: false,
     code: AUTH_ENLACE_NO_RESUELTO,
     message: messageFor(AUTH_ENLACE_NO_RESUELTO),
+  };
+}
+
+function noProvisionado(): EnlaceAuthResult {
+  return {
+    ok: false,
+    code: AUTH_ENLACE_NO_PROVISIONADO,
+    message: messageFor(AUTH_ENLACE_NO_PROVISIONADO),
   };
 }

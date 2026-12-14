@@ -74,6 +74,17 @@ Dashboard → **Authentication → Users → Add user**:
 - **Password:** 12 characters minimum (rejected at sign-in, not at creation, if shorter).
 - **Auto-confirm the user.** There is no real mailbox.
 
+Then, in the SQL editor, set the **operator provenance marker** (v0.73.8). The app's first-login bind refuses an unlinked user whose Auth row lacks it (`AUTH_ENLACE_NO_PROVISIONADO`), so a Dashboard-created user cannot log in until this runs:
+
+```sql
+update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb)
+                         || '{"provisioned_by":"operator"}'::jsonb
+ where lower(email) = 'sol-ana.garcia@users.systemfact.internal';
+```
+
+(The seed scripts write this marker themselves when they create the credential; the SQL is only for users created by hand in the Dashboard.)
+
 ### Step 2 — the `USUARIO` row (the business identity)
 
 Insert the row with `nombreUsuario` = the canonical name (`SOL-ana.garcia`, prefix = that company's code), `empresaId`, `sucursalId`, and its roles in `UsuarioRol`. A name whose prefix is not the code of its `empresaId` is rejected by the database trigger.
@@ -161,7 +172,8 @@ Dashboard → **Authentication → Users** → the user → **update password**.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `AUTH_ENLACE_CONFLICTO` on login | The Auth user was **deleted and recreated** with the same synthetic email. The `USUARIO` row still points at the old `sub`, and the app refuses rather than overwriting the link. | Prefer **updating** the existing Auth user over deleting it. If it already happened, decide explicitly: `update "USUARIO" set "authUserId" = null where "nombreUsuario" = '<user>';` and let the next login re-bind. |
+| `AUTH_ENLACE_CONFLICTO` on login | The Auth user was **deleted and recreated** with the same synthetic email. The `USUARIO` row still points at the old `sub`, and the app refuses rather than overwriting the link. | Prefer **updating** the existing Auth user over deleting it. If it already happened, decide explicitly: `update "USUARIO" set "authUserId" = null where "nombreUsuario" = '<user>';` and let the next login re-bind. The re-bind still requires the operator marker — if the new Auth user was created by hand in the Dashboard, run the marker SQL from *Creating an extra user* first, or the login returns `AUTH_ENLACE_NO_PROVISIONADO`. |
+| `AUTH_ENLACE_NO_PROVISIONADO` on login | The Auth user exists and the password is right, but its row carries no operator provenance marker (`raw_app_meta_data.provisioned_by`). Typical cause: the user was created by hand in the Dashboard and the marker SQL was skipped. | Run the marker SQL from *Creating an extra user* (step 1) for that email, then have the user log in again. |
 | "Credenciales inválidas" right after provisioning or **after a rename** | The Auth email does not match the stored name (renamed `USUARIO` without updating the Auth email/identity, or a wrong prefix/case). | Make the Auth email the lower-case form of the stored canonical name (see *Renaming a legacy user*). |
 | Login returns the "política de seguridad" message | The stored password is shorter than the current 12-character policy. | Reset it (dashboard → update password). |
 | User exists in `USUARIO` but no login is possible | There is no Auth user. | Create it. The row alone has never been a credential. |
