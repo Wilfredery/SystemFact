@@ -477,11 +477,12 @@ export async function registrarAuditClienteEnTx(
 
 /**
  * Row lock on the tenant's CLIENTE (`FOR UPDATE`), held to the end of the
- * transaction. Taken BEFORE the fiscal-document probe so a concurrent credit sale
- * (whose gate takes `FOR NO KEY UPDATE` on the same row) serializes with an anonymization.
+ * transaction. Taken BEFORE the fiscal-document probe (anonymization) and BEFORE the
+ * sale probe (deactivation, audit PR-4) so a concurrent sale create/edit (`FOR SHARE`)
+ * or credit gate (`FOR NO KEY UPDATE`) on the same row serializes with them.
  * Returns false when the id is not the tenant's.
  */
-export async function bloquearClienteParaAnonimizarEnTx(
+export async function bloquearClienteEnTx(
   tx: PrismaTx,
   empresaId: number,
   clienteId: number,

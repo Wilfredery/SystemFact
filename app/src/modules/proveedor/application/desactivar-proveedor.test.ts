@@ -1,6 +1,7 @@
 import { desactivarProveedor } from "./desactivar-proveedor";
 import { crearProveedor } from "./crear-proveedor";
 import {
+  bloquearProveedorEnTx,
   proveedorByIdEnEmpresa,
   tieneComprasNoCanceladas,
   desactivarProveedorEnTx,
@@ -18,6 +19,7 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
 jest.mock("../infrastructure/proveedor-repository", () => ({
+  bloquearProveedorEnTx: jest.fn(),
   proveedorByIdEnEmpresa: jest.fn(),
   tieneComprasNoCanceladas: jest.fn(),
   desactivarProveedorEnTx: jest.fn(),
@@ -76,6 +78,38 @@ describe("desactivarProveedor", () => {
   beforeEach(() => {
     jest.resetAllMocks();
     mockEventos.length = 0;
+    (bloquearProveedorEnTx as jest.Mock).mockResolvedValue(true);
+  });
+
+  it("PR-4: a foreign id on the row lock → PROVEEDOR_NO_ENCONTRADO, no read, probe or write", async () => {
+    (bloquearProveedorEnTx as jest.Mock).mockResolvedValue(false);
+
+    const result = await desactivarProveedor(makeTx(), ctx, { id: 999 });
+
+    expect(result.ok === false && result.code).toBe(PROVEEDOR_NO_ENCONTRADO);
+    expect(bloquearProveedorEnTx).toHaveBeenCalledWith(expect.anything(), 1, 999);
+    expect(proveedorByIdEnEmpresa).not.toHaveBeenCalled();
+    expect(tieneComprasNoCanceladas).not.toHaveBeenCalled();
+    expect(desactivarProveedorEnTx).not.toHaveBeenCalled();
+    expect(registrarAuditProveedorEnTx).not.toHaveBeenCalled();
+  });
+
+  it("PR-4: the row lock is taken before the purchase probe", async () => {
+    const orden: string[] = [];
+    (bloquearProveedorEnTx as jest.Mock).mockImplementation(async () => {
+      orden.push("lock");
+      return true;
+    });
+    (proveedorByIdEnEmpresa as jest.Mock).mockResolvedValue(makeProveedor());
+    (tieneComprasNoCanceladas as jest.Mock).mockImplementation(async () => {
+      orden.push("probe");
+      return false;
+    });
+    (desactivarProveedorEnTx as jest.Mock).mockResolvedValue({ deactivated: true });
+
+    await desactivarProveedor(makeTx(), ctx, { id: 10 });
+
+    expect(orden).toEqual(["lock", "probe"]);
   });
 
   it("PRV-GUARD-A: non-cancelled purchases block deactivation with no write", async () => {

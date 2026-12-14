@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 import { desactivarProducto } from "./desactivar-producto";
 import {
+  bloquearProductoEnTx,
   obtenerProductoPorId,
   tieneMovimientosActivos,
   desactivarProductoEnTx,
@@ -16,6 +17,7 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
 jest.mock("../infrastructure/producto-repository", () => ({
+  bloquearProductoEnTx: jest.fn(),
   obtenerProductoPorId: jest.fn(),
   tieneMovimientosActivos: jest.fn(),
   desactivarProductoEnTx: jest.fn(),
@@ -79,6 +81,7 @@ describe("desactivarProducto", () => {
   beforeEach(() => {
     jest.resetAllMocks();
     mockEventos.length = 0;
+    (bloquearProductoEnTx as jest.Mock).mockResolvedValue(true);
     (obtenerProductoPorId as jest.Mock).mockResolvedValue({
       producto: makeProducto(),
       version: 1,
@@ -140,6 +143,34 @@ describe("desactivarProducto", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe(PRODUCTO_YA_INACTIVO);
     expect(registrarProductoDesactivadoEnTx).not.toHaveBeenCalled();
+  });
+
+  it("PR-4: a foreign id on the row lock → PRODUCTO_NO_ENCONTRADO, no read, probe or write", async () => {
+    (bloquearProductoEnTx as jest.Mock).mockResolvedValue(false);
+
+    const result = await desactivarProducto(makeTx(), ctx, { id: 999 });
+
+    expect(result.ok === false && result.code).toBe(PRODUCTO_NO_ENCONTRADO);
+    expect(bloquearProductoEnTx).toHaveBeenCalledWith(expect.anything(), 1, 999);
+    expect(obtenerProductoPorId).not.toHaveBeenCalled();
+    expect(tieneMovimientosActivos).not.toHaveBeenCalled();
+    expect(desactivarProductoEnTx).not.toHaveBeenCalled();
+  });
+
+  it("PR-4: the row lock is taken before the movement probe", async () => {
+    const orden: string[] = [];
+    (bloquearProductoEnTx as jest.Mock).mockImplementation(async () => {
+      orden.push("lock");
+      return true;
+    });
+    (tieneMovimientosActivos as jest.Mock).mockImplementation(async () => {
+      orden.push("probe");
+      return true;
+    });
+
+    await desactivarProducto(makeTx(), ctx, { id: 10 });
+
+    expect(orden).toEqual(["lock", "probe"]);
   });
 
   it("PROD-013-B: missing or foreign-tenant product returns PRODUCTO_NO_ENCONTRADO", async () => {

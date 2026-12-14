@@ -4,6 +4,7 @@ import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-s
 import type { ClienteResult } from "../domain/cliente";
 import { messageFor, type ClienteErrorCode } from "../domain/errors";
 import {
+  bloquearClienteEnTx,
   clienteByIdEnEmpresa,
   desactivarClienteEnTx,
   tieneVentasNoCanceladas,
@@ -32,6 +33,10 @@ function buildError(
  * CLI-DEACT: guarded soft deactivation — the row is never deleted (master
  * entities with history are `activo=false`, AGENTS.md data-integrity). Order
  * guarantees zero mutation on failure:
+ *   0. row lock (`FOR UPDATE`) BEFORE the load and the sale probe (audit PR-4): a
+ *      concurrent sale create/edit holds `FOR SHARE` on the row, so the two
+ *      serialize — the probe below then sees the committed sale, or the sale
+ *      sees `activo=false` (CLIENTE_INACTIVO);
  *   1. tenant row load (foreign id → CLIENTE_NO_ENCONTRADO, R1);
  *   2. Consumidor Final is protected (CONSUMIDOR_FINAL_PROTEGIDO) — the fiscal
  *      anchor must not be retired through operator CRUD;
@@ -51,6 +56,9 @@ export async function desactivarCliente(
   ctx: TenantCtx,
   input: DesactivarClienteInput,
 ): Promise<DesactivarClienteResult> {
+  if (!(await bloquearClienteEnTx(tx, ctx.empresaId, input.id))) {
+    return buildError("CLIENTE_NO_ENCONTRADO");
+  }
   const actual = await clienteByIdEnEmpresa(tx, ctx.empresaId, input.id);
   if (actual === null) return buildError("CLIENTE_NO_ENCONTRADO");
   if (actual.esConsumidorFinal) {

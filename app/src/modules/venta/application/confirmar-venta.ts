@@ -43,6 +43,7 @@ import {
   messageFor,
   VentaDomainError,
   VENTA_INMUTABLE,
+  CLIENTE_INACTIVO,
   VENTA_NO_ENCONTRADO,
   CONCURRENCIA_CONFLICTO,
   FACTURA_AUTOMATICA_FALTA,
@@ -266,6 +267,7 @@ export async function confirmarVenta(
   // 4. NCF-type eligibility (R-F2): B01 for a taxpayer, else B02 (fail-closed).
   const cliente = await leerClienteParaElegibilidadEnTx(tx, ctx.empresaId, venta.clienteId);
   if (cliente === null) return confirmarError(VENTA_NO_ENCONTRADO);
+  if (!cliente.activo) return confirmarError(CLIENTE_INACTIVO);
   const elegibilidad = seleccionarTipoNcf(cliente);
 
   // 5. HARD stock preview (pre-NCF boundary, R-V15). Phase 3 owns the authoritative
@@ -273,7 +275,7 @@ export async function confirmarVenta(
   //    draft that cannot be sold never consumes a sequence number. The pure
   //    predicate lives in `verificarDisponibilidadPreNcf` (quality-polish 1e).
   const demanda = demandaPorProducto(venta.lineas);
-  const stocks = await leerStockSucursalEnTx(tx, ctx.sucursalId, [...demanda.keys()]);
+  const stocks = await leerStockSucursalEnTx(tx, ctx.empresaId, ctx.sucursalId, [...demanda.keys()]);
   if (verificarDisponibilidadPreNcf(demanda, stocks).length > 0) {
     return confirmarError(STOCK_INSUFICIENTE_BLOQUEO);
   }

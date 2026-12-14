@@ -379,6 +379,7 @@ export async function prepararLineasVenta(
   // 5. Branch stock shortages — non-blocking warnings only (R-V9).
   const stocks = await leerStockSucursalEnTx(
     tx,
+    ctx.empresaId,
     ctx.sucursalId,
     persistir.map((l) => l.productoId),
   );

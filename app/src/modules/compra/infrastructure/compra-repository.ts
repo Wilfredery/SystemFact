@@ -208,6 +208,12 @@ export async function leerProveedorClasificadoEnTx(
   empresaId: number,
   proveedorId: number,
 ): Promise<ProveedorClasificado | null> {
+  // Audit PR-4: `FOR KEY SHARE` before the read so a concurrent deactivation
+  // (`FOR UPDATE`) serializes with this purchase and `activo` is read after the lock.
+  await tx.$queryRaw`
+    SELECT "id" FROM "PROVEEDOR"
+    WHERE "id" = ${proveedorId} AND "empresaId" = ${empresaId}
+    FOR KEY SHARE`;
   const row = await tx.proveedor.findFirst({
     where: { id: proveedorId, empresaId },
     select: {
@@ -237,6 +243,13 @@ export async function leerProductosParaLineasEnTx(
   productoIds: readonly number[],
 ): Promise<ProductoParaLinea[]> {
   if (productoIds.length === 0) return [];
+  // Audit PR-4: share-lock the rows BEFORE reading `activo` (ascending unique ids).
+  const idsBloqueo = [...new Set(productoIds)].sort((a, b) => a - b);
+  await tx.$queryRaw`
+    SELECT "id" FROM "PRODUCTO"
+    WHERE "empresaId" = ${empresaId} AND "id" = ANY(${idsBloqueo}::int[])
+    ORDER BY "id"
+    FOR KEY SHARE`;
   const rows = await tx.producto.findMany({
     where: { empresaId, id: { in: [...productoIds] } },
     select: { id: true, activo: true, tasaItbis: true },

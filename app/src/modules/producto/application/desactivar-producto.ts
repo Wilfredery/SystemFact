@@ -9,6 +9,7 @@ import {
   type ProductoErrorCode,
 } from "../domain/errors";
 import {
+  bloquearProductoEnTx,
   obtenerProductoPorId,
   tieneMovimientosActivos,
   desactivarProductoEnTx,
@@ -41,6 +42,12 @@ export async function desactivarProducto(
   ctx: TenantCtx,
   input: DesactivarProductoInput,
 ): Promise<DesactivarProductoResult> {
+  // Row lock FIRST (audit PR-4): a concurrent sale/purchase draft holds `FOR KEY SHARE`
+  // on this row while it prepares its lines, so the two serialize and the probe below
+  // sees the committed document (or the draft sees `activo=false`).
+  if (!(await bloquearProductoEnTx(tx, ctx.empresaId, input.id))) {
+    return buildError(PRODUCTO_NO_ENCONTRADO);
+  }
   const current = await obtenerProductoPorId(tx, ctx.empresaId, input.id);
   if (current === null) {
     return buildError(PRODUCTO_NO_ENCONTRADO);

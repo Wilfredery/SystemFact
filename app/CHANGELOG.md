@@ -1,3 +1,9 @@
+## [0.73.4](https://github.com/Wilfredery/SystemFact/compare/v0.73.3...v0.73.4) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** deactivating a client, product or supplier while a sale or purchase for it was being saved at the same moment could leave an open document pointing at an inactive record. Deactivation now waits for the document (and then refuses with the usual "has sales/purchases" message), or the document waits for the deactivation (and is then rejected as inactive). Confirming a sale for an inactive client, or a purchase from an inactive supplier, is now rejected, and an inactive product or supplier can no longer be edited (the stale edit form reports a conflict and asks to reload).
+
 ## [0.73.3](https://github.com/Wilfredery/SystemFact/compare/v0.73.2...v0.73.3) (2026-12-14)
 
 ### Bug Fixes

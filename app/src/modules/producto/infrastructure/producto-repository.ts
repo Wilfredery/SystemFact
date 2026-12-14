@@ -354,7 +354,8 @@ export async function actualizarProductoEnTx(
   const newVersion = version + 1;
   try {
     const result = await tx.producto.updateMany({
-      where: { id, empresaId, version },
+      // `activo: true` (audit PR-4): an inactive product is frozen, no edit lands after deactivation.
+      where: { id, empresaId, version, activo: true },
       data: {
         ...data,
         // Column stores the rate as Decimal; the domain keeps it as string.
@@ -399,9 +400,27 @@ export async function desactivarProductoEnTx(
 ): Promise<{ deactivated: boolean }> {
   const result = await tx.producto.updateMany({
     where: { id, empresaId, activo: true },
-    data: { activo: false },
+    data: { activo: false, version: { increment: 1 } },
   });
   return { deactivated: result.count > 0 };
+}
+
+/**
+ * Row lock on the tenant's PRODUCTO (`FOR UPDATE`), held to the end of the transaction.
+ * Taken BEFORE the reference probe so a concurrent sale/purchase draft (which holds
+ * `FOR KEY SHARE` on the row while it prepares its lines) serializes with the deactivation
+ * (audit PR-4). Returns false when the id is not the tenant's.
+ */
+export async function bloquearProductoEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  productoId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "PRODUCTO"
+    WHERE "id" = ${productoId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
 }
 
 /**

@@ -258,7 +258,7 @@ export async function actualizarVenta(
     return ventaGuardadoError(CONCURRENCIA_CONFLICTO);
   }
 
-  await reemplazarLineasVentaEnTx(tx, input.id, data.lineas);
+  await reemplazarLineasVentaEnTx(tx, ctx.empresaId, input.id, data.lineas);
 
   await registrarAuditVentaEnTx(tx, ctx, "ACTUALIZAR", input.id, {
     estado: ESTADO_VENTA.BORRADOR,

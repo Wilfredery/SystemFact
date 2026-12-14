@@ -7,7 +7,7 @@ import {
   reactivarClienteEnTx,
   anonimizarClienteEnTx,
   tieneDocumentosFiscalesEnTx,
-  bloquearClienteParaAnonimizarEnTx,
+  bloquearClienteEnTx,
   listarClientesEnEmpresa,
   tieneVentasNoCanceladas,
   registrarAuditClienteEnTx,
@@ -356,9 +356,9 @@ describe("cliente-repository", () => {
     );
     it("FOR UPDATE lock on the tenant's CLIENTE row; true only when a row exists", async () => {
       const tx = makeTx();
-      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(false);
+      expect(await bloquearClienteEnTx(tx, 1, 3)).toBe(false);
       (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 3 }]);
-      expect(await bloquearClienteParaAnonimizarEnTx(tx, 1, 3)).toBe(true);
+      expect(await bloquearClienteEnTx(tx, 1, 3)).toBe(true);
       const [strings, ...values] = (tx.$queryRaw as jest.Mock).mock.calls[0];
       const sql = (strings as string[]).join("?");
       expect(sql).toContain('FROM "CLIENTE"');

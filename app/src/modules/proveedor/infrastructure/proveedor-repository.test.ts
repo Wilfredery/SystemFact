@@ -1,4 +1,7 @@
 import {
+  actualizarProveedorEnTx,
+  bloquearProveedorEnTx,
+  desactivarProveedorEnTx,
   proveedorByIdEnEmpresa,
   existeRncEnEmpresa,
   tieneComprasNoCanceladas,
@@ -252,6 +255,41 @@ describe("proveedor-repository", () => {
       expect(cancelar.accion).toBe("CANCELAR");
       expect(cancelar.valorAnterior).toBe(JSON.stringify({ activo: true }));
       expect(cancelar.motivo).toBe("proveedor.desactivado");
+    });
+  });
+});
+
+describe("proveedor-repository — audit PR-4", () => {
+  it("bloquearProveedorEnTx: FOR UPDATE on the tenant's PROVEEDOR row; true only when a row exists", async () => {
+    const raw = { $queryRaw: jest.fn().mockResolvedValue([]) };
+    const tx = raw as unknown as PrismaTx;
+    expect(await bloquearProveedorEnTx(tx, 1, 10)).toBe(false);
+    raw.$queryRaw.mockResolvedValue([{ id: 10 }]);
+    expect(await bloquearProveedorEnTx(tx, 1, 10)).toBe(true);
+    const [strings, ...values] = raw.$queryRaw.mock.calls[0];
+    const sql = (strings as string[]).join("?");
+    expect(sql).toContain('FROM "PROVEEDOR"');
+    expect(sql).toContain('"empresaId"');
+    expect(sql).toMatch(/FOR UPDATE\s*$/);
+    expect(values).toEqual([10, 1]);
+  });
+
+  it("actualizarProveedorEnTx: an inactive supplier cannot be edited (activo: true in the WHERE)", async () => {
+    const tx = makeTx();
+    const res = await actualizarProveedorEnTx(tx, 1, 10, 3, { nombre: "X" });
+    expect(res).toEqual({ updated: false, newVersion: 3 });
+    const arg = (tx.proveedor.updateMany as jest.Mock).mock.calls[0][0];
+    expect(arg.where).toEqual({ id: 10, empresaId: 1, version: 3, activo: true });
+    expect(arg.data).toEqual({ nombre: "X", version: 4 });
+  });
+
+  it("desactivarProveedorEnTx: flips activo and bumps version, only while active", async () => {
+    const tx = makeTx();
+    (tx.proveedor.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+    expect(await desactivarProveedorEnTx(tx, 1, 10)).toEqual({ deactivated: true });
+    expect(tx.proveedor.updateMany).toHaveBeenCalledWith({
+      where: { id: 10, empresaId: 1, activo: true },
+      data: { activo: false, version: { increment: 1 } },
     });
   });
 });
