@@ -5,31 +5,31 @@
  *   Creates the MINIMUM structural skeleton so the app can boot on the Supabase
  *   production project and the E2E specs find their preconditions:
  *     - ROL catalog rows for the four role names the app recognizes everywhere
- *       (Administrador / Operador / Cobrador / Despachador â€” the "seeded
+ *       (Administrador / Operador / Cobrador / Despachador — the "seeded
  *       catalog" named at src/modules/reportes/domain/roles.ts; the role gates
- *       in venta/cobros/cliente/producto/â€¦ match these exact strings).
- *     - DEMO EMPRESA (facturaAutomatica=true â€” R-F1 confirm gate, asserted by
+ *       in venta/cobros/cliente/producto/… match these exact strings).
+ *     - DEMO EMPRESA (facturaAutomatica=true — R-F1 confirm gate, asserted by
  *       e2e/confirm-venta.spec.ts and e2e/devolucion.spec.ts preconditions).
  *     - DEMO main SUCURSAL for that empresa.
  *     - ADMIN USUARIO (nombreUsuario = ADMIN_USUARIO) + USUARIO_ROL
  *       (Administrador). `authUserId` stays NULL: the app binds it on the first
  *       successful login (ADR-014).
  *     - Matching auth.users row: synthetic email `buildSyntheticEmail(admin)`
- *       (ADR-014 â€” email is never a credential), bcrypt password hash computed
+ *       (ADR-014 — email is never a credential), bcrypt password hash computed
  *       IN THE DATABASE with pgcrypto `crypt(..., gen_salt('bf', 10))` (cost 10
  *       = GoTrue's default), confirmed/created/updated timestamps set sane.
  *       auth.users rows are outside the app role's reach, so the script MUST
  *       connect via a PRIVILEGED connection (see below).
- *     - Demo CATEGORIA + PRODUCTO "Arroz" (codigo ARROZ-001, ITBIS 18% â€” the
+ *     - Demo CATEGORIA + PRODUCTO "Arroz" (codigo ARROZ-001, ITBIS 18% — the
  *       per-product DB-sourced rate and validity window required by
  *       preparar-lineas-venta.ts `TASA_ITBIS_VIGENCIA_FALTA`; V1 POS E2E_PRODUCT
  *       default) and its initial INVENTARIO stock at the main branch (with the
  *       AJUSTE MOVIMIENTO_INVENTARIO trail AGENTS.md mandates for EVERY stock
  *       change).
  *
- * WHAT IT DOES NOT DO â€” follow-up seeds the operator runs AFTERWARD (same
+ * WHAT IT DOES NOT DO — follow-up seeds the operator runs AFTERWARD (same
  *   privileged connection style), in this order:
- *     pnpm seed:ncf        (B01/B02/B04 ranges â€” e2e needs B01/B02 AND B04)
+ *     pnpm seed:ncf        (B01/B02/B04 ranges — e2e needs B01/B02 AND B04)
  *     pnpm seed:retencion  (ISR/ITBIS retention keys)
  *     pnpm seed:venta      (DESC_MAX, PLAZO_DEVOLUCION, RETROACTIVO_FECHA_VENTA_DIAS, TASA_ITBIS)
  *     pnpm seed:cliente    (per-empresa Consumidor Final)
@@ -39,7 +39,7 @@
  * CONNECTION (privileged, hidden-input)
  *   The bootstrap reads PROD_PRIVILEGED_URL first (operator `postgres` clone of
  *   DIRECT_URL), then DIRECT_URL, then DATABASE_URL (local/dev parity with the
- *   other seeds). Never pass secrets on a command line â€” use the launcher,
+ *   other seeds). Never pass secrets on a command line — use the launcher,
  *   which mirrors supabase-prod-migrate.ps1's hidden-input handling:
  *     powershell -ExecutionPolicy Bypass -File app/tools/scripts/seed-cloud-bootstrap-prod.ps1
  *   It probes the known pooler hosts with the repo's prod-connection-diag.ts,
@@ -51,11 +51,11 @@
  * IDEMPOTENCY (re-running CHANGES NOTHING)
  *   Every step is find-or-create or a no-op-update upsert
  *   (the Prisma equivalent of ON CONFLICT DO NOTHING/UPDATE-only):
- *   ROLES by nombre (no unique in schema â€” findFirst, fixtures precedent),
+ *   ROLES by nombre (no unique in schema — findFirst, fixtures precedent),
  *   EMPRESA by unique rnc, SUCURSAL by empresaId+nombre, USUARIO by unique
  *   nombreUsuario, USUARIO_ROL by its compound PK (update: {}), CATEGORIA by
  *   (empresaId, nombre), PRODUCTO by (empresaId, codigo), INVENTARIO by
- *   (sucursalId, productoId) â€” and an EXISTING auth.users row is neither
+ *   (sucursalId, productoId) — and an EXISTING auth.users row is neither
  *   modified nor deleted (existence check on lower(email), partially-unique
  *   index users_email_partial_key). If the DB already had an inventory row
  *   with consumed stock, the seed only WARNS: it never silently tops the
@@ -103,10 +103,15 @@ export function correoAuthDeNombreUsuario(nombreUsuario: string): string {
 
 /** Display name for the bootstrap admin USUARIO row. */
 export const ADMIN_NOMBRE = "Administrador demo";
-/** Minimum length mirrored from GoTrue's default password policy. */
-export const ADMIN_PASSWORD_MIN_LONGITUD = 8;
+/**
+ * Minimum length of the CURRENT password policy (docs/22 T7 raised it to 12;
+ * parity with `provision-empresa-args.ts`). GoTrue now refuses anything
+ * shorter, so a shorter bootstrap password would fail its own first login
+ * with AUTH_PASSWORD_POLICY.
+ */
+export const ADMIN_PASSWORD_MIN_LONGITUD = 12;
 
-/** Demo tenant â€” R-F1 emit-on-confirm ON so the POS/E2E gate passes. */
+/** Demo tenant — R-F1 emit-on-confirm ON so the POS/E2E gate passes. */
 export const EMPRESA_DEMO = {
   /** Company code (multi-company-codigo C1): prefix of every demo nombreUsuario. */
   codigo: "DEMO",
@@ -143,7 +148,7 @@ export const CLIENTE_CREDITO_DEMO = {
 } as const;
 
 /**
- * Role catalog â€” the four `ROL.nombre` values the app code matches against
+ * Role catalog — the four `ROL.nombre` values the app code matches against
  * (reportes/domain/roles.ts `ROL` map; subsystem shared.ts ROLES_* arrays).
  * Descriptions mirror docs/04-rolesPermisosFact.md.
  */
@@ -157,11 +162,11 @@ export const ROLES_CATALOGO: readonly {
   },
   {
     nombre: "Operador",
-    descripcion: "OperaciÃ³n completa en su sucursal asignada (venta, clientes, productos, inventario, cobros)",
+    descripcion: "Operación completa en su sucursal asignada (venta, clientes, productos, inventario, cobros)",
   },
   {
     nombre: "Cobrador",
-    descripcion: "MÃ³dulo Cobros y reportes CxC en su sucursal asignada",
+    descripcion: "Módulo Cobros y reportes CxC en su sucursal asignada",
   },
   {
     nombre: "Despachador",
@@ -183,7 +188,7 @@ export const PRODUCTO_ARROZ = {
   precioCompra: "25.00",
   precioVenta: "40.00",
   costoPromedio: "25.00",
-  /** ITBIS 18% â€” Ley 224-06 general rate (domain enum allows 0/16/18). */
+  /** ITBIS 18% — Ley 224-06 general rate (domain enum allows 0/16/18). */
   tasaItbis: "18.00",
 } as const;
 
@@ -214,7 +219,7 @@ export interface BootstrapConteo {
 }
 
 // ============================================================================
-// pgcrypto helpers (bcrypt INSIDE the database â€” no Node dependency needed)
+// pgcrypto helpers (bcrypt INSIDE the database — no Node dependency needed)
 // ============================================================================
 
 const PATRON_IDENT = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
@@ -235,7 +240,7 @@ export async function obtenerEsquemaPgcryptoEnTx(db: PrismaTx): Promise<string> 
   const esquema = filas[0]?.esquema;
   if (esquema === undefined) {
     throw new Error(
-      "seed-cloud-bootstrap: pgcrypto is not installed â€” enable it on the Supabase project (Dashboard â†’ Database â†’ Extensions) and retry",
+      "seed-cloud-bootstrap: pgcrypto is not installed — enable it on the Supabase project (Dashboard → Database → Extensions) and retry",
     );
   }
   if (!PATRON_IDENT.test(esquema)) {
@@ -262,7 +267,7 @@ async function generarHashBcryptAdminEnTx(
     select ${Prisma.raw(`"${esquema}".`)}crypt(${sencilla}, ${Prisma.raw(`"${esquema}".`)}gen_salt('bf', 10)) as hash`;
   const hash = filas[0]?.hash;
   if (hash === undefined) {
-    throw new Error("seed-cloud-bootstrap: pgcrypto crypt() returned no row â€” extension broken?");
+    throw new Error("seed-cloud-bootstrap: pgcrypto crypt() returned no row — extension broken?");
   }
   return hash;
 }
@@ -290,7 +295,7 @@ export async function hashMuertoAleatorioEnTx(db: PrismaTx, esquema: string): Pr
 // Structural steps (each one find-or-create; ordered for referential integrity)
 // ============================================================================
 
-/** Seed the ROL catalog. ROL.nombre is NOT unique â€” find-or-create (fixtures precedent). */
+/** Seed the ROL catalog. ROL.nombre is NOT unique — find-or-create (fixtures precedent). */
 export async function asegurarRolesBase(db: PrismaTx): Promise<Map<string, number>> {
   const map = new Map<string, number>();
   for (const rol of ROLES_CATALOGO) {
@@ -317,7 +322,7 @@ async function asegurarEmpresaDemo(
   return { id: creada.id, facturaAutomatica: creada.facturaAutomatica };
 }
 
-/** Find-or-create the demo SUCURSAL (no unique key â€” empresaId + nombre probe). */
+/** Find-or-create the demo SUCURSAL (no unique key — empresaId + nombre probe). */
 async function asegurarSucursalDemo(db: PrismaTx, empresaId: number): Promise<number> {
   const existente = await db.sucursal.findFirst({
     where: { empresaId, nombre: SUCURSAL_DEMO.nombre },
@@ -430,7 +435,7 @@ async function asegurarClienteCreditoDemo(
 
 /**
  * Guarantees the ADMIN USUARIO is bound to the Administrador role through the
- * USUARIO_ROL compound PK â€” no-op-update upsert, safe on re-run.
+ * USUARIO_ROL compound PK — no-op-update upsert, safe on re-run.
  */
 async function asegurarRolAdmin(db: PrismaTx, usuarioId: number): Promise<void> {
   const rol = await rolAdministradorId(db);
@@ -465,7 +470,7 @@ export async function asegurarAuthUserAdmin(
      limit 1`;
   if (existentes.length > 0) {
     console.warn(
-      `WARN: auth.users already holds "${correo}" â€” left untouched (no modification, no update).`,
+      `WARN: auth.users already holds "${correo}" — left untouched (no modification, no update).`,
     );
     return false;
   }
@@ -486,7 +491,7 @@ export async function asegurarAuthUserAdmin(
       (${authUserId}::uuid,
        'authenticated', 'authenticated', ${correo}, ${hash},
        ${instante},
-       '{"provider":"email"}'::jsonb, '{}'::jsonb,
+       '{"provider":"email","provisioned_by":"operator"}'::jsonb, '{}'::jsonb,
        false, false, false,
        ${instante}, ${instante})`;
 
@@ -580,7 +585,7 @@ async function asegurarProductoArrozDemo(
 /**
  * Find-or-create the initial INVENTARIO row for the demo product at the main
  * branch. The create branch leaves the AJUSTE MOVIMIENTO_INVENTARIO trace
- * AGENTS.md requires for EVERY stock change (delta 0 â†’ initial quantity); the
+ * AGENTS.md requires for EVERY stock change (delta 0 → initial quantity); the
  * existing-row branch NEVER touches `cantidad` (only warns when below usable).
  */
 async function asegurarInventarioInicial(
@@ -597,7 +602,7 @@ async function asegurarInventarioInicial(
   if (existente !== null) {
     if (existente.cantidad.lessThan(new Prisma.Decimal("1.000"))) {
       console.warn(
-        `WARN: INVENTARIO exists with cantidad=${existente.cantidad.toString()} (empresa ${empresaId}) â€” e2e needs >= 1; topped up NOT applied (never masks a real sale).`,
+        `WARN: INVENTARIO exists with cantidad=${existente.cantidad.toString()} (empresa ${empresaId}) — e2e needs >= 1; topped up NOT applied (never masks a real sale).`,
       );
     }
     return { creado: false, cantidadActual: existente.cantidad.toString() };
@@ -709,13 +714,13 @@ function leerConfigOperador(): { url: string; contrasenaPlano: string } {
     process.env["DATABASE_URL"];
   if (url === undefined || !/^postgresql?:\/\//.test(url)) {
     throw new Error(
-      "seed-cloud-bootstrap: set PROD_PRIVILEGED_URL (preferred, operator postgres) or DIRECT_URL/DATABASE_URL in the env â€” run via seed-cloud-bootstrap-prod.ps1 (hidden input)",
+      "seed-cloud-bootstrap: set PROD_PRIVILEGED_URL (preferred, operator postgres) or DIRECT_URL/DATABASE_URL in the env — run via seed-cloud-bootstrap-prod.ps1 (hidden input)",
     );
   }
   const contrasenaPlano = process.env["ADMIN_PASSWORD"];
   if (contrasenaPlano === undefined || contrasenaPlano.length === 0) {
     throw new Error(
-      "seed-cloud-bootstrap: ADMIN_PASSWORD is not set â€” the launcher exports it from hidden input; never pass it on a command line",
+      "seed-cloud-bootstrap: ADMIN_PASSWORD is not set — the launcher exports it from hidden input; never pass it on a command line",
     );
   }
   return { url, contrasenaPlano };
@@ -729,15 +734,15 @@ async function main(): Promise<void> {
     const conteo = await bootstrapCloudStructural(db, contrasenaPlano);
     console.log(
       [
-        "OK: bootstrap structural completed (idempotent â€” re-running changes nothing):",
+        "OK: bootstrap structural completed (idempotent — re-running changes nothing):",
         `  ROL           ${String(conteo.rolesCreados)} created / ${String(ROLES_CATALOGO.length)} total`,
         `  EMPRESA       id=${String(conteo.empresaId)} (facturaAutomatica=${String(conteo.facturaAutomatica)}, demo "SistemaFact Demo")`,
         `  SUCURSAL      id=${String(conteo.sucursalId)} ("${SUCURSAL_DEMO.nombre}")`,
         `  USUARIO       id=${String(conteo.usuarioId)} ("${ADMIN_USUARIO}", ${conteo.usuarioCreado ? "created" : "already existed"})`,
-        `  auth.users    ${conteo.authUserCreado ? "created" : "already existed â€” untouched"} (${correoAuthDeNombreUsuario(ADMIN_USUARIO)})`,
+        `  auth.users    ${conteo.authUserCreado ? "created" : "already existed — untouched"} (${correoAuthDeNombreUsuario(ADMIN_USUARIO)})`,
         `  CATEGORIA     ("${CATEGORIA_DEMO.nombre}")`,
         `  PRODUCTO      id=${String(conteo.productoId)} ("${PRODUCTO_ARROZ.nombre}" ${PRODUCTO_ARROZ.codigo}, ITBIS ${PRODUCTO_ARROZ.tasaItbis})`,
-        `  INVENTARIO    ${conteo.inventarioCreado ? "created" : "already existed â€” quantity untouched"} (${STOCK_INICIAL_LIBRAS_ARROZ} Libra @ "${SUCURSAL_DEMO.nombre}")`,
+        `  INVENTARIO    ${conteo.inventarioCreado ? "created" : "already existed — quantity untouched"} (${STOCK_INICIAL_LIBRAS_ARROZ} Libra @ "${SUCURSAL_DEMO.nombre}")`,
         `  CLIENTE       id=${String(conteo.clienteCreditoId)} ("${CLIENTE_CREDITO_DEMO.nombre}" ${CLIENTE_CREDITO_DEMO.tipoCliente}, limite ${CLIENTE_CREDITO_DEMO.limiteCredito}/plazo ${CLIENTE_CREDITO_DEMO.plazoCreditoDias}d)`,
         "",
         "Follow-up seeds (operator, same privileged connection):",

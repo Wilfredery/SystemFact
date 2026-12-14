@@ -90,8 +90,11 @@ async function probe(db: PrismaClient, label: string): Promise<Creds> {
   ]);
   let authSchema = false;
   try {
-    const res = await db.$queryRaw<Array<{ one: number }>>`select 1 as one from auth.users limit 1`;
-    authSchema = res.length >= 0;
+    // The query succeeding IS the probe (the auth schema exists and is
+    // readable); a failure of any kind means it does not. No result-count
+    // logic beyond that — `res.length` carries no meaning here.
+    await db.$queryRaw<Array<{ one: number }>>`select 1 as one from auth.users limit 1`;
+    authSchema = true;
   } catch {
     authSchema = false;
   }
@@ -142,14 +145,14 @@ async function asegurarAuthE2E(
     await db.$executeRaw`
       insert into auth.identities
         (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-      select u.id, u.email, 'email',
+      select u.id, 'email', 'email',
              jsonb_build_object('sub', u.id::text, 'email', u.email),
              u.created_at, u.created_at, u.created_at
         from auth.users u
          where lower(u.email) = ${correo}
            and not exists (
              select 1 from auth.identities i
-              where i.user_id = u.id and i.provider_id = u.email)`;
+              where i.user_id = u.id and i.provider_id = 'email')`;
     await db.$executeRaw`
       update auth.users
          set confirmation_token = '', recovery_token = '',
@@ -176,20 +179,20 @@ async function asegurarAuthE2E(
       (${authUserId}::uuid,
        'authenticated', 'authenticated', ${correo}, ${filas[0]!.hash},
        ${instante},
-       '{"provider":"email"}'::jsonb, '{}'::jsonb,
+       '{"provider":"email","provisioned_by":"operator"}'::jsonb, '{}'::jsonb,
        false, false, false,
        ${instante}, ${instante})`;
   await db.$executeRaw`
     insert into auth.identities
       (user_id, provider_id, provider, identity_data, last_sign_in_at, created_at, updated_at)
-    select u.id, u.email, 'email',
+    select u.id, 'email', 'email',
            jsonb_build_object('sub', u.id::text, 'email', u.email),
            u.created_at, u.created_at, u.created_at
       from auth.users u
      where lower(u.email) = ${correo}
        and not exists (
          select 1 from auth.identities i
-          where i.user_id = u.id and i.provider_id = u.email)`;
+          where i.user_id = u.id and i.provider_id = 'email')`;
   // GoTrue's string-token scan 500s on NULL tokens (observed prod behavioral
   // note); the working rows carry '' for every token column.
   await db.$executeRaw`
@@ -332,10 +335,13 @@ async function main(): Promise<void> {
     }
     if (!skipAuth && auth !== null) {
       // Save the credential ONLY to the gitignored local env file (no echo).
-      if (auth.creado || !fs.existsSync(ENV_FILE)) {
-        const contenido = `E2E_USER=${E2E_USUARIO}\nE2E_PASSWORD=${password}\n`;
-        fs.writeFileSync(ENV_FILE, contenido, { encoding: "utf8" });
-      }
+      // ALWAYS rewritten: the password is rotated on every run above, so a
+      // re-run that left the old file would point the next E2E login at a
+      // stale credential (the file must match THIS run's password, which is
+      // what `asegurarAuthE2E` guarantees). The old `!fs.existsSync` escape
+      // broke exactly that invariant.
+      const contenido = `E2E_USER=${E2E_USUARIO}\nE2E_PASSWORD=${password}\n`;
+      fs.writeFileSync(ENV_FILE, contenido, { encoding: "utf8" });
     }
 
     console.log(

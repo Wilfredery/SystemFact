@@ -1,3 +1,9 @@
+## [0.73.8](https://github.com/Wilfredery/SystemFact/compare/v0.73.7...v0.73.8) (2026-12-14)
+
+### Bug Fixes
+
+* **seguridad:** the FIRST login of an account now only links the identity when the access was created by the operator provisioning scripts (a service-role-set marker inside the signed session that a credential holder cannot forge). A self-registered access can no longer claim a provisioned user on first login, even if hosted signups were ever re-opened; later logins of already-linked users are unchanged and no data migration is needed. The provisioning scripts now write the marker when they create or update accesses.
+
 ## [0.73.7](https://github.com/Wilfredery/SystemFact/compare/v0.73.6...v0.73.7) (2026-12-14)
 
 ### Bug Fixes

@@ -27,6 +27,7 @@ import {
   AUTH_NOMBRE_USUARIO_FORMATO_INVALIDO,
   AUTH_NOMBRE_USUARIO_LARGO,
   AUTH_NOMBRE_USUARIO_PREFIJO_INVALIDO,
+  AUTH_ENLACE_NO_PROVISIONADO,
   AUTH_USUARIO_INACTIVO,
   messageFor,
   type AuthErrorCode,
@@ -44,12 +45,14 @@ describe("auth error catalog", () => {
       [
         AUTH_ENLACE_CONFLICTO,
         AUTH_ENLACE_DUPLICADO,
+        AUTH_ENLACE_NO_PROVISIONADO,
         AUTH_ENLACE_NO_RESUELTO,
       ].sort(),
     );
-    // All three are members of the published catalog, not orphan constants.
+    // All four are members of the published catalog, not orphan constants.
     expect(AUTH_ERROR_CODES).toContain(AUTH_ENLACE_CONFLICTO);
     expect(AUTH_ERROR_CODES).toContain(AUTH_ENLACE_DUPLICADO);
+    expect(AUTH_ERROR_CODES).toContain(AUTH_ENLACE_NO_PROVISIONADO);
     expect(AUTH_ERROR_CODES).toContain(AUTH_ENLACE_NO_RESUELTO);
   });
 

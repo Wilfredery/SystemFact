@@ -85,6 +85,17 @@ Implementado en `auth-service.ts` → `loginWithCredenciales`, en este orden:
    | La fila ya tiene **otro** `sub` | `AUTH_ENLACE_CONFLICTO` — nunca se sobrescribe |
    | **Otra** fila ya tiene ese `sub` | El índice parcial lo rechaza (`P2002`) → `AUTH_ENLACE_DUPLICADO` |
    | La fila **no resuelve** dentro de la empresa del ancla | `AUTH_ENLACE_NO_RESUELTO` — no hay `sub` contra el cual comparar, así que no se escribe nada |
+   | La fila está **sin enlazar** y el auth user **no lleva el marcador** de procedencia | `AUTH_ENLACE_NO_PROVISIONADO` — falla cerrado antes de escribir |
+
+   **Procedencia operador (hardening 2026-12-14):** el PRIMER enlace exige que el
+   auth user lleve `app_metadata.provisioned_by = "operator"` (lo escriben solo los
+   scripts de aprovisionamiento; `app_metadata` es modificable únicamente con la
+   service role y viaja en el JWT firmado, así que el titular de la credencial no
+   puede forjarlo). Esto cierra el camino "si los signups hosted se reabren,
+   alguien se auto-registra con el email sintético y reclama una fila provisionada
+   en su primer login", sin depender del ajuste de signups de Supabase. Los
+   re-logins (fila ya enlazada) no consultan el marcador, así que los usuarios
+   existentes no requieren backfill.
 
    Cualquier fallo cierra la sesión y devuelve el error tipado: una sesión que no se
    puede enlazar quedaría irresoluble de forma permanente en el path de cada petición.
