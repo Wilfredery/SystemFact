@@ -32,7 +32,9 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Reportes", href: "/reportes" },
   { label: "Administración", href: "/administracion" },
   { label: "Auditoría", href: "/auditoria", soloAdmin: true },
-  { label: "Suscripción", href: "/suscripcion", soloAdmin: true },
+  // "Suscripción" is FULLY HIDDEN this version (odd/tasks/ui-identity-arc.md S1) — it
+  // returns with the Paddle arc in a future version; /suscripcion redirects to the
+  // dashboard meanwhile.
 ];
 
 export function AuthShell({
