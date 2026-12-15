@@ -120,19 +120,41 @@ export function validarCommits(
  *   git log --no-merges --format=%H%x1f%s%x1f%b%x1e
  * (%x1f = separador de campos, %x1e = separador de registros, porque tanto el
  * asunto como el cuerpo pueden contener saltos de línea).
+ *
+ * Los bytes separadores NO pueden sobrevivir dentro de un mensaje: si un
+ * asunto/cuerpo contiene 0x1e o 0x1f, el split produce registros/campos de más
+ * (un registro fantasma cuyo SHA no es un SHA de git). Rechazamos esa salida
+ * en vez de validar una vista divergente del commit real (F-bcb2fa9a4f).
  */
 export function parsearGitLog(salida: string): readonly MensajeCommit[] {
+  const errorFormato = (): Error =>
+    new Error(
+      "Salida de git log inválida: un mensaje de commit contiene los bytes separadores 0x1e/0x1f " +
+        "(o el registro no tiene los 3 campos esperados). No se puede validar el rango con seguridad.",
+    );
+
   return salida
     .split("\u001e")
     .map((registro) => registro.replace(/^[\r\n]+/, "").replace(/[\s\r\n]+$/, ""))
     .filter((registro) => registro !== "")
     .map((registro) => {
       const campos = registro.split("\u001f");
-      return {
-        sha: (campos[0] ?? "").trim(),
-        asunto: campos[1] ?? "",
-        cuerpo: campos.slice(2).join("\u001f"),
-      };
+      if (campos.length !== 3) {
+        throw errorFormato();
+      }
+      const sha = (campos[0] ?? "").trim();
+      // Un registro fantasma puede dejar el texto oculto en el slot del SHA;
+      // exigimos un token sin espacios/controles y los campos restantes sin
+      // rastros de separador.
+      if (sha === "" || /[\s\u0000-\u001f\u007f-\u009f]/.test(sha)) {
+        throw errorFormato();
+      }
+      const asunto = campos[1] ?? "";
+      const cuerpo = campos[2] ?? "";
+      if (/[\u001e\u001f]/.test(asunto) || /[\u001e\u001f]/.test(cuerpo)) {
+        throw errorFormato();
+      }
+      return { sha, asunto, cuerpo };
     });
 }
 

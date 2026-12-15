@@ -16,6 +16,8 @@ import { createClient } from "@/lib/supabase/client";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { getCurrentTenantHeader } from "@/modules/tenant/infrastructure/tenant-runtime";
 import { listarSucursalesDeEmpresa } from "@/modules/tenant/application/listarSucursalesDeEmpresa";
+import { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/usuario-repository";
+import { ROLES_GESTION_SUCURSALES } from "@/modules/tenant/http/shared";
 import type { SucursalResumen } from "@/modules/tenant/infrastructure/repo-sucursal";
 
 /** The plain data board 02 renders — ids/names only, no deep tenant data. */
@@ -39,12 +41,19 @@ export async function loadSelectorData(): Promise<SelectorSucursalData> {
     redirect("/dashboard");
   }
 
-  const resultado = await withTenantTransaction(ctx, (tx) =>
-    listarSucursalesDeEmpresa(ctx, tx),
-  );
-  if (!resultado.ok) {
-    // Unreachable for an admin (deny code only fires for non-admins, already
-    // redirected). Fails closed instead of rendering a stateless board.
+  const resultado = await withTenantTransaction(ctx, async (tx) => {
+    const permitido = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    if (!permitido) return null;
+    return listarSucursalesDeEmpresa(ctx, tx);
+  });
+  if (resultado === null || !resultado.ok) {
+    // A concurrent demotion (stale ctx.esAdmin) or any refusal fails closed
+    // instead of rendering a stateless board.
     redirect("/dashboard");
   }
 

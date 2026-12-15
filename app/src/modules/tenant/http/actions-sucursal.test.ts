@@ -6,11 +6,13 @@
 
 import {
   activarSucursalAction,
+  cambiarSucursalActivaAction,
   crearSucursalAction,
   desactivarSucursalAction,
   editarSucursalAction,
 } from "./actions.sucursal";
 import { ROLES_GESTION_SUCURSALES } from "./shared";
+import { cambiarSucursalActiva } from "../application/cambiarSucursalActiva";
 import { crearSucursal, editarSucursal } from "../application/gestion-sucursales";
 import { cambiarEstadoSucursal } from "../application/estado-sucursal";
 import { tieneRolPermitidoEnTx } from "../infrastructure/usuario-repository";
@@ -221,6 +223,85 @@ describe.each([
     expect(await action(input)).toEqual({
       ok: false,
       error: { code: "TEN_SUCURSAL_CON_USUARIOS", message: "msg", detalle },
+    });
+  });
+});
+
+describe("cambiarSucursalActivaAction", () => {
+  const input = { sucursalId: 6 };
+
+  beforeEach(() => {
+    (cambiarSucursalActiva as jest.Mock).mockResolvedValue({ ok: true });
+  });
+
+  it.each([
+    ["missing sucursalId", {}],
+    ["zero id", { sucursalId: 0 }],
+    ["fractional id", { sucursalId: 1.5 }],
+    ["string id", { sucursalId: "6" }],
+  ])("rejects invalid input (%s) before touching the session", async (_caso, malo) => {
+    expect(await cambiarSucursalActivaAction(malo)).toEqual({
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: expect.any(String),
+    });
+    expect(getCurrentTenantContext).not.toHaveBeenCalled();
+    expect(cambiarSucursalActiva).not.toHaveBeenCalled();
+  });
+
+  it("rejects a missing session with SESION_INVALIDA and no DB access", async () => {
+    (getCurrentTenantContext as jest.Mock).mockResolvedValue(null);
+    expect(await cambiarSucursalActivaAction(input)).toEqual({
+      ok: false,
+      code: "SESION_INVALIDA",
+      message: expect.any(String),
+    });
+    expect(withTenantTransaction).not.toHaveBeenCalled();
+    expect(cambiarSucursalActiva).not.toHaveBeenCalled();
+  });
+
+  it("a caller outside the role group => TEN_OPS_NO_AUTORIZADO and NO use case call", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(false);
+    expect(await cambiarSucursalActivaAction(input)).toEqual({
+      ok: false,
+      code: "TEN_OPS_NO_AUTORIZADO",
+      message: expect.any(String),
+    });
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    expect(cambiarSucursalActiva).not.toHaveBeenCalled();
+  });
+
+  it("re-proves the role inside the transaction and delegates to the use case", async () => {
+    expect(await cambiarSucursalActivaAction(input)).toEqual({ ok: true });
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    expect(cambiarSucursalActiva).toHaveBeenCalledWith(
+      ctx,
+      input,
+      expect.anything(),
+      ROLES_GESTION_SUCURSALES,
+    );
+  });
+
+  it("forwards a business error with its stable code and message", async () => {
+    (cambiarSucursalActiva as jest.Mock).mockResolvedValue({
+      ok: false,
+      code: "TEN_SUCURSAL_NO_VALIDA",
+      message: "msg",
+    });
+    expect(await cambiarSucursalActivaAction(input)).toEqual({
+      ok: false,
+      code: "TEN_SUCURSAL_NO_VALIDA",
+      message: "msg",
     });
   });
 });

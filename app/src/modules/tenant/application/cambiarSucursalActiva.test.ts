@@ -6,6 +6,7 @@ import { cambiarSucursalActiva } from "./cambiarSucursalActiva";
 import {
   TEN_OPS_NO_AUTORIZADO,
   TEN_SUCURSAL_NO_VALIDA,
+  TEN_ULTIMO_ADMINISTRADOR,
   messageFor,
 } from "../domain/errors";
 
@@ -15,6 +16,9 @@ jest.mock("../infrastructure/repo-sucursal", () => ({
   leerSucursalActivaConBloqueoEnTx: jest.fn(),
   reescribirSucursalUsuarioEnTx: jest.fn(),
 }));
+jest.mock("../infrastructure/usuario-gestion-repository", () => ({
+  contarAdministradoresActivosDeSucursalEnTx: jest.fn(),
+}));
 
 import {
   activarSucursalEnTx,
@@ -22,6 +26,7 @@ import {
   leerSucursalActivaConBloqueoEnTx,
   reescribirSucursalUsuarioEnTx,
 } from "../infrastructure/repo-sucursal";
+import { contarAdministradoresActivosDeSucursalEnTx } from "../infrastructure/usuario-gestion-repository";
 
 const ctx: TenantCtx = {
   empresaId: 1,
@@ -35,6 +40,7 @@ const ports = {
   activar: activarSucursalEnTx as jest.Mock,
   leer: leerSucursalActivaConBloqueoEnTx as jest.Mock,
   reescribir: reescribirSucursalUsuarioEnTx as jest.Mock,
+  contar: contarAdministradoresActivosDeSucursalEnTx as jest.Mock,
 };
 
 function makeTx(): PrismaTx {
@@ -44,6 +50,7 @@ function makeTx(): PrismaTx {
 describe("cambiarSucursalActiva", () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    ports.contar.mockResolvedValue(2);
   });
 
   it("TEN-SWITCH-04-C: non-admin denied before any read or write", async () => {
@@ -117,6 +124,46 @@ describe("cambiarSucursalActiva", () => {
     expect(order[0]).toBeLessThan(order[1]);
     expect(order[1]).toBeLessThan(order[2]);
     expect(ports.activar).toHaveBeenCalledWith(tx, 101);
+  });
+
+  it.each([0, 1])(
+    "X-3ee1e98be9: refuses to leave the source branch with %i active administrators (TEN_ULTIMO_ADMINISTRADOR)",
+    async (administradoresOrigen) => {
+      ports.leer.mockResolvedValue({ id: 101 });
+      ports.contar.mockResolvedValue(administradoresOrigen);
+      const tx = makeTx();
+
+      const result = await cambiarSucursalActiva(ctx, { sucursalId: 101 }, tx);
+
+      expect(result).toEqual({
+        ok: false,
+        code: TEN_ULTIMO_ADMINISTRADOR,
+        message: messageFor(TEN_ULTIMO_ADMINISTRADOR),
+      });
+      expect(ports.contar).toHaveBeenCalledWith(
+        tx,
+        ctx.empresaId,
+        ctx.sucursalId,
+        ["Administrador"],
+      );
+      expect(ports.reescribir).not.toHaveBeenCalled();
+      expect(ports.activar).not.toHaveBeenCalled();
+    },
+  );
+
+  it("allows the switch when another active administrator remains on the source branch", async () => {
+    ports.leer.mockResolvedValue({ id: 101 });
+    ports.contar.mockResolvedValue(2);
+    ports.reescribir.mockResolvedValue(true);
+    const tx = makeTx();
+
+    const result = await cambiarSucursalActiva(ctx, { sucursalId: 101 }, tx);
+
+    expect(result).toEqual({ ok: true });
+    expect(ports.contar).toHaveBeenCalledWith(tx, ctx.empresaId, ctx.sucursalId, [
+      "Administrador",
+    ]);
+    expect(ports.reescribir).toHaveBeenCalledTimes(1);
   });
 
   it("fails closed when the verified rewrite touches no row: typed denial, target branch never pinned", async () => {

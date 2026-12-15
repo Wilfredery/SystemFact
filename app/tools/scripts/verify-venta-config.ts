@@ -86,6 +86,13 @@ function crearCliente(): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
 }
 
+/** Render control characters as visible literals so tenant text cannot drive the terminal. */
+function textoVisible(valor: string): string {
+  return valor.replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) =>
+    `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`,
+  );
+}
+
 /** Held at module scope so the runner can always disconnect it (verify-rls shape). */
 let db: PrismaClient | null = null;
 
@@ -143,7 +150,7 @@ async function main(): Promise<number> {
       `FAIL: ${faltantes.length} missing required venta config key(s) — ventas would be blocked at runtime:`,
     );
     for (const f of faltantes) {
-      console.error(`  empresa ${f.empresaId} (${f.razonSocial}) le falta la clave ${f.clave}`);
+      console.error(`  empresa ${f.empresaId} (${textoVisible(f.razonSocial)}) le falta la clave ${f.clave}`);
     }
     console.error("");
     console.error("remediation: run pnpm seed:venta (idempotente) and re-run pnpm config:verify");
