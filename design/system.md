@@ -1,10 +1,12 @@
 # SystemFact design system
 
-Synced 2026-12-12 (adds `--danger-fg` from button-color-semantics) from
-`app/src/app/globals.css` (the only ratified token registry —
-Penpot F0 board, design D1.3). Tailwind 4 CSS-first: utilities (`bg-accent`,
-`text-ink`, `border-line`, …) emit from `@theme inline`, referencing the
-runtime variables so light/dark swap with zero JS.
+Re-synced 2026-12-15: all 15 light + 15 dark token values verified byte-identical
+against `app/src/app/globals.css`; the delta since the 2026-12-12 sync is only the
+button-cursor base rule (ux-buttons S1, recorded below). Source of truth:
+`app/src/app/globals.css` (the only ratified token registry — Penpot F0 board,
+design D1.3). Tailwind 4 CSS-first: utilities (`bg-accent`, `text-ink`,
+`border-line`, …) emit from `@theme inline`, referencing the runtime variables so
+light/dark swap with zero JS.
 
 ## Colors
 
@@ -42,6 +44,25 @@ byte-equal values): `--ink #e8e8e8`, `--ink-muted #a3a3a3`, `--surface #1a1a1a`,
 No type-scale tokens: sizes come from Tailwind utilities (`text-sm`,
 `text-2xl`, …) on each screen.
 
+### Amendment 2026-12-15 (UI identity arc, T2/S4) — display serif
+
+A second **display-serif family** is added for the UI identity arc, with two
+roles: **fiscal document titles** and the **correlativo column** of document
+tables.
+
+- Implementation route: a bundled serif loaded via `next/font` (not a system
+  fallback). Candidate chosen: **Source Serif 4**. The artboards' `Georgia,
+  "Times New Roman", Times, serif` stack is a visual stand-in for that bundled
+  font, not a shipped font decision.
+- Caveat to re-verify at implementation: Georgia has **no `tnum` (tabular
+  figures) feature** and relies on constant-width digits; the
+  `font-variant-numeric: tabular-nums` / `font-feature-settings: "tnum" 1`
+  alignment declared on the correlativo column is therefore only a stand-in and
+  must be re-checked with the bundled font (Source Serif 4 ships `tnum`) before
+  the column alignment is considered proven.
+- No token is registered in `app/src/app/globals.css` by this amendment: the
+  family is wired when the identity arc's first screen family lands.
+
 ## Spacing
 
 No custom spacing tokens. Tailwind default scale (4px base) throughout.
@@ -65,6 +86,9 @@ instant color/background changes.
   `bg-accent`, …) — never raw hex in markup (the registry is the only palette).
 - Buttons: `bg-accent text-accent-fg rounded-md min-h-11` pattern (visible in
   the login form and action buttons); minimum target height 44px (touch).
+- Button cursor (ux-buttons S1, `@layer base` in globals.css): enabled buttons and
+  `[role="button"]` get `cursor: pointer`; disabled/`aria-disabled` get
+  `cursor: not-allowed` — Tailwind 4 preflight no longer provides either.
 - Button variants (button-color-semantics): solid `bg-accent` primary;
   solid `bg-danger text-danger-fg` destructive; `border-danger/40 text-danger`
   destructive rows; `bg-warn text-accent-fg` warning;

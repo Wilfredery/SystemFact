@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-tinta-sello.html",
+  "handoffs": {
+    "03-tinta-sello.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-15T20:26:53.626Z",
+      "startedAt": "2026-12-15T20:27:26.958Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/ui-identity-arc.md",
+      "note": "Tinta y sello chosen from three directions. JD on the design first (standing order), then implement on the real stack: token architecture stays semantic (per-empresa accent override + dark mode depend on it)."
+    }
+  }
+}
