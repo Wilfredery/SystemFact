@@ -1,3 +1,9 @@
+## [0.74.0](https://github.com/Wilfredery/SystemFact/compare/v0.73.20...v0.74.0) (2026-12-15)
+
+### Features
+
+* **suscripcion:** la pantalla de suscripción queda totalmente oculta en esta versión — la entrada `Suscripción` sale del menú lateral, `/suscripcion` redirige al dashboard y el aviso de suscripción se desmonta del shell; la ruta `suscripcion/exportar-datos` sigue viva y el módulo `modules/suscripciones` queda intacto para la versión futura con Paddle (odd/tasks/ui-identity-arc.md S1, decisión del dueño 2026-12-15).
+
 ## [0.73.20](https://github.com/Wilfredery/SystemFact/compare/v0.73.19...v0.73.20) (2026-12-15)
 
 ### Bug Fixes
