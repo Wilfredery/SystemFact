@@ -8,7 +8,8 @@
  * pipeline de entrega debe subir la versión (app/package.json +
  * .release-please-manifest.json + app/CHANGELOG.md, al menos uno de los tres).
  * Todo lo demás es exento y nunca falla: docs, odd, markdown, README/LICENSE,
- * tests y las herramientas (app/tools/**, salvo el propio guardián y su test: GUARD_FILES).
+ * tests y las herramientas (app/tools/** y app/e2e/**, salvo los archivos que juzgan
+ * cada PR: GUARD_FILES).
  *
  * Uso:
  *   node tools/scripts/check-version-bump.mjs <base-sha>
@@ -68,6 +69,12 @@ export const GUARD_FILES = [
   "app/tools/ci/ci-gate-decision.test.mjs",
   "app/tools/ci/assert-lane-origin.ts",
   "app/tools/ci/assert-lane-origin.test.ts",
+  // Los jueces que CI ejecuta desde la copia de la BASE en pull_request también
+  // juzgan cada PR: debilitarlos exige bump y deja rastro en el changelog
+  // (run-5 X-8b545dfdf9 / X-09f7ecc310).
+  "app/tools/ci/check-conventional-commits.ts",
+  "app/tools/ci/conventional-commits.ts",
+  "app/e2e/assert-no-skips.mjs",
 ];
 
 /** Los tres archivos que debe tocar el PR para satisfacer el bump. */

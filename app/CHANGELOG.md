@@ -1,3 +1,9 @@
+## [0.73.18](https://github.com/Wilfredery/SystemFact/compare/v0.73.17...v0.73.18) (2026-12-15)
+
+### Bug Fixes
+
+* **ci:** the three judge scripts (CI gate decision, conventional-commits checker, E2E skip assert) now execute from the BASE ref on pull_request events instead of the PR's own checkout, so a PR can no longer weaken the checks that judge it (run-5 X-8b545dfdf9); the commits checker and the E2E skip assert now require a version bump like the other non-exempt paths, closing their silent exemption (run-5 X-09f7ecc310). Pinned action SHAs unchanged.
+
 ## [0.73.17](https://github.com/Wilfredery/SystemFact/compare/v0.73.16...v0.73.17) (2026-12-15)
 
 ### Bug Fixes
