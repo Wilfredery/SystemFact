@@ -9,6 +9,20 @@ describe("withSecureOnHttps", () => {
     expect(withSecureOnHttps({ path: "/" }, "http")).toEqual({ path: "/" });
   });
 
+  it("forces httpOnly when the forwarded protocol is https", () => {
+    expect(
+      withSecureOnHttps({ path: "/", httpOnly: false }, "https").httpOnly,
+    ).toBe(true);
+    expect(withSecureOnHttps({ path: "/" }, "https").httpOnly).toBe(true);
+  });
+
+  it("keeps the @supabase/ssr default httpOnly over plain http", () => {
+    expect(
+      withSecureOnHttps({ path: "/", httpOnly: false }, "http"),
+    ).toEqual({ path: "/", httpOnly: false });
+    expect(withSecureOnHttps({ path: "/" }, "http")).toEqual({ path: "/" });
+  });
+
   it.each([null, undefined, ""])(
     "does not force secure when the protocol is %p",
     (proto) => {
@@ -36,7 +50,6 @@ describe("withSecureOnHttps", () => {
     const options = {
       path: "/",
       sameSite: "lax" as const,
-      httpOnly: false,
       maxAge: 3600,
       expires,
       domain: "systemfact.vercel.app",
@@ -45,6 +58,7 @@ describe("withSecureOnHttps", () => {
     expect(withSecureOnHttps(options, "https")).toEqual({
       ...options,
       secure: true,
+      httpOnly: true,
     });
   });
 

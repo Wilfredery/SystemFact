@@ -1,3 +1,9 @@
+## [0.73.20](https://github.com/Wilfredery/SystemFact/compare/v0.73.19...v0.73.20) (2026-12-15)
+
+### Bug Fixes
+
+* **seguridad:** las cookies de sesión de Supabase (`sb-*`) ahora llevan `httpOnly: true` cuando la petición es HTTPS, además de `Secure`; la app no tiene cliente de Supabase en el navegador (pineado por `tools/config/supabase-session-model.test.ts`) y solo el proxy refresca la sesión, así que JavaScript de página no necesita los tokens de acceso/refresco y un XSS ya no puede leerlos desde `document.cookie`. En http plano (local/E2E) se conserva el valor por defecto de `@supabase/ssr` (run-5 X-193926c624).
+
 ## [0.73.19](https://github.com/Wilfredery/SystemFact/compare/v0.73.18...v0.73.19) (2026-12-15)
 
 ### Bug Fixes
