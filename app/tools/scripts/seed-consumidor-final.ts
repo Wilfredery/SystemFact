@@ -24,6 +24,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { getOrCreateConsumidorFinalEnTx } from "@/modules/cliente/application/consumidor-final";
 import type { Cliente } from "@/modules/cliente/domain/cliente";
@@ -70,8 +71,9 @@ async function main(): Promise<void> {
       "seed-consumidor-final: set DIRECT_URL (preferred) or DATABASE_URL in .env",
     );
   }
+  const ssl = supabaseDatabaseSsl(url);
   const db = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: url }),
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
   });
   try {
     const res = await seedConsumidorFinal(db);

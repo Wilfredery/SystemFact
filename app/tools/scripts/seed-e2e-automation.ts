@@ -47,6 +47,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import {
   correoAuthDeNombreUsuario,
   EMPRESA_DEMO,
@@ -233,7 +234,10 @@ async function main(): Promise<void> {
   const step = (label: string): string => label;
   const probed: { url: string; cred: Creds }[] = [];
   for (const [i, url] of candidates().entries()) {
-    const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+    const ssl = supabaseDatabaseSsl(url);
+    const db = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+    });
     try {
       const cred = await probe(db, i === 0 ? "primary" : "fallback");
       probed.push({ url, cred });
@@ -268,7 +272,10 @@ async function main(): Promise<void> {
       "seed-e2e-automation: no probed connection carries the app schema (public.USUARIO).",
     );
   }
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: dataTarget.url }) });
+  const dataSsl = supabaseDatabaseSsl(dataTarget.url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: dataTarget.url, ...(dataSsl ? { ssl: dataSsl } : {}) }),
+  });
   const password = randomBytes(30).toString("base64url"); // 40 chars, URL-safe
   try {
     // Structural tenant (RNC-keyed) — identical shapes to seed-cloud-bootstrap.
@@ -338,7 +345,10 @@ async function main(): Promise<void> {
       auth = await asegurarAuthE2E(db, password, authTarget.cred.pgcrypto!);
     } else if (!skipAuth && authTarget !== undefined && dataTarget.url !== authTarget.url) {
       console.log(step("step: auth.users on SEPARATE auth connection"));
-      const authDb = new PrismaClient({ adapter: new PrismaPg({ connectionString: authTarget.url }) });
+      const authSsl = supabaseDatabaseSsl(authTarget.url);
+      const authDb = new PrismaClient({
+        adapter: new PrismaPg({ connectionString: authTarget.url, ...(authSsl ? { ssl: authSsl } : {}) }),
+      });
       try {
         auth = await asegurarAuthE2E(authDb, password, authTarget.cred.pgcrypto!);
       } finally {

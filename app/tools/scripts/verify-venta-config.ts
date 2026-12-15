@@ -49,6 +49,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import {
   DESC_MAX_CLAVE,
   PLAZO_DEVOLUCION_CLAVE,
@@ -83,7 +84,10 @@ function crearCliente(): PrismaClient {
       "verify-venta-config: set DIRECT_URL (preferred) or DATABASE_URL in .env",
     );
   }
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  return new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
 }
 
 /** Render control characters as visible literals so tenant text cannot drive the terminal. */

@@ -31,6 +31,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import type { RetencionClave } from "@/modules/compra/domain/calculators";
 
 /** Percent-form values, matching the retention reader's accepted grammar. */
@@ -124,7 +125,10 @@ async function main(): Promise<void> {
       "seed-retencion-config: set DIRECT_URL (preferred) or DATABASE_URL in .env",
     );
   }
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     const res = await seedRetencionConfig(db);
     console.log(

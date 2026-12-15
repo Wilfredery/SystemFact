@@ -36,6 +36,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { crearVenta, cancelarVenta } from "@/modules/venta/application/venta-service";
 import { confirmarVenta } from "@/modules/venta/application/confirmar-venta";
@@ -45,7 +46,13 @@ import { crearDevolucion } from "@/modules/devolucion/application/crear-devoluci
  * Superuser bypass-RLS client for seed/observe/cleanup ONLY — the flows under
  * test never touch it (same boundary as the integration harness fixtures).
  */
-const sdb = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DIRECT_URL }) });
+const sdbSsl = supabaseDatabaseSsl(process.env.DIRECT_URL ?? "");
+const sdb = new PrismaClient({
+  adapter: new PrismaPg({
+    connectionString: process.env.DIRECT_URL,
+    ...(sdbSsl ? { ssl: sdbSsl } : {}),
+  }),
+});
 
 const VIG_INICIO = new Date("2000-01-01T00:00:00.000Z");
 const VIG_FIN = new Date("2099-12-31T23:59:59.000Z");
