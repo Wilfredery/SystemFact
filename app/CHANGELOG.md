@@ -1,3 +1,9 @@
+## [0.76.0](https://github.com/Wilfredery/SystemFact/compare/v0.75.0...v0.76.0) (2026-12-15)
+
+### Features
+
+* **cobros:** la pizarra de cuentas por cobrar adopta la identidad tinta y sello — separadores punteados derivados de tokens (el encabezado fijo conserva su regla), banda de troquel bajo las cifras del resumen, correlativo en la familia serif de documentos, chips de estado y de filtro con etiqueta y color, paginación discreta y estados hover/seleccionado distinguibles; sin cambios de datos, RLS ni paginación (odd/tasks/ui-identity-arc.md S4, diseño JD-aprobado).
+
 ## [0.75.0](https://github.com/Wilfredery/SystemFact/compare/v0.74.0...v0.75.0) (2026-12-15)
 
 ### Features
