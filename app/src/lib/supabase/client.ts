@@ -10,17 +10,17 @@ import { withSecureOnHttps } from "./cookie-options";
  * This is shared infrastructure utility (exception to the module layout —
  * see AGENTS.md / auth module docs).
  *
- * Cookie flags: the auth cookies keep the @supabase/ssr defaults on purpose
- * (`httpOnly: false`, `sameSite: "lax"`, `path: "/"`). `Secure` is NOT among
- * the defaults, so it is set explicitly on HTTPS (`withSecureOnHttps`) and
- * proven in production by the prod smoke (`e2e-prod/session-smoke.spec.ts`;
- * docs/22 T6). Do NOT force
- * `httpOnly: true` here or in `proxy.ts`: that is a session-lifecycle change,
- * not a one-line hardening, and it must be tested against refresh before it
- * ships. There is also deliberately no browser-side Supabase client in this
- * app (pinned by `tools/config/supabase-session-model.test.ts`): only the proxy
- * refreshes the session, which is what makes the inactivity timeout mean what
- * it says. See docs/22 T6.
+ * Cookie flags: the auth cookies keep @supabase/ssr's `sameSite: "lax"` and
+ * `path: "/"` defaults. `Secure` is NOT among the defaults, so it is set
+ * explicitly on HTTPS (`withSecureOnHttps`) and proven in production by the
+ * prod smoke (`e2e-prod/session-smoke.spec.ts`; docs/22 T6). On HTTPS
+ * `httpOnly` is forced to `true` as well: there is deliberately no browser-side
+ * Supabase client in this app (pinned by
+ * `tools/config/supabase-session-model.test.ts`): only the proxy refreshes the
+ * session, which is what makes the inactivity timeout mean what it says, so
+ * page JavaScript never needs the access/refresh tokens and XSS must not be
+ * able to read them from `document.cookie`. Plain http keeps the library
+ * default so the local/E2E stack still works (run-5 X-193926c624).
  */
 export async function createClient() {
   const cookieStore = await cookies();
