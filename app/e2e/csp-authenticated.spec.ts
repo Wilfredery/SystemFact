@@ -72,6 +72,18 @@ const RUTAS_FLUIDAS = new Set([
   "/auditoria",
 ]);
 
+/**
+ * Routes whose page.tsx is a DELIBERATE redirect stub, not a screen. The walker
+ * derives its list from the filesystem, so a stub still looks like a page; the
+ * "must render, not redirect" assertion would fail on it. For these, the walk
+ * asserts the redirect instead: it lands on the mapped destination AND that
+ * destination renders its <main> (content assertion — never a black screen).
+ * The mapping itself is the contract being pinned, so it is explicit here and
+ * updated in the same arc as the decision it mirrors (odd/tasks/ui-identity-arc.md
+ * S1: /suscripcion is fully hidden this version; it returns with the Paddle arc).
+ */
+const RUTAS_REDIRECCION = new Map<string, string>([["/suscripcion", "/dashboard"]]);
+
 test.afterAll(async () => {
   await pool.end();
 });
@@ -122,6 +134,29 @@ test.describe("CSP across the authenticated pages (S5/S7)", () => {
         }
         return String(id);
       });
+
+      // Redirect stubs pin the redirect contract, not a rendering screen (see
+      // RUTAS_REDIRECCION): the landing must be the mapped route AND render <main>.
+      const destinoRedireccion = RUTAS_REDIRECCION.get(pattern);
+      if (destinoRedireccion !== undefined) {
+        const antes = violations.length;
+        await page.goto(url, { waitUntil: "load" });
+        await page.waitForTimeout(1_000);
+        expect(
+          new URL(page.url()).pathname,
+          `${pattern} must redirect to ${destinoRedireccion} (deliberate full-hide contract)`,
+        ).toBe(destinoRedireccion);
+        const mainDestino = await page.locator("main").count();
+        expect(
+          mainDestino,
+          `${pattern} must land on a rendered ${destinoRedireccion} <main> (an empty hydrated root = black screen)`,
+        ).toBeGreaterThan(0);
+        visited.push(`${url} → ${destinoRedireccion}`);
+        for (const violation of violations.slice(antes)) {
+          findings.push(`${url}: ${describeViolation(violation)}`);
+        }
+        continue;
+      }
 
       const before = violations.length;
       await page.goto(url, { waitUntil: "load" });
