@@ -1,0 +1,1393 @@
+<!doctype html>
+<!--
+  SystemFact · design/ajustes · pantalla "Ajustes" (T3, S2 + S3) sobre la identidad
+  ratificada "Tinta y sello" (design/ui-identity/03-tinta-sello.html).
+  Dirección ÚNICA: la identidad ya está decidida (owner + JD r1, L5); lo nuevo es
+  la arquitectura de información de esta pantalla. Sin scripts, sin URLs externas,
+  sin fuentes externas: HTML + CSS + SVG en línea. La única interacción de vista
+  previa es CSS puro: los radios nativos de name="tema" viven DENTRO del
+  role="radiogroup" y .cuenta-rejilla:has(#tema-oscuro:checked) .preview
+  intercambia los 15 tokens oscuros ratificados sobre la tarjeta de vista previa.
+  Los estados de guardado se modelan como patrón documentado (ver GUARDADO).
+
+  REGISTRO CLARO RATIFICADO (byte-igual a app/src/app/globals.css :root):
+    --ink            #2b2b2b
+    --ink-muted      #666666
+    --surface        #ffffff
+    --surface-muted  #f2f2f2
+    --surface-raised #e8e8e8
+    --line           #e0e0e0
+    --accent         #2e7d32
+    --accent-fg      #ffffff
+    --warn           #856404
+    --warn-bg        #fff3cd
+    --link           #0066cc
+    --danger         #8b0000
+    --danger-fg      #ffffff
+    --success-bg     #e8f5e9
+    --success-fg     #1b5e20
+  REGISTRO OSCURO RATIFICADO (mismos roles; byte-igual a globals.css
+  @media prefers-color-scheme: dark y .dark; se aplica a .preview al marcar
+  "Oscuro" en el tema S2):
+    --ink            #e8e8e8
+    --ink-muted      #a3a3a3
+    --surface        #1a1a1a
+    --surface-muted  #242424
+    --surface-raised #2e2e2e
+    --line           #3d3d3d
+    --accent         #66bb6a
+    --accent-fg      #1a1a1a
+    --warn           #ffd54f
+    --warn-bg        #3a3020
+    --link           #7fb8ff
+    --danger         #ff6e6e
+    --danger-fg      #1a1a1a
+    --success-bg     #17331d
+    --success-fg     #a5d6a7
+
+  S2 · TU CUENTA (por usuario):
+  - Usuario y rol como valores etiquetados (no una cadena con punto medio).
+  - Tema claro/oscuro: preferencia POR USUARIO, no de la empresa. La persistencia
+    NO puede ser una columna de USUARIO editable por el inquilino: la migración
+    20261114120000_usuario_writes_admin_only exige es_admin='true' (o bootstrap o
+    la rama de login sin authUserId) para UPDATE en USUARIO, así que Operador y
+    Despachador no podrían guardar su tema. El tema tiene su propio camino de
+    escritura protegido por RLS (propuesta para el PR de implementación: tabla
+    PREFERENCIA_USUARIO con usuarioId PK y tema CLARO/OSCURO, con política RLS
+    que permite escribir SOLO la fila propia vía app.current_usuario_id). El
+    servidor la aplica antes del primer pintado: el layout autenticado lee la
+    preferencia y fija la clase .dark en la etiqueta html en el servidor (sin
+    FOUC). Este artboard demuestra el intercambio de registro solo con CSS
+    (:checked + los 15 valores oscuros ratificados sobre la tarjeta de vista
+    previa). En producción el tema intercambia la clase .dark /
+    prefers-color-scheme de globals.css, nunca un bloque nuevo.
+
+  S3 · PAR DE ACENTO (regla arrastrada de JD r1, L5 y L6, ampliada por el JD de
+  este artboard):
+  Ajustes fija --accent y --accent-fg JUNTOS como un par validado en el servidor.
+  EL CONJUNTO DE CANDIDATOS DE FG ES POR REGISTRO: el registro claro prueba
+  {blanco, --ink #2b2b2b} y el registro oscuro prueba {blanco, --accent-fg oscuro
+  #1a1a1a} — el fg propio ratificado del registro oscuro, NO el --ink oscuro
+  #e8e8e8 (ese es el equivalente de --ink del registro claro y no puede llegar a
+  4.5:1 sobre ningún acento que haya pasado el piso de texto oscuro, L>=0.2544;
+  #1a1a1a sí llega a >=4.5:1 sobre todo acento con L>=0.2215, lo que cubre cada
+  accentOscuroHex derivado y el #66bb6a ratificado de respaldo, 7.36:1). Así el
+  par guardado en oscuro es siempre AA.
+  En el registro claro el servidor se queda con el candidato que alcanza >=4.5:1
+  contra el acento guardado (camino rápido: el cruce de igual contraste entre
+  blanco y --ink está en L≈0.229, con blanco válido si L<=0.1833 y --ink válido
+  si L>=0.2837; p. ej. #e9b949: 1.83:1 contra blanco y 7.75:1 contra --ink).
+  BANDA MUERTA del registro claro: L en [0.183, 0.284], donde NINGUNO de los dos
+  candidatos llega a 4.5:1 (tono medio, p. ej. #858585); ahí el servidor ajusta
+  mínimamente la luminosidad del acento hasta que uno pase y NOTIFICA el ajuste
+  al admin (mismo patrón que las variantes oscuras); el par guardado es siempre
+  AA. El valor guardado es un hex validado en el servidor aplicado SOLO como
+  variables CSS, nunca CSS crudo inyectado.
+
+  PASE DE CONTRASTE EN LOS DOS REGISTROS: el acento de empresa debe pasar >=3:1
+  (uso no textual: anillo de foco, chips, marcadores) contra la superficie CLARA
+  (--surface #ffffff) Y contra las superficies del registro OSCURO (--surface
+  #1a1a1a y --surface-muted #242424), y >=4.5:1 donde el acento se usa como
+  TEXTO (la entrada activa de la navegación lateral, que se apoya en
+  --surface-muted). Si un acento de empresa no aprueba el pase oscuro, el
+  servidor DERIVA accentOscuroHex de forma determinista: oscurece o aclara el
+  acento guardado mínimamente hasta alcanzar >=4.5:1 como texto sobre
+  --surface-muted #242424 Y >=3:1 sobre #1a1a1a, y lo guarda en la tabla (ver
+  DÓNDE SE GUARDA); el admin no lo teclea. REGLA DE RENDER EN OSCURO: bajo .dark
+  la navegación activa, chips y anillos usan accentOscuroHex (o el #66bb6a
+  ratificado si está sin definir), mientras que --accent-fg sobre el relleno del
+  acento se recalcula con el conjunto de candidatos de su registro ({blanco,
+  --ink #2b2b2b} en claro; {blanco, #1a1a1a} en oscuro). El
+  acento ratificado del registro oscuro es #66bb6a: 7.36:1 contra #1a1a1a y
+  6.56:1 contra #242424, así que pasa ambos pisos sin derivación. Contraste
+  verificado visible para el valor actual #2e7d32: 5.13:1 contra blanco y
+  5.13:1 contra --surface (>=4.5:1 con su fg blanco, >=3:1 sobre el fondo;
+  4.58:1 como texto sobre --surface-muted claro, pero 3.03:1 contra #242424, que
+  en oscuro obliga a derivar accentOscuroHex). Las cifras de este artboard
+  corresponden al valor predeterminado; en la implementación las calcula el
+  servidor al validar el hex.
+
+  S3 · DÓNDE SE GUARDA EL COLOR DE LA EMPRESA:
+  El color por empresa NO puede ser una columna de EMPRESA editable por el
+  inquilino: desde la migración 20261215120000_empresa_writes_bootstrap_only
+  las escrituras en EMPRESA son solo de bootstrap. El color persiste en su
+  propia tabla con escritura reservada a administradores (propuesta para el PR
+  de implementación): PERSONALIZACION_EMPRESA con empresaId como PK, accentHex,
+  accentFgHex, accentOscuroHex (nullable, derivado y escrito SOLO por el
+  servidor), zonaHeaderHex y zonaBodyHex (nullable, hex del registro CLARO
+  escritos por el admin), zonaHeaderHexOscuro y zonaBodyHexOscuro (nullable,
+  equivalentes oscuros derivados y escritos SOLO por el servidor al guardar) y
+  version para bloqueo optimista (cada guardado incrementa version y revalidarla
+  evita pisar un cambio concurrente); RLS con escritura solo para admin
+  (app.current_es_admin) y lectura para el inquilino. El guardado es idempotente
+  y revalida (ver GUARDADO). Alternativa evaluada y descartada: reutilizar
+  CONFIGURACION_EMPRESA (ya trae escritura solo admin y bloqueo por versión)
+  pero almacena parámetros fiscales clave-valor con ventanas de vigencia, así
+  que se rechaza para el color por sus columnas tipadas y bloqueos por campo.
+
+  GUARDADO (dos caminos de escritura: tema y color de empresa):
+  Cada sección con escritura tiene su acción primaria "Guardar" y usa el chip
+  pequeño por sección solo como retroalimentación VISUAL (tres estados
+  mutuamente excluyentes: Guardando… / Guardado / No se pudo guardar; el chip no
+  lleva role ni aria-live). Las DOS secciones pueden fallar a la vez, así que la
+  semántica vive en UNA sola región de pantalla dentro de <main>, un único
+  elemento PERSISTENTE con role="alert" que nunca se elimina ni se reinserta: su
+  contenido de texto se intercambia entre "Guardando…", "Guardado" y el fallo,
+  de modo que el lector de pantalla anuncia también el éxito (WCAG 4.1.3).
+  SEVERIDAD DE LA REGIÓN: el role="alert" permanece siempre; aria-live es
+  "polite" para "Guardando…" y "Guardado", y SOLO cambia a
+  aria-live="assertive" cuando se inyecta el texto de fallo (o el fallo se
+  inyecta de forma asertiva en la misma región persistente). Ambas secciones
+  enrutan sus fallos a esa misma región; solo el fallo más reciente la ocupa. El botón "Reintentar" de cada
+  sección vive fuera de la región (una alerta no debe contener controles) y el
+  valor que el admin eligió se conserva en el campo. Si se animan los puntos de
+  "Guardando…", la animación respeta prefers-reduced-motion.
+  Reglas de escritura (AGENTS.md, concurrencia e idempotencia): las Server
+  Actions son idempotentes (reintentar no duplica efectos) y revalidan rol y
+  valor en el servidor; el botón Guardar queda disabled + aria-busy="true"
+  desde el primer clic y el servidor revalida todo. Tema: por usuario
+  (PREFERENCIA_USUARIO, escritura solo de la fila propia). Color y zonas: por
+  empresa y solo admin (PERSONALIZACION_EMPRESA); el mismo "Guardar color"
+  persiste el par de acento (con accentOscuroHex derivado), los dos hex de zona
+  del registro claro y sus dos equivalentes oscuros derivados por el servidor,
+  todo dentro de withTenantTransaction.
+  Un solo role="alert" dentro de <main> por pantalla (design/system.md): por eso
+  la región de pantalla es única y la comparten el rechazo por contraste (ver
+  abajo) y los errores de guardado de ambas secciones; solo el mensaje más
+  reciente ocupa la región.
+  En este artboard el chip se muestra como guía de estados junto al botón
+  (markup estático, sin JS); el markup real reutiliza los chips .estado-chip
+  solo como señal visual:
+
+    <button type="button" class="btn-guardar">Guardar tema</button>
+    <p class="estado-chip estado-chip--listo" aria-hidden="true">Guardado</p>
+    <button type="button" class="btn-restaurar">Reintentar</button>
+
+    UNA sola región viva de pantalla dentro de <main>, persistente (no se
+         elimina ni se reinserta): su texto cambia entre los tres estados. El
+         role="alert" no cambia; aria-live es "polite" para Guardando…/Guardado
+         y pasa a "assertive" solo al inyectar el texto de fallo.
+    <div class="alerta-pantalla" role="alert" aria-live="polite" aria-atomic="true">Guardado</div>
+
+  ESTADO DE ALERTA DE CONTRASTE (patrón documentado, no visible en el estado
+  válido del tablero): si un hex elegido falla el piso del registro claro o del
+  oscuro (>=3:1 en uso no textual, >=4.5:1 como texto) y no hay variante
+  derivable, el servidor rechaza el guardado y la tarjeta muestra, en lugar del
+  sello "Contraste verificado", el aviso con el par --warn sobre --warn-bg
+  (4.96:1 en claro y 9.17:1 en oscuro). El aviso se enruta a la MISMA región
+  única de pantalla con role="alert" descrita en GUARDADO (el rechazo por
+  contraste ES el error de guardado de esa sección); solo el mensaje más
+  reciente ocupa la región. El sello "Contraste verificado" es texto estático de
+  la lectura: no lleva rol de región viva.
+  DIRECCIÓN DEL AVISO DE RECHAZO: el mensaje nombra la dirección del fallo. Si
+  el hex guardado es DEMASIADO OSCURO contra el texto requerido, el aviso ofrece
+  un tono MÁS CLARO; si es DEMASIADO CLARO, ofrece un tono MÁS OSCURO. Ambas
+  direcciones existen: el piso del registro claro en zonas rechaza hex
+  demasiado oscuros (donde "más oscuro" sería un consejo imposible) y el caso
+  #e9b949 del par de acento es el demasiado claro (1.83:1 contra blanco).
+
+    En fallo, la MISMA región persistente cambia aria-live a "assertive" (el
+    role="alert" no cambia) al inyectar el texto de fallo.
+    Variante A · demasiado claro (p. ej. par de acento #e9b949):
+    <div class="alerta-pantalla" role="alert" aria-live="assertive" aria-atomic="true">
+      <p class="aviso-contraste">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+             stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v5"/>
+             <path d="M12 17h.01"/></svg>
+        Este color es demasiado claro para el texto previsto (1.83:1). Elige un tono más oscuro.
+      </p>
+    </div>
+
+    Variante B · demasiado oscuro (p. ej. zona clara rechazada #9e9e9e):
+    <div class="alerta-pantalla" role="alert" aria-live="assertive" aria-atomic="true">
+      <p class="aviso-contraste">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+             stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v5"/>
+             <path d="M12 17h.01"/></svg>
+        Este color es demasiado oscuro para el texto previsto (2.14:1). Elige un tono más claro.
+      </p>
+    </div>
+
+    .aviso-contraste {
+      display: flex; align-items: flex-start; gap: 8px;
+      padding: 8px 10px; border-radius: var(--radio);
+      border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface));
+      background: var(--warn-bg); color: var(--warn);
+      font-size: 12.5px; font-weight: 600;
+    }
+    .aviso-contraste svg { width: 16px; height: 16px; flex: 0 0 auto; }
+
+  S3 · SECCIÓN SOLO ADMINISTRADORES:
+  "Color de la empresa" y "Zonas de la empresa" son exclusivas del rol admin. El
+  servidor no renderiza estas secciones para roles no administrativos (cero
+  marcado, igual que la rama esAdmin del shell); además el servidor revalida el
+  rol al guardar. Un usuario no admin ve "Tu cuenta" (usuario, rol y tema) y el
+  resto de la pantalla sin estas secciones. Aquí se muestra la vista de admin con
+  la etiqueta visible "Solo administradores".
+
+  S3 · GANCHOS POR ZONA (contrato ya enviado en la app): --zone-header (banda
+  del encabezado) y --zone-body (cuerpo/tabla) existen en globals.css:48-49 y
+  por defecto valen transparent; los componentes los superponen a la superficie
+  base con linear-gradient. "Predeterminado" significa dejar el gancho SIN
+  DEFINIR (transparent), no pintar la superficie; solo un hex validado en
+  servidor (o un tinte derivado con color-mix) sobrescribe un gancho. El
+  contrato completo: valores hexadecimales validados y normalizados en el
+  servidor y aplicados de forma exclusiva como variables CSS; NUNCA CSS crudo,
+  URLs ni funciones. Sin pie de página en el shell actual: la zona de pie queda
+  fuera de alcance hasta que exista.
+
+  S3 · SUGERENCIAS DEL SELECTOR: los botones .sugerencia-* son colores de marca
+  plausibles que el admin puede elegir; NO son valores del registro de tokens
+  (solo --accent #2e7d32 es el valor actual y predeterminado). Cada sugerencia
+  lleva el fg de su par calculado por luminancia y cumple AA >=4.5:1 con su fg
+  en el registro claro. Revisadas contra el registro oscuro, las CINCO
+  sugerencias usan la derivación oscura ajustada del servidor (accentOscuroHex,
+  ver PAR DE ACENTO): cuatro no llegan a 3:1 contra --surface-muted #242424 y
+  las cinco quedan por debajo de 4.5:1 como texto de la entrada activa de la
+  navegación; el acento oscuro ratificado #66bb6a sí pasa (7.36:1 contra #1a1a1a
+  y 6.56:1 contra #242424).
+
+  SUGERENCIAS (fondo / fg / fg vs acento / acento vs --surface claro / acento vs
+  #1a1a1a / acento vs #242424 / pase oscuro):
+    #2e7d32 / #ffffff / 5.13:1 / 5.13:1 / 3.39:1 / 3.03:1  (actual y predeterminado; pasa 3:1, como texto en oscuro deriva)
+    #1a6fb5 / #ffffff / 5.27:1 / 5.27:1 / 3.30:1 / 2.95:1  (falla 3:1 contra #242424: deriva)
+    #b53a2e / #ffffff / 5.82:1 / 5.82:1 / 2.99:1 / 2.67:1  (falla 3:1 en ambos fondos oscuros: deriva)
+    #7a4fa3 / #ffffff / 6.04:1 / 6.04:1 / 2.88:1 / 2.57:1  (falla 3:1 en ambos fondos oscuros: deriva)
+    #0f766e / #ffffff / 5.47:1 / 5.47:1 / 3.18:1 / 2.84:1  (falla 3:1 contra #242424: deriva)
+
+  S3 · TONOS DERIVADOS: la franja de tonos usa solo color-mix sobre --accent,
+  --surface y --ink; ningún hex nuevo. Si el acento cambia, la franja se recalcula.
+
+  NAVEGACIÓN (S2/S3): el shell real (app/src/shared/ui/app-shell/shell.tsx) tiene
+  12 entradas de admin tras ocultar Suscripción (S1): Dashboard, Venta, Cobros,
+  Inventario, Productos, Clientes, Proveedores, Compras, Caja, Reportes,
+  Administración y Auditoría (solo admin). Este artboard añade la entrada
+  propuesta "Ajustes" después de Administración y antes de Auditoría (13 filas
+  en la vista de administrador). Un usuario no admin ve 12 filas: las 11 primeras
+  más Ajustes, sin Auditoría y sin las secciones de color de empresa. El artboard
+  ratificado de Cobros muestra 11 filas porque no incluye Auditoría; la fuente de
+  verdad del orden es el NAV_ITEMS del shell.
+
+  LAYOUT MATH — 1093x600 (viewport efectivo del owner, S4):
+  Ancho (medido en navegador con el rail ya colapsado):
+    Viewport 1093 − rail colapsado 64 = 1029; menos padding de <main> 2×16 = 997
+    útiles. Con la barra de desplazamiento vertical visible quedan 982px y el
+    interior de panel (borde 2 + padding 2×16) 948px.
+    Tu cuenta: columnas 592px + 16 de gap + 340 fija de vista previa = 948.
+    Color de la empresa: columnas 652px + 16 de gap + 280 fija del par = 948.
+      Fila de sugerencias: los 5 botones (hex de 7 caracteres + nota "*",
+      medidos 85-108px cada uno) caben en una sola fila (44px de alto, misma
+      línea base) dentro de 652px; la nota al pie de la fila ocupa un renglón.
+      Franja de tonos: 8 pistas de (652 − 7×6) / 8 ≈ 76px cada una.
+    Zonas abiertas: 2 filas, rejilla 24 + 200 + 132 + 240 + 3 gaps de 12 = 632px
+      ≤ 948, holgura 316px.
+    (A >=1101px: 1366 − rail 236 − padding 2×26 = 1078px útiles. Ese es el estado
+    renderizado por defecto: 1366×768.)
+  Alto (medido en navegador; las dos cabeceras de panel miden 44px porque
+  alojan la acción "Guardar" y la guía de estados del guardado):
+    1366×768: <main> clientHeight 713 y scrollHeight 770 con las zonas
+      colapsadas: el botón Guardar añade 57px y <main> desplaza verticalmente
+      (overflow-y:auto, 57px); scrollWidth == clientWidth (1130): sin scroll
+      horizontal. Con las zonas abiertas scrollHeight 951 (238px de scroll).
+    1093×600: cabecera 54 → <main> clientHeight 545 y scrollHeight 770 con las
+      zonas colapsadas: el contenido excede en 225px y <main> desplaza
+      verticalmente; scrollWidth == clientWidth (1029): sin scroll horizontal.
+      Con las zonas abiertas scrollHeight 951 (406px de scroll) y siguen sin
+      aparecer ítems desbordados en horizontal.
+    1920×1080 (medido): clientHeight 1025 == scrollHeight 1025; cabe todo.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajustes: Tinta y sello</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #ffffff;
+    --surface-muted: #f2f2f2;
+    --surface-raised: #e8e8e8;
+    --line: #e0e0e0;
+    --ink: #2b2b2b;
+    --ink-muted: #666666;
+    --accent: #2e7d32;
+    --accent-fg: #ffffff;
+    --warn: #856404;
+    --warn-bg: #fff3cd;
+    --link: #0066cc;
+    --danger: #8b0000;
+    --danger-fg: #ffffff;
+    --success-bg: #e8f5e9;
+    --success-fg: #1b5e20;
+
+    /* Georgia es un stand-in visual: en implementación esta familia es el serif
+       empaquetado vía next/font (Source Serif 4). Ver design/system.md. */
+    --font-serif: Georgia, "Times New Roman", Times, serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radio: 6px;
+  }
+
+  /* Derivados del registro: se declaran también sobre .preview para que la
+     tarjeta de vista previa los recalcule con el registro que tenga en ese
+     momento (al marcar "Oscuro", .cuenta-rejilla:has(#tema-oscuro:checked)
+     .preview sobrescribe los 15 tokens en el mismo elemento y estos derivados
+     resuelven con ellos). */
+  :root,
+  .preview {
+    --control-line: color-mix(in srgb, var(--ink-muted) 70%, var(--line));
+    --punteado: color-mix(in srgb, var(--ink) 34%, var(--line));
+    --punteado-fuerte: color-mix(in srgb, var(--ink) 55%, var(--line));
+    --perforado: color-mix(in srgb, var(--surface-raised) 25%, var(--ink-muted));
+    /* S3 · ganchos por zona: mismo contrato que globals.css:48-49 (transparent
+       por defecto; el componente los superpone a la superficie base con
+       linear-gradient). "Predeterminado" = gancho sin definir/transparent.
+       Sin pie de página en el shell actual: la zona de pie queda fuera de
+       alcance hasta que exista. */
+    --zone-header: transparent;
+    --zone-body: transparent;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    overflow: hidden;
+  }
+
+  .shell { display: flex; flex-direction: column; height: 100vh; min-height: 0; }
+
+  .app-header {
+    flex: 0 0 auto;
+    min-height: 54px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 5px 22px;
+    background: var(--zone-header);
+    border-bottom: 1px solid var(--line);
+  }
+  .empresa-identidad { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .empresa { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  /* Sucursal como elemento etiquetado aparte (no una cadena unida por puntos). */
+  .sucursal-etiqueta {
+    margin: 0;
+    padding-left: 10px;
+    border-left: 2px solid var(--line);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .header-acciones { display: flex; align-items: center; gap: 16px; min-width: 0; }
+  .cambiar-sucursal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .cambiar-sucursal:hover { background: var(--surface-muted); }
+  .usuario { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-muted); }
+  .usuario-nombre { white-space: nowrap; }
+  .rol-etiqueta {
+    padding: 2px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface-muted);
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .cuerpo { display: flex; flex: 1 1 auto; min-height: 0; }
+
+  .lateral {
+    flex: 0 0 236px;
+    width: 236px;
+    padding: 14px 10px;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    overflow-y: auto;
+  }
+  .lateral ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .lateral a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 11px;
+    border-radius: var(--radio);
+    color: var(--ink-muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  .lateral a svg { width: 18px; height: 18px; flex: 0 0 auto; }
+  .lateral a:hover { background: var(--surface-muted); color: var(--ink); }
+  /* Estado activo: el acento de la empresa pinta texto + marcador. */
+  .lateral a[aria-current="page"] {
+    background: var(--surface-muted);
+    color: var(--accent);
+    font-weight: 600;
+    border-left: 2px solid var(--accent);
+    padding-left: 9px;
+  }
+  .lateral a[aria-current="page"]:hover { background: var(--surface-muted); }
+
+  main {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 16px 26px 12px;
+    background: var(--zone-body);
+    overflow-y: auto;
+  }
+
+  .titulo-fila {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 18px;
+    margin-bottom: 10px;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1.08;
+    letter-spacing: 0.005em;
+    color: var(--ink);
+  }
+  /* Subtítulo con piezas reales separadas estructuralmente (sin punto medio). */
+  .subtitulo {
+    margin: 3px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--ink-muted);
+  }
+  .subtitulo-conteo { padding-left: 10px; border-left: 1px solid var(--line); }
+  .subtitulo-conteo strong { color: var(--ink); font-weight: 700; white-space: nowrap; }
+
+  /* Paneles de sección: borde --line sobre --surface (regla de paneles del
+     sistema; sin sombras). */
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    padding: 12px 16px;
+  }
+  .panel + .panel,
+  .panel + .details-zonas { margin-top: 12px; }
+  .panel-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+  .panel-titulo { margin: 0; font-size: 15px; font-weight: 700; color: var(--ink); }
+  .etiqueta-admin {
+    padding: 2px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface-muted);
+    color: var(--ink-muted);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .panel-ayuda { margin: 0 0 8px; font-size: 12.5px; color: var(--ink-muted); }
+
+  /* Guardado: acción primaria por sección + guía de estados (patrón GUARDADO
+     documentado en el comentario del encabezado). */
+  .panel-acciones {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .btn-guardar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radio);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-guardar:hover {
+    background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+    border-color: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  }
+  .btn-guardar:disabled { cursor: progress; }
+  .estados-guia {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--ink-muted);
+  }
+  .estados-guia-titulo { font-weight: 600; }
+  .estado-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border: 1px dashed var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface-muted);
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .estado-chip svg { width: 12px; height: 12px; flex: 0 0 auto; }
+  .estado-chip--listo {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--success-fg) 35%, var(--surface));
+    background: var(--success-bg);
+    color: var(--success-fg);
+  }
+  .estado-chip--error {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--warn) 45%, var(--surface));
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .campo-etiqueta { margin: 0 0 5px; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+  .campo-columna { display: flex; flex-direction: column; gap: 5px; }
+  .campo-columna .campo-etiqueta { margin: 0; }
+
+  /* ---------- S2 · Tu cuenta ---------- */
+
+  .cuenta-rejilla {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    gap: 20px;
+    align-items: start;
+  }
+  .datos { display: flex; flex-wrap: wrap; margin: 0 0 12px; }
+  .dato { min-width: 0; padding: 0 18px; border-left: 1px dotted var(--punteado); }
+  .dato:first-child { padding-left: 0; border-left: 0; }
+  .dato dt { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+  .dato dd { margin: 3px 0 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+  .dato dd .rol-etiqueta { font-size: 12px; }
+
+  .tema-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tema-opcion {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tema-opcion svg { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ink-muted); }
+  .tema-opcion:hover { background: var(--surface-muted); }
+  /* Segmento activo: anillo + tinte + peso, igual que el chip activo de Cobros.
+     Los radios son hermanos previos de las etiquetas dentro del radiogroup. */
+  #tema-claro:checked ~ .opcion-claro,
+  #tema-oscuro:checked ~ .opcion-oscuro {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    font-weight: 700;
+  }
+  #tema-claro:checked ~ .opcion-claro svg,
+  #tema-oscuro:checked ~ .opcion-oscuro svg { color: var(--accent); }
+  #tema-claro:checked ~ .opcion-claro:hover,
+  #tema-oscuro:checked ~ .opcion-oscuro:hover {
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  }
+  #tema-claro:focus-visible ~ .opcion-claro,
+  #tema-oscuro:focus-visible ~ .opcion-oscuro {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tema-nota { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+
+  /* Vista previa viva (CSS puro): los 15 valores oscuros ratificados se aplican
+     a .preview cuando el radio "Oscuro" está marcado (los radios viven dentro
+     del radiogroup, así que se alcanza .preview con :has() sobre la rejilla).
+     En producción el tema intercambia el registro global de globals.css
+     (.dark / prefers-color-scheme). */
+  .cuenta-rejilla:has(#tema-oscuro:checked) .preview {
+    color-scheme: dark;
+    --ink: #e8e8e8;
+    --ink-muted: #a3a3a3;
+    --surface: #1a1a1a;
+    --surface-muted: #242424;
+    --surface-raised: #2e2e2e;
+    --line: #3d3d3d;
+    --accent: #66bb6a;
+    --accent-fg: #1a1a1a;
+    --warn: #ffd54f;
+    --warn-bg: #3a3020;
+    --link: #7fb8ff;
+    --danger: #ff6e6e;
+    --danger-fg: #1a1a1a;
+    --success-bg: #17331d;
+    --success-fg: #a5d6a7;
+  }
+  .preview {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    overflow: hidden;
+  }
+  .preview-titulo {
+    padding: 7px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface-muted);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .preview-banda {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--zone-header);
+  }
+  .preview-empresa { font-size: 12px; font-weight: 600; color: var(--ink); white-space: nowrap; }
+  .preview-sucursal {
+    padding-left: 8px;
+    border-left: 2px solid var(--line);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ink-muted);
+    white-space: nowrap;
+  }
+  .preview-cuerpo { padding: 9px 12px 10px; background: var(--zone-body); }
+  .preview-recibo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .preview-recibo-etiqueta { font-size: 11.5px; font-weight: 600; color: var(--ink-muted); }
+  .preview-recibo-cifra {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .preview-moneda { font-size: 0.62em; font-weight: 600; margin-right: 2px; }
+  .preview-perforado {
+    height: 8px;
+    margin: 7px -12px 8px;
+    background-color: var(--perforado);
+    background-image: radial-gradient(circle at 7px 4px, var(--surface) 0 2.6px, transparent 3px);
+    background-repeat: repeat-x;
+    background-size: 14px 9px;
+  }
+  .preview-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .preview-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border: 1px solid color-mix(in srgb, var(--ink) 55%, var(--surface));
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .preview-punto { width: 6px; height: 6px; border-radius: 50%; background: var(--success-fg); }
+  .preview-enlace {
+    color: color-mix(in srgb, var(--accent) 78%, var(--ink));
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    font-family: var(--font-serif);
+    font-size: 13.5px;
+    letter-spacing: 0.01em;
+  }
+  .preview-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    padding: 0 11px;
+    border-radius: var(--radio);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* ---------- S3 · Color de la empresa ---------- */
+
+  .color-rejilla {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 20px;
+    align-items: start;
+  }
+  .color-fila { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
+  .muestra-color {
+    width: 56px;
+    height: 56px;
+    flex: 0 0 auto;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--accent);
+  }
+  .entrada-hex {
+    width: 132px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+  .sugerencias { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  /* Asterisco de la sugerencia: marca que en el registro oscuro el servidor
+     deriva la variante ajustada. La nota larga va en el aria-label. */
+  .sugerencia-nota { font-size: 12px; font-weight: 700; line-height: 1; }
+  .sugerencias-nota { margin: 0 0 10px; font-size: 11.5px; color: var(--ink-muted); }
+  .sugerencia {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: var(--radio);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .sugerencia svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  .sugerencia:hover { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* SUGERENCIAS DEL SELECTOR (S3): colores de marca plausibles para elegir, NO
+     valores del registro de tokens. Cada botón usa su par fg por luminancia
+     (todos oscuros: fg blanco, >=4.5:1). El valor actual y predeterminado es
+     --accent #2e7d32 (primera sugerencia). */
+  .sugerencia-verde { background: #2e7d32; color: #ffffff; }   /* par blanco 5.13:1; contra surface 5.13:1 */
+  .sugerencia-azul { background: #1a6fb5; color: #ffffff; }    /* par blanco 5.27:1; contra surface 5.27:1 */
+  .sugerencia-rojo { background: #b53a2e; color: #ffffff; }    /* par blanco 5.82:1; contra surface 5.82:1 */
+  .sugerencia-violeta { background: #7a4fa3; color: #ffffff; } /* par blanco 6.04:1; contra surface 6.04:1 */
+  .sugerencia-teal { background: #0f766e; color: #ffffff; }    /* par blanco 5.47:1; contra surface 5.47:1 */
+
+  .tonos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tono { display: flex; flex-direction: column; gap: 4px; }
+  .tono-muestra { height: 24px; border: 1px solid var(--line); border-radius: 4px; }
+  .tono-numero { font-size: 11.5px; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+  /* Tonos derivados solo con color-mix sobre los roles del registro. */
+  .tono-100 .tono-muestra { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+  .tono-200 .tono-muestra { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
+  .tono-300 .tono-muestra { background: color-mix(in srgb, var(--accent) 40%, var(--surface)); }
+  .tono-400 .tono-muestra { background: color-mix(in srgb, var(--accent) 65%, var(--surface)); }
+  .tono-500 .tono-muestra { background: var(--accent); }
+  .tono-600 .tono-muestra { background: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+  .tono-700 .tono-muestra { background: color-mix(in srgb, var(--accent) 66%, var(--ink)); }
+  .tono-800 .tono-muestra { background: color-mix(in srgb, var(--accent) 50%, var(--ink)); }
+
+  /* Lectura del par de acento: fg elegido por luminancia + verificación de
+     contraste contra el fondo (>=3:1 para anillo/enlace) y contra el fg (>=4.5:1). */
+  .par-panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radio);
+    background: var(--surface-muted);
+    padding: 10px 12px;
+  }
+  .par-linea {
+    margin: 0 0 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .par-etiqueta { font-size: 12.5px; font-weight: 600; color: var(--ink-muted); }
+  .par-valor { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .par-muestra {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 26px;
+    padding: 0 9px;
+    border-radius: var(--radio);
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .par-ratios {
+    margin: 0 0 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12.5px;
+    color: var(--ink-muted);
+  }
+  .par-ratios strong { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .estado-contraste {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid color-mix(in srgb, var(--success-fg) 35%, var(--surface));
+    border-radius: var(--radio);
+    background: var(--success-bg);
+    color: var(--success-fg);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .estado-contraste svg { width: 14px; height: 14px; flex: 0 0 auto; }
+  /* Botón de restauración: patrón de contorno informacional
+     (border-link/40 + text-link, button-color-semantics). */
+  .btn-restaurar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 0 14px;
+    border: 1px solid color-mix(in srgb, var(--link) 40%, var(--surface));
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--link);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-restaurar svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .btn-restaurar:hover { background: color-mix(in srgb, var(--link) 8%, var(--surface)); }
+  .restaurar-nota { margin: 6px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+  /* ---------- S3 · Zonas de la empresa (details, colapsado por defecto) ---------- */
+
+  .details-zonas {
+    border: 1px solid var(--line);
+    border-radius: var(--radio);
+    background: var(--surface);
+  }
+  .detalle-resumen {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-height: 46px;
+    padding: 8px 16px;
+    cursor: pointer;
+    list-style: none;
+    border-radius: var(--radio);
+  }
+  .detalle-resumen::-webkit-details-marker { display: none; }
+  .detalle-resumen:hover { background: var(--surface-muted); }
+  .detalle-resumen:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .detalle-chevron { width: 16px; height: 16px; flex: 0 0 auto; color: var(--ink-muted); }
+  .details-zonas[open] .detalle-chevron { transform: rotate(90deg); }
+  .detalle-titulo { margin: 0; display: inline; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .detalle-ayuda { font-size: 12.5px; color: var(--ink-muted); }
+  .detalle-contenido { padding: 4px 16px 14px; border-top: 1px dotted var(--punteado); }
+  .zonas-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+  .zona-fila {
+    display: grid;
+    grid-template-columns: 24px 200px 132px minmax(160px, 240px);
+    align-items: center;
+    gap: 12px;
+  }
+  .zona-muestra {
+    width: 24px;
+    height: 24px;
+    border: 1px solid var(--control-line);
+    border-radius: 4px;
+  }
+  .zona-muestra-encabezado { background: var(--zone-header); }
+  .zona-muestra-cuerpo { background: var(--zone-body); }
+  .zona-nombre { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .zona-etiqueta {
+    justify-self: start;
+    padding: 2px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface-muted);
+    color: var(--ink-muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .zona-entrada {
+    width: 100%;
+    min-height: 40px;
+    padding: 0 11px;
+    border: 1px solid var(--control-line);
+    border-radius: var(--radio);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .zona-entrada::placeholder { color: var(--ink-muted); opacity: 1; }
+  .zonas-nota { margin: 10px 0 0; font-size: 12px; color: var(--ink-muted); }
+
+  /* Anillo de foco con el acento de la empresa. */
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  /* <=1100px: el rail etiquetado de 236px colapsa al rail de iconos de 64px
+     (mismo patrón que producción). Filas solo con icono; el nombre accesible
+     vive en aria-label + title; el marcador activo se conserva como barra
+     interior de acento para no desplazar el icono. */
+  @media (max-width: 1100px) {
+    .app-header { padding: 5px 16px; }
+    .lateral { flex: 0 0 64px; width: 64px; padding: 14px 8px; }
+    .lateral a { justify-content: center; gap: 0; padding: 0; }
+    .lateral a span { display: none; }
+    .lateral a[aria-current="page"] {
+      padding-left: 0;
+      border-left: 0;
+      box-shadow: inset 2px 0 0 var(--accent);
+    }
+    main { padding: 16px 16px 12px; }
+    .cuenta-rejilla { grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; }
+    .color-rejilla { grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="app-header">
+    <div class="empresa-identidad">
+      <p class="empresa">Comercial Doña Rosa</p>
+      <p class="sucursal-etiqueta">Sucursal Mella</p>
+    </div>
+    <div class="header-acciones">
+      <a class="cambiar-sucursal" href="/selector-empresa-sucursal">Cambiar sucursal</a>
+      <p class="usuario">
+        <span class="usuario-nombre">wilfredery</span>
+        <span class="rol-etiqueta">Administrador</span>
+      </p>
+    </div>
+  </header>
+
+  <div class="cuerpo">
+    <!--
+      NAVEGACIÓN: 13 filas en la vista de administrador. La entrada nueva
+      "Ajustes" va después de Administración y antes de Auditoría (que es solo
+      admin). Un usuario no admin ve 12 filas: sin Auditoría y conservando
+      Ajustes (donde verá solo "Tu cuenta", sin las secciones de color de
+      empresa). Ver la nota de navegación del encabezado del archivo.
+    -->
+    <nav class="lateral" aria-label="Navegación principal">
+      <ul>
+        <li>
+          <a href="/dashboard" aria-label="Dashboard" title="Dashboard">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span>Dashboard</span>
+          </a>
+        </li>
+        <li>
+          <a href="/venta" aria-label="Venta" title="Venta">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1.6"/><circle cx="19" cy="21" r="1.6"/><path d="M2 3h3l3 13h11l2-8H6"/></svg>
+            <span>Venta</span>
+          </a>
+        </li>
+        <li>
+          <a href="/cobros" aria-label="Cobros" title="Cobros">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></svg>
+            <span>Cobros</span>
+          </a>
+        </li>
+        <li>
+          <a href="/inventario" aria-label="Inventario" title="Inventario">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5"/></svg>
+            <span>Inventario</span>
+          </a>
+        </li>
+        <li>
+          <a href="/productos" aria-label="Productos" title="Productos">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4L11 3.8a2 2 0 00-1.4-.6H4v5.6a2 2 0 00.6 1.4l9.6 9.6a2 2 0 002.8 0l4.2-4.2a2 2 0 000-2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></svg>
+            <span>Productos</span>
+          </a>
+        </li>
+        <li>
+          <a href="/clientes" aria-label="Clientes" title="Clientes">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 21a6.5 6.5 0 0113 0"/><circle cx="17.5" cy="9.5" r="2.6"/><path d="M15.5 21a5.6 5.6 0 016-5"/></svg>
+            <span>Clientes</span>
+          </a>
+        </li>
+        <li>
+          <a href="/proveedores" aria-label="Proveedores" title="Proveedores">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 6h14v11h-14z"/><path d="M15.5 10h4l3 3v4h-7"/><circle cx="6" cy="19" r="1.8"/><circle cx="18" cy="19" r="1.8"/></svg>
+            <span>Proveedores</span>
+          </a>
+        </li>
+        <li>
+          <a href="/compras" aria-label="Compras" title="Compras">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 01-8 0"/></svg>
+            <span>Compras</span>
+          </a>
+        </li>
+        <li>
+          <a href="/caja" aria-label="Caja" title="Caja">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="M2 11h20"/><path d="M6 15h4"/></svg>
+            <span>Caja</span>
+          </a>
+        </li>
+        <li>
+          <a href="/reportes" aria-label="Reportes" title="Reportes">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+            <span>Reportes</span>
+          </a>
+        </li>
+        <li>
+          <a href="/administracion" aria-label="Administración" title="Administración">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3h.1a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5h.1a1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9v.1a1.7 1.7 0 001.5 1h.1a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+            <span>Administración</span>
+          </a>
+        </li>
+        <li>
+          <a href="/ajustes" aria-current="page" aria-label="Ajustes" title="Ajustes">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><circle cx="15" cy="6" r="2.2"/><path d="M4 12h16"/><circle cx="9" cy="12" r="2.2"/><path d="M4 18h16"/><circle cx="16" cy="18" r="2.2"/></svg>
+            <span>Ajustes</span>
+          </a>
+        </li>
+        <li>
+          <a href="/auditoria" aria-label="Auditoría" title="Auditoría">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v3H8z"/><path d="M16 5h2a1 1 0 011 1v13a1 1 0 01-1 1H6a1 1 0 01-1-1V6a1 1 0 011-1h2"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+            <span>Auditoría</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+    <main>
+      <div class="titulo-fila">
+        <div>
+          <h1>Ajustes</h1>
+          <p class="subtitulo">
+            <span class="subtitulo-modo">Preferencias de tu cuenta y de la empresa</span>
+            <span class="subtitulo-conteo">Empresa <strong>Comercial Doña Rosa</strong></span>
+          </p>
+        </div>
+      </div>
+
+      <!--
+        S2 · TU CUENTA: visible para todos los roles. Usuario y rol como valores
+        etiquetados (separación estructural, no cadena con puntos). El tema es una
+        preferencia POR USUARIO que persiste en PREFERENCIA_USUARIO (usuarioId PK,
+        tema CLARO/OSCURO, con RLS que permite escribir SOLO la fila propia vía
+        app.current_usuario_id); el servidor la lee y fija la clase .dark en <html>
+        antes del primer pintado, sin FOUC.
+      -->
+      <section class="panel" aria-labelledby="titulo-cuenta">
+        <div class="panel-cabecera">
+          <h2 class="panel-titulo" id="titulo-cuenta">Tu cuenta</h2>
+          <div class="panel-acciones">
+            <p class="estados-guia">
+              <span class="estados-guia-titulo">Estados del guardado</span>
+              <span class="estado-chip">Guardando…</span>
+              <span class="estado-chip estado-chip--listo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Guardado</span>
+              <span class="estado-chip estado-chip--error"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>No se pudo guardar</span>
+            </p>
+            <button type="button" class="btn-guardar">Guardar tema</button>
+          </div>
+        </div>
+        <div class="cuenta-rejilla">
+          <div class="cuenta-columna">
+            <dl class="datos">
+              <div class="dato">
+                <dt>Usuario</dt>
+                <dd>wilfredery</dd>
+              </div>
+              <div class="dato">
+                <dt>Rol</dt>
+                <dd><span class="rol-etiqueta">Administrador</span></dd>
+              </div>
+            </dl>
+            <p class="campo-etiqueta" id="etiqueta-tema">Tema de la página</p>
+            <!-- Los dos radios nativos viven DENTRO del radiogroup (el grupo es
+                 dueño de sus radios). Siguen siendo sr-only y con name="tema";
+                 el foco visible se dibuja en la etiqueta hermana. -->
+            <div class="tema-opciones" role="radiogroup" aria-labelledby="etiqueta-tema">
+              <input class="sr-only" type="radio" name="tema" id="tema-claro" checked>
+              <input class="sr-only" type="radio" name="tema" id="tema-oscuro">
+              <label class="tema-opcion opcion-claro" for="tema-claro">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+                Claro
+              </label>
+              <label class="tema-opcion opcion-oscuro" for="tema-oscuro">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/></svg>
+                Oscuro
+              </label>
+            </div>
+            <p class="tema-nota">Preferencia por usuario: el tema elegido afecta solo a tu cuenta.</p>
+          </div>
+          <figure class="preview" aria-label="Vista previa del tema elegido">
+            <figcaption class="preview-titulo">Vista previa</figcaption>
+            <div class="preview-banda">
+              <span class="preview-empresa">Comercial Doña Rosa</span>
+              <span class="preview-sucursal">Sucursal Mella</span>
+            </div>
+            <div class="preview-cuerpo">
+              <div class="preview-recibo">
+                <span class="preview-recibo-etiqueta">Total por cobrar</span>
+                <span class="preview-recibo-cifra"><span class="preview-moneda">RD$</span>135,046.50</span>
+              </div>
+              <div class="preview-perforado" aria-hidden="true"></div>
+              <div class="preview-controles">
+                <span class="preview-chip"><span class="preview-punto" aria-hidden="true"></span>Al día</span>
+                <span class="preview-enlace">FAC-0004136</span>
+                <span class="preview-btn">Registrar cobro</span>
+              </div>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <!--
+        SECCIÓN SOLO ADMINISTRADORES (S3): "Color de la empresa" y "Zonas de la
+        empresa" se omiten por completo en el servidor para roles no admin (cero
+        marcado) y el servidor revalida el rol al guardar. El usuario no admin ve
+        "Tu cuenta" y nada más de esta pantalla.
+      -->
+      <section class="panel" aria-labelledby="titulo-color">
+        <div class="panel-cabecera">
+          <h2 class="panel-titulo" id="titulo-color">Color de la empresa</h2>
+          <span class="etiqueta-admin">Solo administradores</span>
+          <div class="panel-acciones">
+            <p class="estados-guia">
+              <span class="estados-guia-titulo">Estados del guardado</span>
+              <span class="estado-chip">Guardando…</span>
+              <span class="estado-chip estado-chip--listo"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>Guardado</span>
+              <span class="estado-chip estado-chip--error"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>No se pudo guardar</span>
+            </p>
+            <button type="button" class="btn-guardar">Guardar color</button>
+          </div>
+        </div>
+        <p class="panel-ayuda">
+          Elige el color de marca de la empresa: botones, enlace activo, anillo de foco
+          y acentos para todas las sucursales. El servidor acepta solo hex válidos.
+        </p>
+        <div class="color-rejilla">
+          <div class="color-selector">
+            <div class="color-fila">
+              <span class="muestra-color" aria-hidden="true"></span>
+              <div class="campo-columna">
+                <label class="campo-etiqueta" for="color-hex">Código HEX</label>
+                <input class="entrada-hex" id="color-hex" name="color-marca" type="text" value="#2e7d32" maxlength="7" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+
+            <p class="campo-etiqueta" id="etiqueta-sugerencias">Colores sugeridos</p>
+            <div class="sugerencias" role="group" aria-labelledby="etiqueta-sugerencias">
+              <button type="button" class="sugerencia sugerencia-verde" aria-label="Usar #2e7d32, el color actual predeterminado; en oscuro el servidor ajusta la derivación">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+                #2e7d32<span class="sugerencia-nota" aria-hidden="true">*</span>
+              </button>
+              <button type="button" class="sugerencia sugerencia-azul" aria-label="Usar #1a6fb5; en oscuro el servidor ajusta la derivación">#1a6fb5<span class="sugerencia-nota" aria-hidden="true">*</span></button>
+              <button type="button" class="sugerencia sugerencia-rojo" aria-label="Usar #b53a2e; en oscuro el servidor ajusta la derivación">#b53a2e<span class="sugerencia-nota" aria-hidden="true">*</span></button>
+              <button type="button" class="sugerencia sugerencia-violeta" aria-label="Usar #7a4fa3; en oscuro el servidor ajusta la derivación">#7a4fa3<span class="sugerencia-nota" aria-hidden="true">*</span></button>
+              <button type="button" class="sugerencia sugerencia-teal" aria-label="Usar #0f766e; en oscuro el servidor ajusta la derivación">#0f766e<span class="sugerencia-nota" aria-hidden="true">*</span></button>
+            </div>
+            <p class="sugerencias-nota">* En oscuro las cinco sugerencias usan la derivación oscura ajustada del servidor (accentOscuroHex): sobre la superficie atenuada oscura ninguna de las cinco llega a 4.5:1 como texto de la entrada activa y cuatro quedan por debajo de 3:1; el verde ratificado #66bb6a sí pasa.</p>
+
+            <p class="campo-etiqueta" id="etiqueta-tonos">Tonos derivados del color elegido</p>
+            <ol class="tonos" aria-labelledby="etiqueta-tonos">
+              <li class="tono tono-100"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">100</span></li>
+              <li class="tono tono-200"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">200</span></li>
+              <li class="tono tono-300"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">300</span></li>
+              <li class="tono tono-400"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">400</span></li>
+              <li class="tono tono-500"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">500</span></li>
+              <li class="tono tono-600"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">600</span></li>
+              <li class="tono tono-700"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">700</span></li>
+              <li class="tono tono-800"><span class="tono-muestra" aria-hidden="true"></span><span class="tono-numero">800</span></li>
+            </ol>
+          </div>
+
+          <!-- Lectura del par de acento: los candidatos de fg son por registro
+               (claro: blanco y --ink #2b2b2b; oscuro: blanco y --accent-fg
+               #1a1a1a) y, en la banda muerta del registro claro (L en
+               [0.183, 0.284]) donde ninguno llega a 4.5:1, el servidor ajusta
+               mínimamente el acento y lo reporta; el acento debe pasar >=3:1
+               contra --surface claro y contra las superficies oscuras
+               (#1a1a1a, #242424), y >=4.5:1 donde se usa como texto (entrada
+               activa), con accentOscuroHex derivado para .dark. Cifras para el
+               valor actual #2e7d32. -->
+          <aside class="par-panel" aria-label="Par de acento y contraste">
+            <p class="par-linea">
+              <span class="par-etiqueta">Texto sobre el color</span>
+              <strong class="par-valor">blanco</strong>
+              <span class="par-muestra" aria-hidden="true">Texto</span>
+            </p>
+            <p class="par-ratios">
+              <span>Sobre el color: <strong>5.13:1</strong></span>
+              <span>Sobre el fondo: <strong>5.13:1</strong></span>
+            </p>
+            <p class="estado-contraste">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+              Contraste verificado
+            </p>
+            <button type="button" class="btn-restaurar">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6"/><path d="M4.6 15a8 8 0 103.2-9.1L4 10"/></svg>
+              Restaurar valor predeterminado
+            </button>
+            <p class="restaurar-nota">Vuelve a #2e7d32 con texto blanco.</p>
+          </aside>
+        </div>
+      </section>
+
+      <!--
+        S3 · ZONAS (avanzado, colapsado por defecto). Cada control se cablea a un
+        gancho de variable CSS ya existente: --zone-header (encabezado) y
+        --zone-body (cuerpo), ambos transparent por defecto en globals.css:48-49
+        y superpuestos con linear-gradient sobre la superficie base. El valor
+        guardado es un hex validado en el servidor o vacío (Predeterminado):
+        vacío deja el gancho SIN DEFINIR (transparent), nunca "pintar la
+        superficie"; se aplica solo como variable CSS, nunca CSS crudo. Sin pie
+        de página en el shell actual: la zona de pie queda fuera de alcance
+        hasta que exista.
+        CONTRATO POR REGISTRO (satisfacible; corrige el piso imposible de un
+        solo hex para los dos registros del r1): las zonas quedan debajo del
+        texto primario (el tablero de cobros consume --zone-body como fondo de
+        contenido). Un solo
+        hex de entrada no puede pasar >=4.5:1 contra --ink claro #2b2b2b Y --ink
+        oscuro #e8e8e8 a la vez (el máximo posible contra ambos es 3.40:1, con
+        luminancia ~0.202), así que el admin elige un hex para el registro CLARO
+        y el servidor:
+        1) valida ese hex contra --ink claro #2b2b2b >=4.5:1 y lo rechaza si no
+           pasa (ejemplos válidos del registro claro: #e8f5e9 = 12.59:1,
+           #f2f2f2 = 12.65:1; ambos fallan 1.09:1 contra --ink oscuro, por eso
+           no se juzgan contra ese registro). PISO EXTRA SOLO EN LA CABECERA:
+           la zona del encabezado aloja además texto atenuado — la etiqueta de
+           sucursal y la etiqueta de usuario usan --ink-muted — así que ahí el
+           hex claro guardado DEBE alcanzar también >=4.5:1 contra --ink-muted
+           #666666 (p. ej. #9e9e9e pasa 5.28:1 contra #2b2b2b pero falla 2.14:1
+           contra #666666 y se rechaza). La zona del cuerpo mantiene solo el
+           piso de --ink;
+        2) DERIVA al guardar el equivalente oscuro con un ajuste determinista de
+           luminosidad hacia el lado de --ink oscuro hasta lograr >=4.5:1 contra
+           #e8e8e8 (ejemplo calculado: #243b2d contra #e8e8e8 = 9.86:1), y lo
+           ALMACENA en zonaHeaderHexOscuro / zonaBodyHexOscuro (nullable,
+           escritos SOLO por el servidor; el admin nunca los teclea). Para la
+           cabecera el derivado oscuro debe alcanzar además >=4.5:1 contra
+           --ink-muted oscuro #a3a3a3 (que implica también >=4.5:1 contra
+           #e8e8e8);
+        3) al renderizar usa el hex claro almacenado bajo el registro claro y el
+           equivalente oscuro almacenado bajo .dark, sin revalidación por
+           registro en cada render.
+        El contrato completo: valores hexadecimales validados y normalizados en
+        el servidor, aplicados de forma exclusiva como variables CSS; NUNCA CSS
+        crudo, URLs ni funciones. El mismo "Guardar color" del panel superior
+        persiste las zonas (ver GUARDADO en el encabezado).
+      -->
+      <details class="details-zonas">
+        <summary class="detalle-resumen">
+          <svg class="detalle-chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
+          <h2 class="detalle-titulo">Zonas de la empresa</h2>
+          <span class="detalle-ayuda">Opcional. Cambia el encabezado o el cuerpo sin tocar el resto.</span>
+        </summary>
+        <div class="detalle-contenido">
+          <ul class="zonas-lista">
+            <li class="zona-fila">
+              <span class="zona-muestra zona-muestra-encabezado" aria-hidden="true"></span>
+              <label class="zona-nombre" for="zona-encabezado">Zona del encabezado</label>
+              <span class="zona-etiqueta">Predeterminado</span>
+              <input class="zona-entrada" id="zona-encabezado" name="zona-encabezado" type="text" placeholder="#e8f5e9" maxlength="7" autocomplete="off" spellcheck="false">
+            </li>
+            <li class="zona-fila">
+              <span class="zona-muestra zona-muestra-cuerpo" aria-hidden="true"></span>
+              <label class="zona-nombre" for="zona-cuerpo">Zona del cuerpo</label>
+              <span class="zona-etiqueta">Predeterminado</span>
+              <input class="zona-entrada" id="zona-cuerpo" name="zona-cuerpo" type="text" placeholder="#f2f2f2" maxlength="7" autocomplete="off" spellcheck="false">
+            </li>
+          </ul>
+          <p class="zonas-nota">Predeterminado significa dejar el gancho sin definir: --zone-header y --zone-body son transparent por defecto (globals.css:48-49) y el componente los superpone a la superficie base con linear-gradient. Escribe un HEX solo si quieres pintar esa zona. El servidor valida tu color para el modo claro (>=4.5:1 contra el texto --ink claro) y, en la zona del encabezado, además >=4.5:1 contra el texto atenuado --ink-muted claro (la cabecera muestra la etiqueta de sucursal y la de usuario); la zona del cuerpo mantiene solo el piso de --ink. Después calcula el equivalente para el modo oscuro (>=4.5:1 contra --ink oscuro y, en la cabecera, contra --ink-muted oscuro), que guarda aparte: los HEX de ejemplo de los campos son tonos claros válidos en su propio registro y la interfaz aplica solo variables CSS.</p>
+        </div>
+      </details>
+    </main>
+  </div>
+</div>
+</body>
+</html>

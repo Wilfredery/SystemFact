@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-configuracion.html",
+  "handoffs": {
+    "01-configuracion.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-15T22:56:32.451Z",
+      "startedAt": "2026-12-15T22:57:04.163Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/ui-identity-arc.md",
+      "note": "Ajustes chosen and ordered for implementation. JD on the design first (binding standing order — settings write paths are auth-adjacent), then implementation: theme per user, per-empresa color with server-validated accent pair, zone hooks."
+    }
+  }
+}
