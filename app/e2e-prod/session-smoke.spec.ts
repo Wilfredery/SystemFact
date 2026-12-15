@@ -141,12 +141,11 @@ const PAGES: readonly PageCheck[] = [
   {
     route: "/suscripcion",
     path: "/suscripcion",
-    heading: "Suscripción",
-    // Billing PR2: every tenant role reads the state + plan cards; the checkout
-    // deep links are admin-only and, with no Paddle account wired, they render
-    // the explicit "próximamente" notice anyway.
-    required: ["text=Estado actual"],
-    forbidden: ['a:has-text("Suscribirme")'],
+    // S1 full hide (odd/tasks/ui-identity-arc.md, owner 2026-12-15): the screen is
+    // UNREACHABLE this version — the menu entry is gone and every visit redirects
+    // to the dashboard, whatever the role. The subscription UI returns with the
+    // Paddle arc; until then no state text, plan card or checkout link may render.
+    redirectTo: "/dashboard",
   },
   {
     route: "/clientes",
