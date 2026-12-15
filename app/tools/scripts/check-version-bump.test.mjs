@@ -114,7 +114,8 @@ describe("isExempt (S3: los globs exentos de AGENTS.md)", () => {
     "app/README.md",
     "app/src/modules/venta/domain/venta.test.ts",
     "app/src/app/(app)/page.spec.tsx",
-    "app/tools/ci/check-conventional-commits.ts",
+    // app/tools/** sigue exento salvo los jueces de GUARD_FILES.
+    "app/tools/scripts/seed-ncf.ts",
     // Enmienda 2026-11-19: helpers de los carriles de navegador.
     "app/e2e/utils/venta-pos.ts",
     // Enmienda 2026-12-12: artboards/designos de gentle-design (no tocan el build).
@@ -135,6 +136,11 @@ describe("isExempt (S3: los globs exentos de AGENTS.md)", () => {
     // S2 (ci-gate-hardening): el guardián y su test ya no son exentos, aunque vivan en app/tools/**.
     "app/tools/scripts/check-version-bump.mjs",
     "app/tools/scripts/check-version-bump.test.mjs",
+    // Run-5: jueces ejecutados desde la ref BASE; aunque vivan en app/tools/** o app/e2e/**,
+    // debilitarlos exige bump (X-8b545dfdf9 / X-09f7ecc310).
+    "app/tools/ci/check-conventional-commits.ts",
+    "app/tools/ci/conventional-commits.ts",
+    "app/e2e/assert-no-skips.mjs",
     "app/pnpm-lock.yaml",
     ".release-please-manifest.json",
     "README.not-md/x.ts",
@@ -193,7 +199,7 @@ describe("evaluateVersionBump (S3: la decisión)", () => {
       "docs/19-directivas_desarrollo.md",
       "odd/tasks/csp-reporting-and-bump-guard.md",
       "README.md",
-      "app/tools/ci/check-conventional-commits.ts",
+      "app/tools/scripts/seed-ncf.ts",
       "app/src/modules/venta/domain/venta.test.ts",
     ], BUMP);
     assert.equal(result.ok, true);
@@ -207,6 +213,23 @@ describe("evaluateVersionBump (S3: la decisión)", () => {
   it("exige bump cuando el PR sólo toca el guardián o su test (S2)", () => {
     const NO_BUMP = { pkgBase: "0.36.1", pkgHead: "0.36.1", manifestBase: "0.36.1", manifestHead: "0.36.1" };
     for (const path of GUARD_FILES) {
+      const result = evaluateVersionBump([path], NO_BUMP);
+      assert.equal(result.ok, false, path);
+      assert.deepEqual(result.releaseAffectingPaths, [path]);
+      assert.equal(exitCodeFor(result), 1);
+      assert.equal(evaluateVersionBump([path], BUMP).ok, true, path);
+    }
+  });
+
+  it("exige bump cuando el PR toca un juez ejecutado desde la BASE (run-5)", () => {
+    const NO_BUMP = { pkgBase: "0.36.1", pkgHead: "0.36.1", manifestBase: "0.36.1", manifestHead: "0.36.1" };
+    const judges = [
+      "app/tools/ci/check-conventional-commits.ts",
+      "app/tools/ci/conventional-commits.ts",
+      "app/e2e/assert-no-skips.mjs",
+    ];
+    for (const path of judges) {
+      assert.equal(isExempt(path), false, path);
       const result = evaluateVersionBump([path], NO_BUMP);
       assert.equal(result.ok, false, path);
       assert.deepEqual(result.releaseAffectingPaths, [path]);

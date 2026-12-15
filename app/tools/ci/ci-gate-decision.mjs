@@ -8,8 +8,9 @@
  * sólo "CI gate" y 0 reviews: un job requerido salteado no puede contar como verde.
  *
  * CLI: lee `NEEDS_JSON` (`toJSON(needs)`) y `EVENT_NAME`; sale 0 si pasa, 1 si no.
- * ESM plano, sin dependencias: el job `ci-gate` lo trae con un sparse checkout de
- * app/tools/ci (sin instalar nada).
+ * ESM plano, sin dependencias: el job `ci-gate` lo ejecuta sin instalar nada y,
+ * en pull_request, desde una copia cargada de la ref BASE (fuera del checkout
+ * del PR), igual que el guardián del version bump.
  */
 
 import { pathToFileURL } from "node:url";

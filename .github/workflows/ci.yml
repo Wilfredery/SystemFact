@@ -222,12 +222,23 @@ jobs:
 
       - uses: ./.github/actions/setup-project
 
-      - name: Validate commit messages
-        # base_ref por env, no interpolado en el script (S5, ci-gate-hardening).
+      # El juez se carga de la ref BASE, no del checkout del PR: un PR no puede
+      # reemplazar el chequeo que lo juzga (ci-gate-hardening S2 / run-5 X-09f7ecc310).
+      - name: Load the checker from the base ref
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          pnpm exec tsx tools/ci/check-conventional-commits.ts \
+          mkdir -p "${RUNNER_TEMP}/commits"
+          git show "origin/${BASE_REF}:app/tools/ci/check-conventional-commits.ts" > "${RUNNER_TEMP}/commits/check-conventional-commits.ts"
+          git show "origin/${BASE_REF}:app/tools/ci/conventional-commits.ts" > "${RUNNER_TEMP}/commits/conventional-commits.ts"
+
+      - name: Validate commit messages
+        # base_ref por env, no interpolado en el script (S5, ci-gate-hardening).
+        # Ejecuta la copia cargada de la BASE, no la del checkout del PR.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          pnpm exec tsx "${RUNNER_TEMP}/commits/check-conventional-commits.ts" \
             --from "origin/${BASE_REF}" \
             --to "${{ github.sha }}"
 
@@ -258,6 +269,10 @@ jobs:
       E2E_PRODUCT: ${{ vars.E2E_PRODUCT || 'Arroz' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # El guard de skips se carga de origin/${BASE_REF}; el checkout del PR
+          # trae sólo el merge commit por defecto.
+          fetch-depth: 0
 
       - uses: ./.github/actions/setup-project
 
@@ -299,11 +314,28 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
         run: pnpm exec playwright test --reporter=list,json
 
+      # En un PR, el guard se ejecuta desde la copia de la BASE, no desde el
+      # checkout del PR: un PR no puede reemplazar el juez que lo evalúa
+      # (run-5 X-8b545dfdf9).
+      - name: Load the skip guard from the base ref
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git show "origin/${BASE_REF}:app/e2e/assert-no-skips.mjs" > "${RUNNER_TEMP}/assert-no-skips.mjs"
+
       - name: Fail when a test is skipped
         # Un job verde con skips lee como cobertura aunque no la haya: Playwright
         # no tiene fail-on-skip nativo, así que el guard lee el reporte JSON y
         # falla si el run está vacío o si algún test se salteó.
-        run: node e2e/assert-no-skips.mjs e2e-results.json
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          GUARD="e2e/assert-no-skips.mjs"
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            GUARD="${RUNNER_TEMP}/assert-no-skips.mjs"
+          fi
+          node "${GUARD}" e2e-results.json
 
       - name: Stack status on failure
         if: failure()
@@ -399,11 +431,22 @@ jobs:
       run:
         working-directory: .
     steps:
-      # Sólo el script de decisión (sparse checkout), sin dependencias.
+      # Sin dependencias: sólo necesita el script de decisión y, en PRs, el
+      # objeto git de la ref BASE para cargarlo fuera del checkout del PR.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: app/tools/ci
+          fetch-depth: 0
           persist-credentials: false
+
+      # Copia del juez desde la ref BASE, fuera del workspace: un PR no puede
+      # debilitar el script que decide el gate (run-5 X-8b545dfdf9).
+      - name: Load the gate decision from the base ref
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/gate"
+          git show "origin/${BASE_REF}:app/tools/ci/ci-gate-decision.mjs" > "${RUNNER_TEMP}/gate/ci-gate-decision.mjs"
 
       # Todo job requerido debe ser success; skipped sólo vale para commits y
       # version-bump fuera de un PR (S1, ci-gate-hardening). Ver ci-gate-decision.mjs.
@@ -411,7 +454,12 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-        run: node app/tools/ci/ci-gate-decision.mjs
+        run: |
+          JUDGE="app/tools/ci/ci-gate-decision.mjs"
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            JUDGE="${RUNNER_TEMP}/gate/ci-gate-decision.mjs"
+          fi
+          node "${JUDGE}"
 
       - name: All required jobs passed
         run: |
