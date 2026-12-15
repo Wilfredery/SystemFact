@@ -67,6 +67,31 @@ items stay parked in odd/tasks/security-audit-2026-12-13-fixes.md (Deferred Padd
 - T6 → docs evidence PR (this document's task evidence + the uncommitted odd/ log lines; docs-only,
   no version bump per the release convention exemption).
 
+## Follow-up arc (2026-12-15, owner: "Focus to fix and work the 1,2,3... Check and recheck before implements")
+
+- T7 ✅ 8 stale-location findings re-verified on master: 6 FIXED BY ARC (v0.73.11/12/15), 2 STILL VALID
+  (webhook exemption → Paddle-parked; categoria race → T8). Explore agent verdicts with corrected locations.
+- T8 ✅ Entry-point pass run (the pass skipped in run-5): 8 NEW findings, ALL confirmed by second check
+  (report/entry/cross-unit.json). Findings: 1 CI-gate PR-own-code (T9a), 5 missed TLS sites (T9b),
+  1 acceptance-gate on export routes (STANDS: owner-accepted page-level consent, data-lifecycle.md L5/L6),
+  1 conventional-commits PR-own-code (T9a).
+- T9b ✅ PR #394 (v0.73.16): 9 TLS sites closed (5 entry findings + 2 worker-discovered approved
+  mid-run + 2 closed inline: stock-shape.probe, integration fixtures). Deploy hfhhgnjwg, smoke 12/0.
+- T8-fix ✅ PR #395 (v0.73.17): categoria deactivation race closed with FOR UPDATE / FOR SHARE row
+  locks; deterministic real-DB race suite RED→GREEN. Deploy m3252rnqw, smoke 12/0.
+- T9a ✅ PR #396 (v0.73.18): CI judges (gate decision, commits checker, e2e skip assert) execute from
+  origin/BASE_REF on pull_request; judge files now require version bumps. Deploy ifm2qv2de, smoke 12/0.
+- T10 ✅ PR #397 (v0.73.19): EMPRESA writes bootstrap-only (migration 20261215120000, own commit;
+  verify-rls assertion; empresa-rls-writes integration suite). Migration APPLIED TO PROD by hand via
+  Supabase MCP (owner approved 2026-12-15); live catalog verified: empresa_insert/empresa_update/select
+  only, no empresa_modify, no DELETE policy; _prisma_migrations bookkeeping row added.
+- T11 ✅ PR #398 (v0.73.20): auth cookies httpOnly under HTTPS (sb-* only, via withSecureOnHttps;
+  plain-HTTP local/E2E unchanged). Full local E2E acceptance gate 66/0 before merge. Deploy
+  90zdqsm77, smoke run 49485011307 (counts at close).
+- Left recorded, deliberately not fixed: 5 TLS observations resolved; Paddle arc parked (proxy
+  exemption + RLS identity binding + JD first); acceptance-gate export-route finding = owner-accepted
+  standing decision; both run-5 primitives now FIXED (empresa_modify, auth cookies).
+
 ## Log
 
 - L2 (2026-12-15, parent): PR-5 commit slice exceeded the ~400-line guideline (618 insertions, 21 files, ~60% tests) — the 7 approved low-cluster fixes shipped as ONE reviewable unit per the owner-approved order; delivery shape: single PR.
