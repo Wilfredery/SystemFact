@@ -40,6 +40,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 /** Largest consecutive the frozen R-N2 `%08d` composition can encode. */
 export const NCF_MAX_CONSECUTIVO = 99_999_999;
@@ -199,7 +200,10 @@ async function main(): Promise<void> {
     throw new Error("seed-ncf: set DIRECT_URL (preferred) or DATABASE_URL in .env");
   }
   const empresaId = parsearArgs(process.argv.slice(2));
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     const res = await seedNcf(db, empresaId);
     const rangos = NCF_RANGOS_SEED.map(

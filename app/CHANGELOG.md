@@ -1,3 +1,9 @@
+## [0.73.16](https://github.com/Wilfredery/SystemFact/compare/v0.73.15...v0.73.16) (2026-12-15)
+
+### Bug Fixes
+
+* **seguridad:** los scripts de herramientas que aún abrían conexiones a Supabase sin el helper de TLS con CA fijada (`seed-retencion-config`, `seed-venta-config`, `seed-consumidor-final`, `verify-venta-config`, `seed-e2e-automation` con sus tres clientes, `provision-empresa`, `seed-ncf`, el sondeo `stock-shape.probe` y el harness de integración) ahora usan `supabaseDatabaseSsl` con verificación completa del certificado, igual que la aplicación y sus scripts hermanos (run-5 X-7a2d3b9bea, X-fc057699dd, X-d6229c237e, X-e6dbb8ab9e, X-b946eb3efb; sitios adicionales de la misma clase hallados por el barrido).
+
 ## [0.73.15](https://github.com/Wilfredery/SystemFact/compare/v0.73.14...v0.73.15) (2026-12-15)
 
 ### Bug Fixes

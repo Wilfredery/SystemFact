@@ -35,6 +35,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 /** Business-confirmed default discount cap (percent-form, adjustable in DB). */
 export const DESC_MAX_SEED_VALOR = "4.00";
@@ -230,7 +231,10 @@ async function main(): Promise<void> {
       "seed-venta-config: set DIRECT_URL (preferred) or DATABASE_URL in .env",
     );
   }
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     const res = await seedVentaConfig(db);
     console.log(

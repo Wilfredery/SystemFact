@@ -47,6 +47,7 @@ import "dotenv/config";
 import fs from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { getOrCreateConsumidorFinalEnTx } from "@/modules/cliente/application/consumidor-final";
 import {
@@ -318,7 +319,10 @@ async function main(): Promise<void> {
     return;
   }
 
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     if (!args.apply) {
       await db.$transaction(async (tx: PrismaTx) => {

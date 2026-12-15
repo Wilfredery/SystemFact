@@ -11,6 +11,7 @@
  */
 
 import { PrismaPg } from "@prisma/adapter-pg";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import { randomUUID } from "node:crypto";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { RETROACTIVO_FECHA_VENTA_CLAVE } from "../../../tools/scripts/seed-venta-config";
@@ -24,6 +25,7 @@ import { RETROACTIVO_FECHA_VENTA_CLAVE } from "../../../tools/scripts/seed-venta
 const HORIZONTE_LARGO_FIXTURE = "999";
 
 let harnessClient: PrismaClient | null = null;
+let harnessSsl: ReturnType<typeof supabaseDatabaseSsl>;
 
 /**
  * Unique, valid company code (`^[A-Z0-9]{3,6}$`, odd/tasks/multi-company-codigo.md C1)
@@ -71,7 +73,10 @@ export function getHarnessDb(): PrismaClient {
         "DIRECT_URL is not set. jest.integration.config.js must load .env.integration via globalSetup.",
       );
     }
-    harnessClient = new PrismaClient({ adapter: new PrismaPg({ connectionString: directUrl }) });
+    harnessSsl = supabaseDatabaseSsl(directUrl);
+    harnessClient = new PrismaClient({
+      adapter: new PrismaPg({ connectionString: directUrl, ...(harnessSsl ? { ssl: harnessSsl } : {}) }),
+    });
   }
   return harnessClient;
 }
