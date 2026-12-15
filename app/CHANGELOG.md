@@ -1,3 +1,9 @@
+## [0.75.0](https://github.com/Wilfredery/SystemFact/compare/v0.74.0...v0.75.0) (2026-12-15)
+
+### Features
+
+* **ui-shell:** primera fase de la identidad visual tinta y sello — la familia Source Serif 4 se incluye via next/font con el token `--font-serif` para títulos de documentos fiscales y correlativos, se añaden los hooks `--zone-header`/`--zone-body` para el color por empresa (fase Ajustes), el encabezado deja de unir empresa y sucursal con punto medio (etiqueta estructurada) y la navegación activa y el anillo de foco usan el color de acento (odd/tasks/ui-identity-arc.md S4, diseño design/ui-identity/03-tinta-sello.html aprobado por JD).
+
 ## [0.74.0](https://github.com/Wilfredery/SystemFact/compare/v0.73.20...v0.74.0) (2026-12-15)
 
 ### Features
