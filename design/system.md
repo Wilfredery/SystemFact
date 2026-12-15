@@ -60,8 +60,10 @@ tables.
   alignment declared on the correlativo column is therefore only a stand-in and
   must be re-checked with the bundled font (Source Serif 4 ships `tnum`) before
   the column alignment is considered proven.
-- No token is registered in `app/src/app/globals.css` by this amendment: the
-  family is wired when the identity arc's first screen family lands.
+- Implementation note 2026-12-15 (PR feat/tinta-sello-foundation): `--font-serif: var(--font-source-serif)`
+  IS registered in `app/src/app/globals.css` `@theme inline`, with Source Serif 4
+  bundled via next/font in `app/src/app/layout.tsx` (latin subset, weight 400,
+  display swap). The amendment chose the family; the registration landed with it.
 
 ## Spacing
 
