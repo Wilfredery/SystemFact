@@ -1,7 +1,10 @@
 <#
 .SYNOPSIS
-    Fix-cloud-ssl: rebuilds the Vercel DATABASE_URL/DIRECT_URL strings with
-    uselibpqcompat=true and pushes them to the Vercel Production + Preview env.
+    DEPRECATED - disabled. Formerly rebuilt the Vercel DATABASE_URL/DIRECT_URL
+    strings with uselibpqcompat=true (encrypted but UNVERIFIED TLS).
+
+    Use harden-cloud-tls.ps1 instead: it pushes param-free DSNs so the app's
+    pinned-CA TLS config (src/lib/supabase-ssl.ts) applies with verification.
 
 .DESCRIPTION
     Root cause (pg-connection-string@2.14.0): cloud connection strings carrying
@@ -29,6 +32,11 @@ param(
   [string]$Scope      = "team_kKgF8qPdR6XPLzl5etxpsvpA"
 )
 $ErrorActionPreference = "Stop"
+
+# Run-5 S4: this script re-introduces the unverified-TLS DSN
+# (?sslmode=require&uselibpqcompat=true) to Vercel production/preview. It must
+# never run again; hard-fail before reading credentials or touching Vercel.
+throw "fix-cloud-ssl.ps1 is DEPRECATED and disabled: it pushed unverified TLS (sslmode=require&uselibpqcompat=true) to Vercel. Use app/tools/scripts/harden-cloud-tls.ps1 instead (it pushes param-free DSNs so the app's pinned-CA TLS applies with full certificate verification)."
 
 $appDir   = $PSScriptRoot
 while ((Split-Path $appDir -Leaf) -ne "app") { $appDir = Split-Path $appDir }

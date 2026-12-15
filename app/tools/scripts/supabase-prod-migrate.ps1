@@ -11,6 +11,11 @@
       - The prod password is read with Read-Host -AsSecureString (hidden
         input) and kept ONLY in the current process environment. It is never
         written to disk, never echoed, never part of a log.
+      - Every operator DSN is built PARAM-FREE (no sslmode/uselibpqcompat) and
+        checked against that marker before any candidate probe and before each
+        prisma CLI step, mirroring harden-cloud-tls.ps1's scrub enforcement:
+        TLS query params override the app's pinned-CA TLS and disable
+        certificate verification.
       - dotenv's .env does not override already-set process envs, so the
         overridden DIRECT_URL here wins over app/.env (local docker).
       - app/.env is untouched; Vercel secrets are configured separately.
@@ -67,6 +72,15 @@ try {
   $env:PGPASSWORD = $plain
   $pwEnc = [uri]::EscapeDataString($plain)   # safe password-in-URL encoding
 
+  # Marker/scrub enforcement (run-5 S6): TLS behavior is code-owned elsewhere;
+  # a prisma CLI DSN carrying sslmode/uselibpqcompat would silently disable
+  # certificate verification. Refuse any DSN that carries those params.
+  function Assert-DsnScrubbed([string]$url, [string]$label) {
+    if ($url -match "sslmode=|uselibpqcompat=") {
+      throw "Refusing ${label}: the operator DSN carries sslmode/uselibpqcompat, which disables TLS verification. Build the DSN param-free."
+    }
+  }
+
   # Supabase session pooler (IPv4, session mode): hostname pattern aws-{N}-{region}.
   $candidates = @(
     "postgresql://postgres.$ProjectRef`:$pwEnc@aws-0-us-east-2.pooler.supabase.com:5432/postgres",
@@ -74,6 +88,9 @@ try {
   )
   if ($HostDirect) {
     $candidates = @("postgresql://postgres`:$pwEnc@db.$ProjectRef.supabase.co:5432/postgres") + $candidates
+  }
+  foreach ($candidate in $candidates) {
+    Assert-DsnScrubbed $candidate "candidate DSN"
   }
 
   # Dry discovery: reuses the verbose connection probe (SELECT 1, exit 0 only
@@ -91,13 +108,16 @@ try {
   }
 
   $env:DIRECT_URL = $chosen
+  Assert-DsnScrubbed $env:DIRECT_URL "DIRECT_URL (prisma CLI)"
   Write-Host "Connected via: $(($chosen -replace ':[^:@]+@', ':***@'))" -ForegroundColor Green
 
   Write-Host "-- prisma migrate deploy --" -ForegroundColor Cyan
+  Assert-DsnScrubbed $env:DIRECT_URL "DIRECT_URL (prisma migrate deploy)"
   pnpm exec prisma migrate deploy
   if ($LASTEXITCODE -ne 0) { throw "prisma migrate deploy failed (exit $LASTEXITCODE). Registry state preserved; no rollback performed by Prisma." }
 
   Write-Host "-- prisma migrate status (post-deploy) --" -ForegroundColor Cyan
+  Assert-DsnScrubbed $env:DIRECT_URL "DIRECT_URL (prisma migrate status)"
   pnpm exec prisma migrate status
 
   if ($SetRolPassword) {
@@ -106,6 +126,7 @@ try {
     $appPlain  = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
                    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($appSecure))
     $env:APP_ROLE_PASSWORD = $appPlain
+    Assert-DsnScrubbed $env:DIRECT_URL "DIRECT_URL (set-prod-app-role)"
     pnpm exec tsx tools/scripts/set-prod-app-role.ts
     if ($LASTEXITCODE -ne 0) { throw "set-prod-app-role.ts exited with $LASTEXITCODE." }
     Write-Host "Password set. Store it in a password manager - it will NOT be retried or persisted here." -ForegroundColor Yellow

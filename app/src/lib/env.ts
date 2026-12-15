@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { assertNoTlsOverrideParams } from "@/lib/supabase-ssl";
 
 /**
  * Validated runtime environment variables.
@@ -114,6 +115,11 @@ function parseServer() {
   // so that RLS policies are enforced. DIRECT_URL is allowed to use the
   // privileged role because it's only used by `prisma migrate`.
   assertAppRoleUrl(parsed.data.DATABASE_URL, "DATABASE_URL");
+  // Fail closed (run-5 S5): a DSN carrying sslmode/uselibpqcompat overrides the
+  // pinned-CA ssl object in pg and silently connects with unverified TLS. Refuse
+  // at startup instead of degrading silently; local DSNs carry no such params.
+  assertNoTlsOverrideParams(parsed.data.DATABASE_URL, "DATABASE_URL");
+  assertNoTlsOverrideParams(parsed.data.DIRECT_URL, "DIRECT_URL");
   return parsed.data;
 }
 

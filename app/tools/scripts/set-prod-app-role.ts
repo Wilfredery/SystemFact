@@ -21,6 +21,7 @@
  */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 const operatorUrl = process.env["DIRECT_URL"];
 const pw = process.env["APP_ROLE_PASSWORD"];
@@ -38,11 +39,14 @@ if (!pw) {
 }
 if (!/^[A-Za-z0-9!_.~^-]{12,120}$/.test(pw)) {
   fail(
-    "APP_ROLE_PASSWORD failed the character policy: only letters, digits and . ! _ ~ ^ - , 12-120 chars, no quotes/semicolons/spaces. Aborting WITHOUT connecting.",
+    "APP_ROLE_PASSWORD failed the character policy: only letters, digits and . ! _ ~ ^ - (12-120 chars, no quotes/commas/semicolons/spaces). Aborting WITHOUT connecting.",
   );
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: operatorUrl }) });
+const ssl = supabaseDatabaseSsl(operatorUrl);
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: operatorUrl, ...(ssl ? { ssl } : {}) }),
+});
 
 // Top-level await is NOT supported under tsx's CJS output format, so the async
 // work runs as a promise chain on a named entry function (no top-level await).
@@ -59,8 +63,16 @@ async function main(): Promise<void> {
   }
 }
 
+/** Never echo password material or DSNs from adapter/PG errors on this path. */
+function scrub(text: string): string {
+  return text
+    .replace(/password[^ \n]*/gi, "password=<scrubbed>")
+    .replace(/postgresql:\/\/[^\s]+/g, "postgresql://<scrubbed>");
+}
+
 main().catch((unhandled) => {
-  process.stderr.write(`FAIL: ${unhandled instanceof Error ? unhandled.message : String(unhandled)}\n`);
+  const raw = unhandled instanceof Error ? unhandled.message : String(unhandled);
+  process.stderr.write(`FAIL: ${scrub(raw)}\n`);
   process.exit(1);
 });
 
