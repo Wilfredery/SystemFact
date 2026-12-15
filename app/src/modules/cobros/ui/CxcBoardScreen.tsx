@@ -56,7 +56,7 @@
  * NEVER computes money.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { consultarSaldoCxcAction } from "@/modules/cobros/http/actions";
@@ -81,7 +81,6 @@ import {
 } from "./board";
 import { formatearFechaSD, formatearMonto } from "@/shared/ui/format";
 import { ModalRegistrarPago } from "./ModalRegistrarPago";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -118,6 +117,151 @@ import {
  *  (row 114px tall). px-3 lets them stay on one line (row 62px). */
 const COMPACTA = "px-3";
 
+/**
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4, PR B; design/ui-identity/
+ * 03-tinta-sello.html). Board-scoped visual layer, token-derived only:
+ *   • dotted separators derived with color-mix from --ink-muted (70% row rule
+ *     >=3:1 on --surface in both registries; --ink-muted header rule), never
+ *     a new hex;
+ *   • border-separate + per-th bottom rule so the sticky header keeps its
+ *     separator (JD-A-005);
+ *   • the receipt strip's die-cut perforation band (band/troquel contrast
+ *     3.6:1 light / 4.8:1 dark) with tokened colors;
+ *   • hover vs selected row states kept distinct (JD-B-009).
+ * Kept in an inline <style> (same convention as the cobros print screens) so
+ * the locked token registry in globals.css stays untouched.
+ */
+const ESTILO_TINTA_SELLO = `
+      .cxc-board {
+        --cxc-punteado: color-mix(in srgb, var(--ink-muted) 70%, var(--line));
+        --cxc-punteado-fuerte: var(--ink-muted);
+        --cxc-perforado: color-mix(in srgb, var(--surface-raised) 25%, var(--ink-muted));
+        --cxc-borde-control: color-mix(in srgb, var(--ink-muted) 70%, var(--line));
+        background-color: var(--surface);
+        background-image: linear-gradient(var(--zone-body), var(--zone-body));
+      }
+      .cxc-board .cxc-recibo {
+        position: relative;
+        border: 1px solid var(--line);
+        border-bottom: 0;
+        border-radius: 0.375rem 0.375rem 0 0;
+        background-color: var(--surface-muted);
+      }
+      .cxc-board .cxc-recibo::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -10px;
+        height: 10px;
+        background-color: var(--cxc-perforado);
+        background-image: radial-gradient(circle at 7px 5px, var(--surface) 0 3px, transparent 3.5px);
+        background-repeat: repeat-x;
+        background-size: 16px 10px;
+        pointer-events: none;
+      }
+      .cxc-board .cxc-recibo-cifra {
+        padding: 6px 12px 7px;
+        min-width: 0;
+      }
+      .cxc-board .cxc-recibo-cifra + .cxc-recibo-cifra {
+        border-left: 1px dotted var(--cxc-punteado);
+      }
+      .cxc-board .cxc-recibo-valor {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 6px;
+        white-space: nowrap;
+      }
+      .cxc-board .cxc-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 9px;
+        border: 1px solid color-mix(in srgb, var(--ink) 55%, var(--surface));
+        border-radius: 0.375rem;
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 1.3;
+        white-space: normal;
+      }
+      .cxc-board .cxc-punto {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+      }
+      .cxc-board .cxc-punto-mora { background: var(--danger); }
+      .cxc-board .cxc-punto-parcial { background: var(--link); }
+      .cxc-board .cxc-punto-pendiente { background: var(--ink-muted); }
+      .cxc-board .cxc-punto-aviso { background: var(--warn); }
+      .cxc-board .cxc-chip-filtro {
+        border: 1px solid var(--cxc-borde-control);
+        background: var(--surface);
+        color: var(--ink);
+        font-weight: 500;
+      }
+      .cxc-board .cxc-chip-filtro:hover:not([aria-pressed="true"]) {
+        background: var(--surface-muted);
+      }
+      .cxc-board .cxc-chip-filtro[aria-pressed="true"] {
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+        background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .cxc-board .cxc-chip-filtro[aria-pressed="true"]:hover {
+        background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+      }
+      .cxc-board .cxc-chip-filtro:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .cxc-board .cxc-paginacion {
+        color: var(--ink-muted);
+      }
+      .cxc-board .cxc-tabla {
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      /* Sticky header keeps its own dotted bottom rule under border-separate
+         (JD-A-005). Separator contrast on --surface: rows 3.4:1 light / 4.7:1
+         dark; header 5.7:1 / 6.9:1. */
+      .cxc-board .cxc-tabla thead tr {
+        border-bottom: 0;
+      }
+      .cxc-board .cxc-tabla thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background-color: var(--surface);
+        background-image: linear-gradient(var(--zone-body), var(--zone-body));
+        border-bottom: 1px dotted var(--cxc-punteado-fuerte);
+      }
+      .cxc-board .cxc-tabla tbody tr {
+        border-bottom: 0;
+        background-color: var(--surface);
+      }
+      .cxc-board .cxc-tabla tbody tr:hover {
+        background-color: var(--surface-muted);
+      }
+      .cxc-board .cxc-tabla tbody tr[aria-current="true"] {
+        background-color: color-mix(in srgb, var(--accent) 8%, var(--surface));
+      }
+      .cxc-board .cxc-tabla tbody tr[aria-current="true"]:hover {
+        background-color: color-mix(in srgb, var(--accent) 12%, var(--surface));
+      }
+      .cxc-board .cxc-tabla tbody tr[aria-current="true"] td:first-child {
+        box-shadow: inset 3px 0 0 var(--accent), inset -1px 0 0 var(--line);
+      }
+      .cxc-board .cxc-tabla tbody td {
+        border-bottom: 1px dotted var(--cxc-punteado);
+      }
+    `;
+
 /** Which invoice is open in the shared confirmation modal (one at a time). */
 type CobroAbierto = {
   readonly facturaId: number;
@@ -137,21 +281,21 @@ const ETIQUETA_PROXIMIDAD: Record<ProximidadVencimiento, string> = {
   VENCIDA: "Vencida",
 };
 
-const CLASE_PROXIMIDAD: Record<ProximidadVencimiento, string> = {
-  PROXIMA: "border-transparent bg-surface-raised text-ink",
-  VENCE_HOY: "border-transparent bg-warn-bg text-warn",
-  VENCIDA: "border-transparent bg-danger/10 text-danger",
+const CLASE_PUNTO_PROXIMIDAD: Record<ProximidadVencimiento, string> = {
+  PROXIMA: "cxc-punto-pendiente",
+  VENCE_HOY: "cxc-punto-aviso",
+  VENCIDA: "cxc-punto-mora",
 };
 
-/** The board's bucket tone → its badge classes (a lookup, never a ternary chain). */
-const CLASE_TONO: Record<"pendiente" | "parcial" | "mora", string> = {
-  mora: "border-transparent bg-danger/10 text-danger",
-  parcial: "border-transparent bg-warn-bg text-warn",
-  pendiente: "border-transparent bg-surface-raised text-ink",
+/** The board's bucket tone → its state-chip dot (a lookup, never a ternary chain). */
+const CLASE_PUNTO: Record<"pendiente" | "parcial" | "mora", string> = {
+  mora: "cxc-punto-mora",
+  parcial: "cxc-punto-parcial",
+  pendiente: "cxc-punto-pendiente",
 };
 
 /** The board's section tones, in render order (En mora → Parciales → Pendientes). */
-type Tono = keyof typeof CLASE_TONO;
+type Tono = keyof typeof CLASE_PUNTO;
 
 /** The tone of a bucket-only view (TODAS renders the three sections instead). */
 const TONO_VISTA: Record<Exclude<VistaTableroCxc, "TODAS">, Tono> = {
@@ -302,7 +446,7 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
   if (cargando || error !== null || servida === null) {
     return (
       <main className="w-full px-6 py-6 xl:px-10">
-        <h1 className="mb-1 text-xl font-semibold text-ink">Cuentas por cobrar</h1>
+        <h1 className="mb-1 font-serif text-2xl font-normal text-ink">Cuentas por cobrar</h1>
         <p className="mb-4 text-sm text-ink-muted">
           Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
         </p>
@@ -324,7 +468,8 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
   const enMora = paginar(tablero.enMora, servida);
 
   return (
-    <main className="w-full px-6 py-4 xl:px-10">
+    <main className="cxc-board w-full px-6 py-4 xl:px-10">
+    <style>{ESTILO_TINTA_SELLO}</style>
     <div className="flex flex-col gap-3">
       {/* Short-screen density (0.71.4, owner's effective 1093x600): title and the
           KPI line share one row, search and receipt reprint share the next, so
@@ -332,7 +477,7 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
           without a page scroll. Nothing was dropped, only re-laid. */}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <div>
-          <h1 className="text-xl font-semibold text-ink">Cuentas por cobrar</h1>
+          <h1 className="font-serif text-2xl font-normal text-ink">Cuentas por cobrar</h1>
           <p className="text-xs text-ink-muted">
             Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
           </p>
@@ -383,7 +528,7 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
       {servida.totalPages > 1 && (
         <nav
           aria-label="Paginación tablero"
-          className="flex items-center justify-between gap-2 text-xs"
+          className="cxc-paginacion flex items-center justify-between gap-2 text-xs"
         >
           <Button
             type="button"
@@ -395,7 +540,7 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
           >
             Anterior
           </Button>
-          <span className="text-ink-muted">
+          <span className="tabular-nums text-ink-muted">
             Página {servida.page} de {servida.totalPages}
           </span>
           <Button
@@ -483,7 +628,7 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
   return (
     <section
       aria-label="Resumen de cuentas por cobrar"
-      className="flex flex-wrap gap-x-5 gap-y-1 rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line"
+      className="cxc-recibo flex flex-wrap gap-x-0 gap-y-0 text-sm"
     >
       <TarjetaKpi
         etiqueta="Total pendiente"
@@ -497,8 +642,14 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
       />
       <TarjetaKpi
         etiqueta="En mora"
-        valor={`${resumen.enMora} · ${formatearMonto(resumen.saldoEnMora)}`}
+        valor={
+          <>
+            <span>{resumen.enMora}</span>
+            <span>{formatearMonto(resumen.saldoEnMora)}</span>
+          </>
+        }
         testId="cxc-kpi-en-mora"
+        peligro
       />
     </section>
   );
@@ -508,15 +659,22 @@ function TarjetaKpi({
   etiqueta,
   valor,
   testId,
+  peligro = false,
 }: {
   readonly etiqueta: string;
-  readonly valor: string;
+  readonly valor: ReactNode;
   readonly testId: string;
+  readonly peligro?: boolean;
 }) {
   return (
-    <div className="flex flex-col">
-      <span className="text-xs text-ink-muted">{etiqueta}</span>
-      <span data-testid={testId} className="text-sm font-semibold tabular-nums text-ink">
+    <div className="cxc-recibo-cifra flex flex-col">
+      <span className="text-xs font-semibold text-ink-muted">{etiqueta}</span>
+      <span
+        data-testid={testId}
+        className={`cxc-recibo-valor text-base font-bold tabular-nums ${
+          peligro ? "text-danger" : "text-ink"
+        }`}
+      >
         {valor}
       </span>
     </div>
@@ -556,17 +714,24 @@ function ProximasAVencer({
                     <p className="truncate text-sm font-medium text-ink">
                       {p.clienteNombre}
                     </p>
-                    <p className="text-xs text-ink-muted">
-                      Factura #{p.facturaId} · Vence {formatearFechaSD(p.vencimiento)}
+                    <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+                      <span>Factura #{p.facturaId}</span>
+                      <span className="border-l border-line pl-2">
+                        Vence {formatearFechaSD(p.vencimiento)}
+                      </span>
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="text-sm tabular-nums text-ink">
                       {formatearMonto(p.saldoPendiente)}
                     </span>
-                    <Badge className={CLASE_PROXIMIDAD[p.proximidad]}>
+                    <span className="cxc-chip">
+                      <span
+                        aria-hidden="true"
+                        className={`cxc-punto ${CLASE_PUNTO_PROXIMIDAD[p.proximidad]}`}
+                      />
                       {ETIQUETA_PROXIMIDAD[p.proximidad]}
-                    </Badge>
+                    </span>
                   </div>
                 </li>
               ))}
@@ -609,10 +774,11 @@ function FiltroVistas({
           key={bucket}
           type="button"
           size="sm"
-          variant={bucket === vista ? "secondary" : "outline"}
+          variant="outline"
           aria-pressed={bucket === vista}
           aria-label={`Ver solo ${ETIQUETA_VISTA[bucket]}`}
           data-testid={`cxc-chip-${bucket}`}
+          className="cxc-chip-filtro"
           onClick={() => onCambiar(bucket)}
         >
           {ETIQUETA_VISTA[bucket]}
@@ -678,18 +844,21 @@ function SeccionCobros({
       </CardHeader>
       <CardContent>
         {pagina.total > 0 && (
-          <Table containerClassName={CLASE_TABLA_CONTENEDOR}>
-            <TableHeader className={CLASE_TABLA_CABECERA}>
+          <Table
+            containerClassName={CLASE_TABLA_CONTENEDOR}
+            className="cxc-tabla border-separate border-spacing-0"
+          >
+            <TableHeader className={`${CLASE_TABLA_CABECERA} cxc-tabla-cabecera`}>
               <TableRow>
                 {/* The client is the row identity, so it stays pinned (T2 step B). */}
-                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} ${CLASE_TABLA_PRIMERA_CELDA}`}>Cliente</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Días</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA}`}>Vence</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Total</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Cobrado</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA}`}>Saldo</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA}`}>Estado</TableHead>
-                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} text-right`}>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} ${CLASE_TABLA_PRIMERA_CELDA} cxc-tabla-th`}>Cliente</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA} cxc-tabla-th`}>Días</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} cxc-tabla-th`}>Vence</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA} cxc-tabla-th`}>Total</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA} cxc-tabla-th`}>Cobrado</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH_R} ${COMPACTA} cxc-tabla-th`}>Saldo</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} cxc-tabla-th`}>Estado</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} ${COMPACTA} text-right cxc-tabla-th`}>
                   <span className="sr-only">Acciones</span>
                 </TableHead>
               </TableRow>
@@ -726,7 +895,12 @@ function FilaCobro({
           <p className="font-medium text-ink">
             {fila.clienteNombre}
           </p>
-          <p className="text-xs text-ink-muted">Factura #{fila.facturaId}</p>
+          <p
+            data-testid={`cxc-correlativo-${fila.facturaId}`}
+            className="font-serif text-sm tabular-nums text-ink"
+          >
+            Factura #{fila.facturaId}
+          </p>
         </TableCell>
         <TableCell className={`${CLASE_TABLA_TD_R} ${COMPACTA}`}>
           {etiquetaDiasTranscurridos(fila.dias)}
@@ -744,9 +918,10 @@ function FilaCobro({
           {formatearMonto(fila.saldoPendiente)}
         </TableCell>
         <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA}`}>
-          <Badge className={CLASE_TONO[tono]}>
+          <span data-testid={`cxc-estado-${fila.facturaId}`} className="cxc-chip">
+            <span aria-hidden="true" className={`cxc-punto ${CLASE_PUNTO[tono]}`} />
             {fila.enMora ? "En mora" : ETIQUETA_ESTADO[fila.estadoPago]}
-          </Badge>
+          </span>
         </TableCell>
         <TableCell className={`${CLASE_TABLA_TD} ${COMPACTA} text-right`}>
           <div className="flex flex-wrap justify-end gap-2">
