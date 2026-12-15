@@ -14,6 +14,14 @@ type OwnerRow = { tableowner: string };
 type IndexRow = { indexname: string; indexdef: string };
 type TriggerRow = { tgname: string };
 type TableRlsRow = { relname: string; relrowsecurity: boolean; policies: number; permisivas: number };
+type EmpresaPolicyRow = {
+  polname: string;
+  polpermissive: boolean;
+  cmd: string;
+  roles: string[] | null;
+  qual: string;
+  with_check: string;
+};
 
 /**
  * Tables the application never queries, so a restrictive-only posture is enough for them.
@@ -47,6 +55,7 @@ async function main() {
 
   await verifyV2r01IdentityControls();
   await verifyEveryTableHasRls();
+  await verifyEmpresaWritePoliciesAreBootstrapOnly();
 
   const url = process.env.DATABASE_URL ?? "";
   if (!isTransactionModePooling(url)) {
@@ -203,6 +212,179 @@ async function verifyEveryTableHasRls(): Promise<void> {
 
   console.log(
     `OK: all ${tables.length} tables have RLS enabled and a permissive policy that applies to "${rol.name}"`,
+  );
+}
+
+/**
+ * The tenant root "EMPRESA" must deny every write outside bootstrap (run-5
+ * primitive F-e0a8fe874f).
+ *
+ * `empresa_modify` was FOR ALL with `is_bootstrap OR current_empresa_id = id`,
+ * so any tenant session pinned to its company could UPDATE (non-activa columns)
+ * and DELETE its own EMPRESA row — a DELETE cascades the tenant's data per the
+ * FK design — while `empresa_select` ALREADY had the bootstrap escape it needed.
+ * Migration `20261215120000_empresa_writes_bootstrap_only` replaces it with
+ * INSERT/UPDATE policies whose WITH CHECK is bootstrap-only, and creates NO DELETE
+ * policy (DELETE is denied by default for every session, matching the append-only
+ * billing tables and the FK RESTRICT / append-only SUSCRIPCION ledger that make an
+ * EMPRESA delete impossible anyway).
+ *
+ * The UPDATE policy's USING keeps the own-empresa branch on purpose: PostgreSQL
+ * applies the UPDATE USING clause to `SELECT ... FOR UPDATE`, and the app's
+ * company-wide serialization helpers lock the "EMPRESA" row that way with a
+ * tenant session (recibo, compra, devolucion, venta repositories). WITH CHECK is
+ * what refuses every tenant write (an own-row tenant UPDATE raises an RLS
+ * violation; another empresa's row matches zero rows in USING).
+ *
+ * A table-existence or policy-count check cannot see a predicate that re-grows a
+ * tenant write branch, so this reads `pg_policy` directly and asserts the shape:
+ *   - the legacy `empresa_modify` policy is gone (no FOR ALL left behind);
+ *   - no DELETE (or ALL) policy exists on "EMPRESA": DELETE is deny-by-default;
+ *   - INSERT and UPDATE policies exist, are permissive and apply to the runtime
+ *     role (or PUBLIC);
+ *   - every WITH CHECK predicate requires `app.is_bootstrap` and names NO tenant
+ *     GUC (`app.current_empresa_id` / `app.current_sucursal_id` /
+ *     `app.current_es_admin` / `app.is_login_flow`) — otherwise a tenant session
+ *     could write again;
+ *   - the UPDATE USING predicate requires `app.is_bootstrap` and tolerates no
+ *     tenant GUC beyond the own-empresa lock branch (`current_empresa_id = id`);
+ *   - SELECT keeps the own-empresa branch plus the bootstrap escape (reads
+ *     unchanged).
+ */
+async function verifyEmpresaWritePoliciesAreBootstrapOnly(): Promise<void> {
+  const [rol] = await prisma.$queryRaw<{ oid: number; name: string }[]>`
+    SELECT oid::int AS oid, rolname::text AS name FROM pg_roles WHERE rolname = current_user`;
+  if (rol === undefined) throw new Error("could not resolve current_user oid");
+
+  const policies = await prisma.$queryRaw<EmpresaPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           ARRAY(SELECT r.rolname::text FROM pg_roles r WHERE r.oid = ANY (p.polroles)) AS roles,
+           COALESCE(pg_get_expr(p.polqual, p.polrelid), '') AS qual,
+           COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND c.relname = 'EMPRESA'
+    ORDER BY p.polname`;
+
+  if (policies.length === 0) {
+    throw new Error(
+      '"EMPRESA" has no RLS policy at all: verify the table exists in the current schema and RLS is configured',
+    );
+  }
+
+  const errores: string[] = [];
+
+  if (policies.some((p) => p.polname === "empresa_modify")) {
+    errores.push(
+      'legacy policy "empresa_modify" is still present on "EMPRESA" ' +
+        "(FOR ALL with an own-empresa branch: tenant sessions could UPDATE/DELETE their own company row)",
+    );
+  }
+
+  const esEscritura = (cmd: string) => cmd !== "r";
+  const aplicaAlRol = (p: EmpresaPolicyRow) =>
+    (p.roles ?? []).length === 0 || (p.roles ?? []).includes(rol.name);
+  const requiereBootstrap = (predicado: string) => /app\.is_bootstrap/.test(predicado);
+
+  /**
+   * Tenant GUCs a write predicate must never carry. `allowOwnEmpresaLock` admits
+   * only the own-empresa lock branch (`current_empresa_id = id`) in an UPDATE USING
+   * clause; WITH CHECK never allows any tenant GUC.
+   */
+  const gucDeTenantNoPermitido = (predicado: string, allowOwnEmpresaLock: boolean): boolean => {
+    if (/app\.(current_sucursal_id|current_es_admin|is_login_flow)/.test(predicado)) return true;
+    if (/app\.current_empresa_id/.test(predicado)) {
+      if (!allowOwnEmpresaLock) return true;
+      return !/=\s*id\b/.test(predicado);
+    }
+    return false;
+  };
+
+  const borradoOGlobal = policies.filter((p) => p.cmd === "d" || p.cmd === "*");
+  if (borradoOGlobal.length > 0) {
+    errores.push(
+      `DELETE must be denied by default on "EMPRESA" but found: ` +
+        borradoOGlobal.map((p) => `${p.polname} (cmd ${p.cmd})`).join(", "),
+    );
+  }
+
+  const escritura = policies.filter((x) => esEscritura(x.cmd));
+  for (const p of escritura) {
+    const nombre = `policy "${p.polname}" (cmd ${p.cmd})`;
+
+    if (!p.polpermissive) {
+      errores.push(`${nombre} is RESTRICTIVE; EMPRESA writes must be governed by the permissive bootstrap policies`);
+    }
+    if (!aplicaAlRol(p)) {
+      errores.push(`${nombre} does not apply to "${rol.name}" or PUBLIC: bootstrap could not write`);
+    }
+
+    const predicados: Array<{ clausula: string; valor: string; exigido: boolean; permiteLockPropio: boolean }> = [
+      { clausula: "USING", valor: p.qual, exigido: p.cmd === "w", permiteLockPropio: true },
+      { clausula: "WITH CHECK", valor: p.with_check, exigido: p.cmd === "a" || p.cmd === "w", permiteLockPropio: false },
+    ];
+
+    for (const { clausula, valor, exigido, permiteLockPropio } of predicados) {
+      if (valor === "") {
+        if (exigido) errores.push(`${nombre} is missing its ${clausula} predicate`);
+        continue;
+      }
+      if (gucDeTenantNoPermitido(valor, permiteLockPropio)) {
+        errores.push(
+          `${nombre} ${clausula} references a tenant GUC outside the allowed lock branch (${valor}): ` +
+            "a tenant session must not be able to INSERT/UPDATE an EMPRESA row outside bootstrap",
+        );
+      }
+      if (!requiereBootstrap(valor)) {
+        errores.push(
+          `${nombre} ${clausula} does not require app.is_bootstrap: ${valor}`,
+        );
+      }
+    }
+  }
+
+  for (const [cmd, etiqueta] of [
+    ["a", "INSERT"],
+    ["w", "UPDATE"],
+  ] as const) {
+    const hay = escritura.some((p) => p.cmd === cmd && p.polpermissive && aplicaAlRol(p));
+    if (!hay) {
+      errores.push(`"EMPRESA" has no permissive ${etiqueta} policy for the runtime role: bootstrap could not write`);
+    }
+  }
+
+  const select = policies.filter((p) => p.cmd === "r" && p.polpermissive && aplicaAlRol(p));
+  if (select.length === 0) {
+    errores.push('"EMPRESA" has no permissive SELECT policy for the runtime role (tenant reads broken)');
+  }
+  for (const p of select) {
+    if (!/app\.current_empresa_id/.test(p.qual)) {
+      errores.push(`SELECT policy "${p.polname}" lost the own-empresa read branch`);
+    }
+    if (!requiereBootstrap(p.qual)) {
+      errores.push(`SELECT policy "${p.polname}" lost the app.is_bootstrap escape`);
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `EMPRESA write-policy shape is unsafe — ${errores.join(" | ")}. ` +
+        "INSERT/UPDATE on the tenant root must require app.is_bootstrap = 'true' in WITH CHECK (no " +
+        "tenant GUC), UPDATE USING may keep only the own-empresa lock branch (current_empresa_id = id) " +
+        "needed by SELECT ... FOR UPDATE, and NO policy may grant DELETE (deny by default); SELECT must " +
+        "keep the own-empresa branch and the bootstrap escape.",
+    );
+  }
+
+  console.log(
+    `OK: EMPRESA write policies are bootstrap-only (${policies
+      .filter((p) => esEscritura(p.cmd))
+      .map((p) => p.polname)
+      .join(", ")})`,
   );
 }
 

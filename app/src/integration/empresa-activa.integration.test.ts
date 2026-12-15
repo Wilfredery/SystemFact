@@ -5,8 +5,9 @@
  *   1. app level: `buscarUsuarioPorAuthSub` (every per-request path) and
  *      `empresaEstaActiva` (the login path) fail closed for an inactive empresa;
  *   2. database level: migration `20261121200000_empresa_activa_guard` makes
- *      "EMPRESA"."activa" changeable ONLY with `app.is_bootstrap = 'true'`, while
- *      other columns stay updatable by the existing `empresa_modify` policy.
+ *      "EMPRESA"."activa" changeable ONLY with `app.is_bootstrap = 'true'`;
+ *      since `20261215120000_empresa_writes_bootstrap_only` the whole EMPRESA
+ *      write surface is bootstrap-only, so a tenant session updates zero rows.
  *
  * The code under test runs through `@/lib/prisma` (least-privilege `systemfact_app`,
  * FORCE RLS). The harness superuser client only seeds and reads stored data back, so
@@ -146,13 +147,14 @@ describe("EMPRESA.activa kill switch (real DB)", () => {
       expect((await leerEmpresa(fx.empresaA.id)).activa).toBe(false);
     });
 
-    it("a tenant session can still update other columns (nombreComercial)", async () => {
-      const res = await withTenantTransaction(ctxAdmin, (tx) =>
-        tx.empresa.updateMany({
+    it("a bootstrap session may update other columns (nombreComercial)", async () => {
+      const res = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+        return tx.empresa.updateMany({
           where: { id: fx.empresaA.id },
           data: { nombreComercial: "Nombre nuevo SA" },
-        }),
-      );
+        });
+      });
 
       expect(res.count).toBe(1);
       const stored = await leerEmpresa(fx.empresaA.id);
@@ -160,16 +162,17 @@ describe("EMPRESA.activa kill switch (real DB)", () => {
       expect(stored.activa).toBe(true);
     });
 
-    it("a tenant UPDATE that rewrites activa to its current value is allowed", async () => {
-      const res = await withTenantTransaction(ctxAdmin, (tx) =>
-        tx.empresa.updateMany({
-          where: { id: fx.empresaA.id },
-          data: { activa: true, nombreComercial: "Mismo valor SA" },
-        }),
-      );
+    it("an UPDATE that rewrites activa to its current value is allowed (trigger side)", async () => {
+      // Harness superuser bypasses RLS, so the statement reaches the trigger without
+      // declaring bootstrap: a no-op activa change must pass.
+      const res = await getHarnessDb().empresa.updateMany({
+        where: { id: fx.empresaA.id },
+        data: { activa: true, nombreComercial: "Mismo valor SA" },
+      });
 
       expect(res.count).toBe(1);
       expect((await leerEmpresa(fx.empresaA.id)).activa).toBe(true);
+      expect((await leerEmpresa(fx.empresaA.id)).nombreComercial).toBe("Mismo valor SA");
     });
   });
 });
