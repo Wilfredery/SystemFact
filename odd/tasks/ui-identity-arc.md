@@ -62,3 +62,32 @@ by AI the project."
 L2 (2026-12-15, decisions): Full hide + keep export API; brand color per empresa
 admin-only; brand color + optional zone overrides; staged plan accepted. Engram mirror:
 odd/ui-identity-arc/tasks.
+L3 (2026-12-15, T1 shipped): PR #402 squash-merged e548608 (v0.74.0, commits 165b220
+delete + d6448f5 bump + c12dfb8 CSP-walker contract), PR #403 squash-merged 5d0b58e
+(prod-smoke redirectTo contract). Deployed systemfact-2t8h779ho after owner approval;
+prod smoke 12 passed / 0 skipped. Two stale smoke contracts fixed in-arc (local CSP
+walker, prod session smoke); lesson: grep accents when sweeping pinned contracts.
+L4 (2026-12-15, T2 design written): design/ui-identity/ — three directions on the same
+/cobros board at 1366x768: 01-libro-mayor.html (ledger double rules + stamp chips),
+02-mostrador.html (accent band + big numerals), 03-tinta-sello.html (perforated receipt
+strip + dotted grid). design/system.md re-synced 2026-12-15 (tokens byte-identical; delta
+was the button-cursor base rule). JD on the design BEFORE any theming code (S4).
+L5 (2026-12-15, owner chose 03-tinta-sello + JD round 1): handoff recorded (gentle_design,
+chosen artboard; 01/02 are alternatives). JD r1: 6 confirmed pairs (1 CRITICAL JD-B-001
+token fork) + 4 suspects; owner approved fix round 1. JD-B-001 fixed by jd-fix-agent
+(re-keyed to the 15 ratified values, AA re-verified); 6 warning/info pairs fixed inline
+(accent pair rule + zone hooks --zone-header/--zone-body; serif decision recorded in
+design/system.md Typography with bundled Source Serif 4 candidate and tnum caveat;
+<=1100px collapsed 64px icon rail + nowrap relaxation + 1093x600 layout math; pagination
++ bucket chips + Parcial + correlativo link + empty state; perforation die-cut >=3:1
+light/dark + dark mini-render; middle-dot strings removed; subline count = 94). Scoped
+re-judgment: JD-B clean; JD-A one fix-caused WARNING suspect (accent-pair rule validates
+only accent vs accent-fg — a pale legal accent can still fail focus-ring/link contrast
+vs surface; the Ajustes implementation MUST validate/derive a surface-safe accent too).
+Also carried: artboard pagination models 8/page vs production default 25/page (94 docs
+→ 4 pages) — align at implementation. JUDGMENT: APPROVED. Implementation slices: PR A
+= identity foundation (bundled serif token, zone hooks, header de-dotting) + shell
+chrome; PR B = /cobros board restyle. Suspects carried into implementation: sticky
+header dotted rule under border-collapse (use separate + per-cell borders or shadow),
+search copy must match real search (nombre o # factura, NOT RNC), hover must not mask
+selection, dotted separators >=3:1.

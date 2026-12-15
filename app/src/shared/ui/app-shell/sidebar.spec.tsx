@@ -181,6 +181,25 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(nav).toHaveAttribute("data-open", "true");
   });
 
+  it("tinta-sello chrome: the active row paints the accent text and inset accent marker on the muted surface", () => {
+    renderRail("/venta");
+
+    const activo = screen.getByRole("link", { name: "Venta" });
+    expect(activo.className).toContain("text-accent");
+    expect(activo.className).toContain("bg-surface-muted");
+    expect(activo.className).toContain("shadow-[inset_2px_0_0_var(--accent)]");
+  });
+
+  it("tinta-sello chrome: rows keep muted text and get the accent focus-visible ring", () => {
+    renderRail("/venta");
+
+    const inactivo = screen.getByRole("link", { name: "Cobros" });
+    expect(inactivo.className).toContain("text-ink-muted");
+    expect(inactivo.className).toContain("focus-visible:outline-2");
+    expect(inactivo.className).toContain("focus-visible:outline-offset-2");
+    expect(inactivo.className).toContain("focus-visible:outline-accent");
+  });
+
   it("collapsed rows center the icon (the artboard's 64px rail look)", () => {
     renderRail();
     const link = screen.getByRole("link", { name: "Venta" });

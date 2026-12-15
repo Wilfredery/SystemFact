@@ -1,0 +1,10 @@
+{
+  "title": "UI identity — three directions",
+  "brief": "SystemFact (Dominican SMB ERP: POS, fiscal invoices with NCF/DGII, multi-branch, Spanish UI, dense daily tables) needs a unique, comfortable identity so the product is recognizably Wilfredery's — not AI-generic. Same real screen on all three artboards (the /cobros receivables board at 1366×768) so the owner compares structure, not content. All directions keep the ratified semantic-token architecture (CSS variables, light/dark registries, per-empresa accent slot) because Ajustes (S2/S3) depends on it. Artboards use system font stacks; the product typeface decision is recorded per direction and happens at implementation via next/font.",
+  "feature": "odd/tasks/ui-identity-arc.md",
+  "artboards": [
+    { "file": "01-libro-mayor.html", "title": "Libro mayor — the fiscal ledger", "tradeoff": "Most document-fiscal character and best scan discipline; the double rules and stamp chips risk reading formal or bank-like", "width": 1366, "height": 768 },
+    { "file": "02-mostrador.html", "title": "Mostrador — the counter", "tradeoff": "Warmest and friendliest small-business energy; strong color bands can crowd dense tables at 1093×600", "width": 1366, "height": 768 },
+    { "file": "03-tinta-sello.html", "title": "Tinta y sello — receipt precision", "tradeoff": "Quietest, most distinctive details (die-cut perforation, sequence numbers); neutral chrome, so the per-empresa accent pair carries the identity (active nav, focus ring, selected-row bar, links, primary-button tint) and must stay server-side luminance-validated for AA", "width": 1366, "height": 768 }
+  ]
+}
