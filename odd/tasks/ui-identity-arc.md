@@ -91,3 +91,16 @@ chrome; PR B = /cobros board restyle. Suspects carried into implementation: stic
 header dotted rule under border-collapse (use separate + per-cell borders or shadow),
 search copy must match real search (nombre o # factura, NOT RNC), hover must not mask
 selection, dotted separators >=3:1.
+L6 (2026-12-15, identity rollout SHIPPED): PR A #404 squash-merged c7abc54 (v0.75.0:
+Source Serif 4 bundled via next/font + --font-serif token, --zone-header/--zone-body S3
+hooks with the validated-accent contract, header de-dotted to empresa + Sucursal tag,
+accent nav marker/focus rings, globals-token-registry.spec.ts lock). PR B #405
+squash-merged c8745bb (v0.76.0: cobros board dotted separators border-separate + sticky
+rule, restrained 10px perforation band, serif correlativo, labeled chips, quiet
+pagination, hover/selection distinct). Independent verify passed PR A (token integrity,
+DOM invariant, responsive invariants, computed contrast). Both deployed with owner
+approval: qcj296she (v0.75.0) and q7qcjbn2v (v0.76.0), prod smokes 12/0 both. Carried
+into T3 Ajustes pilot: accent must be validated against SURFACE too (not only vs
+accent-fg); zone overrides attach at --zone-header/--zone-body; S2 toggle flips the
+.dark class (server-set or client preference, no FOUC); Ajustes screen needs its own
+artboard + JD BEFORE code (settings write paths = auth-adjacent).
