@@ -1214,3 +1214,206 @@ describe("CxC board — bucket filter (cobros-bucket-filter S1/S3/S4/S7)", () =>
     expect(screen.getByTestId("cxc-fila-3")).toBeInTheDocument();
   });
 });
+
+
+/**
+ * CxC board — tinta y sello identity (odd/tasks/ui-identity-arc.md S4, PR B;
+ * design/ui-identity/03-tinta-sello.html). Pins the board-level restyle rules:
+ * dotted >=3:1 separators with sticky-header safety, the receipt summary strip,
+ * the serif correlativo, outlined state chips with a readable label, accent
+ * bucket chips, quiet tabular pagination, the real search copy and the
+ * hover/selection distinction.
+ */
+describe("CxC board — tinta y sello identity (S4, PR B)", () => {
+  const TRES = [
+    fila({ facturaId: 1, clienteNombre: "Colmado Ana" }),
+    fila({
+      facturaId: 2,
+      estadoPago: "PARCIAL",
+      cobrosAplicados: "400.00",
+      saldoPendiente: "600.00",
+    }),
+    fila({ facturaId: 3, enMora: true }),
+  ];
+
+  function cssDelTablero(container: HTMLElement): string {
+    return [...container.querySelectorAll("style")]
+      .map((s) => s.textContent ?? "")
+      .join("\n");
+  }
+
+  it("dotted separators are derived (>=3:1, no new hex) and the sticky header keeps its own rule under border-separate", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const tabla = container.querySelector("table");
+    expect(tabla).not.toBeNull();
+    // JD-A-005: a separate borders model keeps a sticky th's bottom rule.
+    expect(tabla?.className).toContain("border-separate");
+    expect(tabla?.className).not.toContain("border-collapse");
+
+    const th = screen.getAllByRole("columnheader", { name: "Cliente" })[0];
+    expect(th.className).toContain("cxc-tabla-th");
+
+    const css = cssDelTablero(container);
+    expect(css).toMatch(
+      /\.cxc-tabla thead th\s*\{[^}]*position:\s*sticky/,
+    );
+    expect(css).toMatch(
+      /\.cxc-tabla thead th\s*\{[^}]*border-bottom:\s*1px dotted var\(--cxc-punteado-fuerte\)/,
+    );
+    expect(css).toMatch(
+      /\.cxc-tabla tbody td\s*\{[^}]*border-bottom:\s*1px dotted var\(--cxc-punteado\)/,
+    );
+    expect(css).toContain("color-mix(in srgb, var(--ink-muted) 70%, var(--line))");
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
+  });
+
+  it("renders the summary as a receipt strip with the perforation motif and tabular figures", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const resumen = screen.getByRole("region", { name: "Resumen de cuentas por cobrar" });
+    expect(resumen.className).toContain("cxc-recibo");
+    // Density pin (0.71.4): still ONE flex row, not a grid.
+    expect(resumen.className).toContain("flex");
+    expect(resumen.className).not.toContain("grid-cols");
+    for (const id of [
+      "cxc-kpi-total-pendiente",
+      "cxc-kpi-facturas-pendientes",
+      "cxc-kpi-en-mora",
+    ]) {
+      expect(screen.getByTestId(id).className).toContain("tabular-nums");
+    }
+
+    const css = cssDelTablero(container);
+    expect(css).toMatch(/\.cxc-recibo::after\s*\{[^}]*radial-gradient/);
+    expect(css).toContain("color-mix(in srgb, var(--surface-raised) 25%, var(--ink-muted))");
+    expect(css).toMatch(
+      /\.cxc-recibo-cifra \+ \.cxc-recibo-cifra\s*\{[^}]*border-left:\s*1px dotted/,
+    );
+  });
+
+  it("sets the invoice correlativo in the serif token without adding a new navigation path", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const correlativo = screen.getByTestId("cxc-correlativo-1");
+    expect(correlativo.textContent).toContain("Factura #1");
+    expect(correlativo.className).toContain("font-serif");
+    // The existing detail link stays the affordance; the correlativo itself adds no link.
+    expect(correlativo.closest("a")).toBeNull();
+    expect(screen.getByRole("link", { name: "Ver detalle factura 1" })).toHaveAttribute(
+      "href",
+      "/cobros/factura/1",
+    );
+  });
+
+  it("renders each state as an outlined ink chip with a dot and a readable text label", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const mora = screen.getByTestId("cxc-estado-3");
+    expect(mora.textContent).toBe("En mora");
+    expect(mora.className).toContain("cxc-chip");
+    expect(mora.querySelector(".cxc-punto-mora")).toHaveAttribute("aria-hidden", "true");
+
+    const parcial = screen.getByTestId("cxc-estado-2");
+    expect(parcial.textContent).toBe("Parcial");
+    expect(parcial.querySelector(".cxc-punto-parcial")).toHaveAttribute("aria-hidden", "true");
+
+    const pendiente = screen.getByTestId("cxc-estado-1");
+    expect(pendiente.textContent).toBe("Pendiente");
+    expect(pendiente.querySelector(".cxc-punto-pendiente")).toHaveAttribute("aria-hidden", "true");
+
+    const css = cssDelTablero(container);
+    expect(css).toMatch(
+      /\.cxc-chip\s*\{[^}]*border:\s*1px solid color-mix\(in srgb, var\(--ink\) 55%, var\(--surface\)\)/,
+    );
+    // The board's real states only: no invented artboard states rendered as labels.
+    expect(container.textContent).not.toContain("Al día");
+    expect(container.textContent).not.toContain("Por vencer");
+  });
+
+  it("styles the bucket chips with an accent-derived active state and keeps aria-pressed", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida(TRES) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const grupo = screen.getByRole("group", { name: "Filtrar por estado de cobro" });
+    const activa = within(grupo).getByRole("button", { name: "Ver solo Todas" });
+    expect(activa).toHaveAttribute("aria-pressed", "true");
+    expect(activa.className).toContain("cxc-chip-filtro");
+    const inactiva = within(grupo).getByRole("button", { name: "Ver solo En mora" });
+    expect(inactiva).toHaveAttribute("aria-pressed", "false");
+    expect(inactiva.className).toContain("cxc-chip-filtro");
+
+    const css = cssDelTablero(container);
+    expect(css).toMatch(
+      /\.cxc-chip-filtro\[aria-pressed="true"\]\s*\{[^}]*border-color:\s*var\(--accent\)[^}]*box-shadow:\s*inset 0 0 0 1px var\(--accent\)/s,
+    );
+    expect(css).toMatch(
+      /\.cxc-chip-filtro:hover:not\(\[aria-pressed="true"\]\)\s*\{[^}]*background:\s*var\(--surface-muted\)/s,
+    );
+  });
+
+  it("keeps pagination quiet with tabular numerals and unchanged page math", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 1 })], { total: 70, page: 1, totalPages: 3 }),
+    });
+    render(<CxcBoardScreen />);
+    await settle();
+
+    const nav = screen.getByRole("navigation", { name: "Paginación tablero" });
+    expect(nav.className).toContain("cxc-paginacion");
+    const pagina = screen.getByText("Página 1 de 3");
+    expect(pagina.className).toContain("tabular-nums");
+    // Production paging stays the server's 25/page (the artboard's 8 was illustrative).
+    expect(mockSaldo).toHaveBeenCalledWith({ page: 1, vista: "TODAS" });
+  });
+
+  it("keeps the search copy matched to the real name-or-invoice search (JD-A-007: never promises RNC)", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    expect(screen.getByLabelText("Buscar cliente o factura")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText("Nombre del cliente o # de factura"),
+    ).toBeInTheDocument();
+    expect(container.textContent ?? "").not.toMatch(/RNC/i);
+  });
+
+  it("keeps row hover visually distinct from the selected state (JD-B-009)", async () => {
+    mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    const css = cssDelTablero(container);
+    expect(css).toMatch(
+      /\.cxc-tabla tbody tr:hover\s*\{[^}]*background-color:\s*var\(--surface-muted\)/s,
+    );
+    expect(css).toMatch(
+      /\.cxc-tabla tbody tr\[aria-current="true"\]\s*\{[^}]*background-color:\s*color-mix\(in srgb, var\(--accent\) 8%, var\(--surface\)\)/s,
+    );
+    expect(css).toContain("inset 3px 0 0 var(--accent)");
+  });
+
+  it("removes middle-dot joins from the board strings (identity sweep)", async () => {
+    mockSaldo.mockResolvedValue({
+      ok: true,
+      data: servida([fila({ facturaId: 1 })], {
+        proximas: [proxima({ facturaId: 21 })],
+      }),
+    });
+    const { container } = render(<CxcBoardScreen />);
+    await settle();
+
+    expect(container.querySelector("main")?.textContent ?? "").not.toContain("·");
+  });
+});
