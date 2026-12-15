@@ -72,13 +72,14 @@ describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
     expect(screen.getByText("Administración")).toBeInTheDocument();
   });
 
-  it("S7: only the administrator sees the Auditoría link; other items are unchanged", () => {
+  it("S7: only the administrator sees the Auditoría link; Suscripción is fully hidden (S1); other items are unchanged", () => {
     const etiquetas = (): string[] =>
       screen.getAllByRole("link").map((a) => a.textContent ?? "");
     const { unmount } = renderShell(true);
     expect(screen.getByRole("link", { name: "Auditoría" })).toHaveAttribute("href", "/auditoria");
-    expect(screen.getByRole("link", { name: "Suscripción" })).toHaveAttribute("href", "/suscripcion");
-    const admin = etiquetas().filter((e) => e !== "Auditoría" && e !== "Suscripción" && e !== "Cambiar sucursal");
+    // Full hide (odd/tasks/ui-identity-arc.md S1): NO role sees the Suscripción entry.
+    expect(screen.queryByRole("link", { name: "Suscripción" })).not.toBeInTheDocument();
+    const admin = etiquetas().filter((e) => e !== "Auditoría" && e !== "Cambiar sucursal");
     unmount();
 
     renderShell(false);

@@ -17,7 +17,6 @@ import {
   leerAceptacionPendiente,
 } from "@/modules/auth/http/aceptacion-gate";
 import { AceptacionGate } from "@/modules/auth/ui/AceptacionGate";
-import AvisoSuscripcionMontado from "@/modules/suscripciones/ui/AvisoSuscripcionMontado";
 
 export default async function GroupLayout({
   children,
@@ -52,7 +51,8 @@ export default async function GroupLayout({
     >
       {aceptacion.ok ? (
         <AceptacionGate pendientes={aceptacion.pendientes}>
-          <AvisoSuscripcionMontado ctx={ctx} />
+          {/* AvisoSuscripcionMontado unmounted this version (odd/tasks/ui-identity-arc.md
+              S1) — the subscription screen is fully hidden; it returns with the Paddle arc. */}
           {children}
         </AceptacionGate>
       ) : (
