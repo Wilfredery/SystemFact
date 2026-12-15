@@ -44,6 +44,35 @@ describe("AuthShell viewport height (fluid-layout T7 owner report)", () => {
   });
 });
 
+describe("AuthShell tinta-sello header identity (S4)", () => {
+  it.each([true, false])(
+    "shows empresa as primary text and sucursal as a separate bordered tag for every role (esAdmin=%s)",
+    (esAdmin) => {
+      renderShell(esAdmin);
+
+      const header = screen.getByTestId("app-shell-header");
+      const empresa = screen.getByTestId("empresa-nombre");
+      const sucursal = screen.getByTestId("sucursal-tag");
+
+      expect(empresa).toHaveTextContent("Colmado XYZ");
+      expect(sucursal).toHaveTextContent("Sucursal Matriz");
+      // Structural separation replaces the middle-dot tell (JD-A-009 / JD-B-004).
+      expect(empresa).not.toBe(sucursal);
+      expect(header.textContent).not.toContain("·");
+      expect(empresa.className).toContain("text-ink");
+      expect(sucursal.className).toContain("text-ink-muted");
+      expect(sucursal.className).toContain("border-l");
+    },
+  );
+
+  it("consumes the per-empresa header zone hook (S3)", () => {
+    renderShell(true);
+
+    const header = screen.getByTestId("app-shell-header");
+    expect(header.className).toContain("zone-header-band");
+  });
+});
+
 describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
   it("SEL-SLOT-05-A: the admin gets a REAL navigable link (not aria-disabled)", () => {
     renderShell(true);
@@ -55,6 +84,8 @@ describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
     expect(trigger).not.toHaveAttribute("aria-disabled");
     // Touch-first hitbox floor (h-11 = 44px).
     expect(trigger.className).toContain("h-11");
+    // Tinta-sello chrome: focus-visible ring painted by the accent token.
+    expect(trigger.className).toContain("focus-visible:outline-accent");
   });
 
   it("SEL-SLOT-05-B: the non-admin shell has NO trigger node and the sidebar is unchanged", () => {

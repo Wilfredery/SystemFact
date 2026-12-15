@@ -164,10 +164,10 @@ function FilaEnlace({ label, href }: { readonly label: string; readonly href: st
     <Link
       href={href}
       aria-current={activo ? "page" : undefined}
-      className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 text-sm transition-colors md:justify-center md:px-0 md:group-data-[open=true]:justify-start md:group-data-[open=true]:px-3 ${
+      className={`flex h-11 items-center gap-3 overflow-hidden whitespace-nowrap rounded-lg px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:justify-center md:px-0 md:group-data-[open=true]:justify-start md:group-data-[open=true]:px-3 ${
         activo
-          ? "bg-surface-raised font-semibold text-ink"
-          : "text-ink-muted hover:bg-surface-raised hover:text-ink"
+          ? "bg-surface-muted font-semibold text-accent shadow-[inset_2px_0_0_var(--accent)]"
+          : "text-ink-muted hover:bg-surface-muted hover:text-ink"
       }`}
     >
       <span className="shrink-0 [&>svg]:h-5 [&>svg]:w-5">

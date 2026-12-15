@@ -36,6 +36,17 @@
   /* success pair (board-04 S24): --success-fg on --success-bg = 7.0:1, WCAG AA. */
   --success-bg: #e8f5e9;
   --success-fg: #1b5e20;
+  /* S3 per-empresa zone override hooks (odd/tasks/ui-identity-arc.md S3).
+     Set per-empresa SERVER-SIDE as VALIDATED values only — hex-validated hex
+     strings applied as CSS variables, never raw CSS injection. Accent pair
+     rule: --accent and --accent-fg are set TOGETHER, luminance-switched, and
+     the accent must ALSO be validated against --surface for ring/link
+     contrast (derive a surface-safe accent variant when a pale company accent
+     would fail). Both hooks are transparent by default (no-op over the paper
+     surface); Ajustes may override them with a validated color or a derived
+     tint. */
+  --zone-header: transparent;
+  --zone-body: transparent;
 }
 
 /* Dark registry — authored ONCE, applied via two pure-CSS triggers. */
@@ -98,6 +109,24 @@
   --color-success-bg: var(--success-bg);
   --color-success-fg: var(--success-fg);
   --font-sans: var(--font-source-sans);
+  /* Display serif (design/system.md Typography amendment, 2026-12-15): bundled
+     Source Serif 4 loaded in app/src/app/layout.tsx. tnum caveat: the artboards
+     used Georgia as a stand-in; Source Serif 4 ships tabular figures (`tnum`),
+     but the `font-variant-numeric: tabular-nums` / font-feature-settings:"tnum"
+     1 alignment on the correlativo column must still be verified at
+     implementation review before that alignment is considered proven. */
+  --font-serif: var(--font-source-serif);
+}
+
+/* Shell header band consumes the per-empresa --zone-header hook. Layering the
+   hook over --surface keeps its transparent default a true visual no-op (the
+   sticky header never goes see-through over scrolling content) while a
+   validated override still paints the band. */
+@layer components {
+  .zone-header-band {
+    background-color: var(--surface);
+    background-image: linear-gradient(var(--zone-header), var(--zone-header));
+  }
 }
 
 body {

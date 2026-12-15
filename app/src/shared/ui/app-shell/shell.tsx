@@ -56,17 +56,31 @@ export function AuthShell({
     <div className="flex min-h-screen flex-col">
       <header
         data-testid="app-shell-header"
-        className="sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2"
+        className="zone-header-band sticky top-0 z-50 flex items-center justify-between gap-3 border-b border-line px-4 py-2"
       >
-        <p className="text-sm font-medium text-ink">
-          {empresaNombre} · Sucursal {sucursalNombre}
-        </p>
+        {/* Tinta y sello (S4): structural separation replaces the middle-dot
+            string (JD-A-009 / JD-B-004). The empresa + sucursal invariant still
+            renders for every role — the sucursal tag keeps its name. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <p
+            data-testid="empresa-nombre"
+            className="truncate text-sm font-semibold text-ink"
+          >
+            {empresaNombre}
+          </p>
+          <p
+            data-testid="sucursal-tag"
+            className="shrink-0 border-l-2 border-line pl-2.5 text-xs font-semibold text-ink-muted"
+          >
+            Sucursal {sucursalNombre}
+          </p>
+        </div>
         {/* Server-only branch (SEL-SLOT-05): non-admins get NO node at all. */}
         {esAdmin && (
           <Link
             href="/selector-empresa-sucursal"
             data-testid="cambiar-sucursal"
-            className="flex h-11 items-center rounded-lg px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted"
+            className="flex h-11 items-center rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Cambiar sucursal
           </Link>
