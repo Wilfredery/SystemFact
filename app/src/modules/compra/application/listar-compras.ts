@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   VALIDATION_ERROR,
   messageFor,
@@ -43,16 +44,20 @@ const LIMITE_MAXIMO = 100;
 
 /**
  * Tenant-scoped, paginated purchase listing with a deterministic order (fecha
- * desc, id desc). Bounds are enforced HERE (not just in zod): page >= 1, limit
- * between 1 and 100 (a larger limit is rejected, never silently clamped), so no
- * code path can issue an unbounded scan. Every query pins `empresaId`.
+ * desc, id desc). Bounds are enforced HERE (not just in zod): page between 1
+ * and PAGINA_MAXIMA, limit between 1 and 100 (a larger value is rejected, never
+ * silently clamped), so no code path can issue an unbounded scan. Every query
+ * pins `empresaId`.
  */
 export async function listarCompras(
   tx: PrismaTx,
   ctx: TenantCtx,
   input: ListarComprasInput,
 ): Promise<ListarComprasResult> {
-  const page = Number.isInteger(input.page) && input.page >= 1 ? input.page : 0;
+  const page =
+    Number.isInteger(input.page) && input.page >= 1 && input.page <= PAGINA_MAXIMA
+      ? input.page
+      : 0;
   const limit =
     Number.isInteger(input.limit) &&
     input.limit >= 1 &&

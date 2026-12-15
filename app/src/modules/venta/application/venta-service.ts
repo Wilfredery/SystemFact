@@ -21,6 +21,7 @@
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { registrarReposicionCancelacion } from "@/modules/inventario/application/registrar-salidas-venta";
 import {
   InventarioDomainError,
@@ -524,7 +525,7 @@ export async function listarVentas(
   ctx: TenantCtx,
   query: ListarVentasQuery,
 ): Promise<ListarVentasResult> {
-  const page = Math.max(1, Math.trunc(query.page));
+  const page = Math.min(PAGINA_MAXIMA, Math.max(1, Math.trunc(query.page)));
   const limit = Math.min(LIMIT_MAX, Math.max(LIMIT_MIN, Math.trunc(query.limit)));
   const filtro: ListarVentasFiltro = {
     page,

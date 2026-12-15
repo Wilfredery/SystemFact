@@ -3,7 +3,30 @@
  * Shape only: the range rules (inverted, > 90 days) live in the domain.
  */
 
-import { zListarMovimientosQuery } from "./validations";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
+import { zListarInventarioQuery, zListarMovimientosQuery } from "./validations";
+
+describe("zListarInventarioQuery — page ceiling (PAGINA_MAXIMA)", () => {
+  it("accepts page 1 and PAGINA_MAXIMA", () => {
+    expect(zListarInventarioQuery.safeParse({ page: 1 }).success).toBe(true);
+    expect(zListarInventarioQuery.safeParse({ page: PAGINA_MAXIMA }).success).toBe(true);
+  });
+
+  it("rejects a page above PAGINA_MAXIMA", () => {
+    expect(zListarInventarioQuery.safeParse({ page: PAGINA_MAXIMA + 1 }).success).toBe(false);
+    expect(zListarInventarioQuery.safeParse({ page: 99_999_999 }).success).toBe(false);
+  });
+
+  it("preserves the previous defaults and limit ceiling", () => {
+    const r = zListarInventarioQuery.safeParse({});
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.page).toBe(1);
+      expect(r.data.limit).toBe(25);
+    }
+    expect(zListarInventarioQuery.safeParse({ limit: 101 }).success).toBe(false);
+  });
+});
 
 describe("zListarMovimientosQuery", () => {
   it("defaults page 1 / limit 25 and leaves every filter undefined", () => {

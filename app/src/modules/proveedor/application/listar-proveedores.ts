@@ -1,5 +1,6 @@
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   VALIDATION_ERROR,
   messageFor,
@@ -40,6 +41,7 @@ export async function listarProveedores(
   if (
     !Number.isInteger(query.page) ||
     query.page < 1 ||
+    query.page > PAGINA_MAXIMA ||
     !Number.isInteger(query.limit) ||
     query.limit < 1 ||
     query.limit > 100

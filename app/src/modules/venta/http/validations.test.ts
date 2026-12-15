@@ -9,9 +9,11 @@
  * properties.
  */
 
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   zCrearVentaInput,
   zActualizarVentaInput,
+  zListarVentasQuery,
 } from "./validations";
 
 const linea = (productoId: number) => ({
@@ -69,5 +71,27 @@ describe("venta HTTP boundary — duplicate productoId rejection (v2r-04)", () =
       lineas: [linea(1), linea(1)],
     });
     expect(r.success).toBe(false);
+  });
+});
+
+describe("venta HTTP boundary — draft listing page ceiling (PAGINA_MAXIMA)", () => {
+  it("accepts page 1 and PAGINA_MAXIMA", () => {
+    expect(zListarVentasQuery.safeParse({ page: 1 }).success).toBe(true);
+    expect(zListarVentasQuery.safeParse({ page: PAGINA_MAXIMA }).success).toBe(true);
+  });
+
+  it("rejects a page above PAGINA_MAXIMA", () => {
+    expect(zListarVentasQuery.safeParse({ page: PAGINA_MAXIMA + 1 }).success).toBe(false);
+    expect(zListarVentasQuery.safeParse({ page: 99_999_999 }).success).toBe(false);
+  });
+
+  it("preserves the previous defaults and limit ceiling", () => {
+    const r = zListarVentasQuery.safeParse({});
+    expect(r.success).toBe(true);
+    if (r.success) {
+      expect(r.data.page).toBe(1);
+      expect(r.data.limit).toBe(25);
+    }
+    expect(zListarVentasQuery.safeParse({ limit: 101 }).success).toBe(false);
   });
 });

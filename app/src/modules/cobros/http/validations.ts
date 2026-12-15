@@ -15,6 +15,7 @@
  */
 
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { VISTAS_TABLERO } from "../domain/vista-tablero";
 
 /** Stable transport codes (not part of the domain business catalog). */
@@ -88,8 +89,11 @@ export type RegistrarReembolsoDto = z.infer<typeof zRegistrarReembolsoInput>;
 
 // The board read carries the OPTIONAL paging intent only — the shared
 // normalization playbook (`normalizarPagina`/`normalizarTamanoPagina`) owns the
-// caps: any raw number is NORMALIZED before data access (R-C9 "outside the clamp
-// MUST be normalized") — 0/absent → 25, 250 → 100, page floor ≥ 1.
+// floor and size caps: any raw number is NORMALIZED before data access (R-C9
+// "outside the clamp MUST be normalized") — 0/absent → 25, 250 → 100, page floor
+// ≥ 1. `page` is additionally capped at PAGINA_MAXIMA at the transport (audit
+// run-5 PR-4), mirroring the sibling list schemas, so a huge page number is
+// rejected before reaching the board query.
 // The BOARD search (board-03 S12) rides the same read: raw text only, bounded so
 // a hostile payload cannot build an unbounded LIKE pattern. The SERVER normalizes
 // it (`normalizarBusquedaCxc`: trim, collapse, case-fold, LIKE-escape) and a
@@ -102,7 +106,7 @@ export type RegistrarReembolsoDto = z.infer<typeof zRegistrarReembolsoInput>;
 // `Prisma.sql` fragment — the raw URL value is never interpolated into SQL.
 export const zConsultarSaldoCxcInput = z
   .object({
-    page: z.number().optional(),
+    page: z.number().max(PAGINA_MAXIMA).optional(),
     pageSize: z.number().optional(),
     busqueda: z.string().max(200).optional(),
     vista: z.enum(VISTAS_TABLERO).optional(),
