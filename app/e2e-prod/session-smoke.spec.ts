@@ -499,11 +499,13 @@ test.describe("production session smoke", () => {
   });
 
   // docs/22 T6: @supabase/ssr and Next never set `Secure` on the sb-* auth
-  // cookies, so production is PROVEN here, never assumed. HttpOnly is recorded
-  // as deliberately false (see the comment in src/lib/supabase/client.ts).
+  // cookies, so production is PROVEN here, never assumed. HttpOnly is DELIBERATE
+  // on HTTPS since v0.73.20 (run-5 X-193926c624: no browser-side Supabase client
+  // is shipped, so page JS has no legitimate use for the tokens; see the comment
+  // in src/lib/supabase/cookie-options.ts).
   // Messages name cookies and flags only — NEVER values: this lane logs into
   // live production.
-  test("the sb-* auth cookies carry Secure and SameSite=Lax and are deliberately not HttpOnly", async ({
+  test("the sb-* auth cookies carry Secure, SameSite=Lax and HttpOnly", async ({
     page,
   }) => {
     await login(page, readCredentials(), { aceptarTerminos: false });
@@ -528,8 +530,8 @@ test.describe("production session smoke", () => {
       ).toBe("Lax");
       expect(
         cookie.httpOnly,
-        `auth cookie ${cookie.name} is deliberately not HttpOnly`,
-      ).toBe(false);
+        `auth cookie ${cookie.name} must be HttpOnly (v0.73.20 contract)`,
+      ).toBe(true);
     }
   });
 });
