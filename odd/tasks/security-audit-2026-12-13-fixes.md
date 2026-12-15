@@ -47,6 +47,14 @@ Rule: one PR at a time (AGENTS.md). Suggested order below. Each item: file:line,
 - Pagination: cap `page`; auditoria `texto` max 100 chars.
 
 ## Hardening (not bugs yet)
+
+> STATUS 2026-12-14 after PR-10 (ad67d0b, v0.73.10): SHIPPED from this list —
+> reemplazarRolesEnTx deleteMany empresaId pin; fiscal 607 JOIN FACTURA/CLIENTE pins x5;
+> dashboard topVendedoresEnTx PRODUCTO pin; cliente-repository fabricated esAdmin (now derived
+> fail-closed from real roles). Verifier advisories added to the remaining list: (a)
+> reemplazarRolesEnTx createMany still unpinned (unreachable via its sole caller; RLS
+> usuariorol_isolation WITH CHECK backstops it); (b) estadoInventarioEnTx
+> (dashboard-repository.ts:135) joins PRODUCTO without empresaId (pre-existing, adjacent).
 RLS WITH CHECK on INVENTARIO/DETALLE_VENTA/DETALLE_NOTA_CREDITO/DETALLE_COMPRA/MOVIMIENTO_INVENTARIO binds empresa only (enable_rls.sql:460,489,514,539,565): add sucursal predicate + assert in verify-rls.ts; MOVIMIENTO_INVENTARIO no DB append-only guard; verify-rls.ts does not assert usuario_login_flow_column_guard; suscripcion trigger sets is_bootstrap for whole tx (migration 20261210230000:307); audit_select admits NULL-sucursal rows (enable_rls.sql:433); is_login_flow/is_bootstrap are plain GUC flags (consider SECURITY DEFINER lookup); tieneRolPermitidoEnTx copied in 8 modules; reads that filter empresa only and rely on RLS for branch (venta-repository.ts:1120, pago-repository.ts:130); fiscal 607 JOIN FACTURA and dashboard PRODUCTO join lack empresaId pin; cliente-repository.ts:688 fabricates esAdmin; reemplazarRolesEnTx deleteMany without empresaId; widen helper restores ctx.sucursalId and has 3 inline copies (venta-repository.ts:739-749); cancel vs return deadlock lock order (take FACTURA before VENTA flip); listarSucursales* actions lack action-level gate; admin page reads before puedeVer; estado-cuenta page ignores clienteId; cancelar-compra lacks sucursal guard (RLS covers); first ITBIS save no lock; ULTIMA_ACTIVA count unlocked; logout no explicit origin check; ajustar-inventario toFixed(3) rounding for non-HTTP callers; DGII rellenarAlnum UTF-16 vs UTF-8 width; inactive-but-authenticated user redirect loop /login<->/dashboard (proxy.ts:92, layout.tsx:29); proxy matcher image suffix: delete x-sf-path before matcher skip (optional).
 Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtime uses systemfact_app so low); FORCE RLS missing only on _prisma_migrations and LOGIN_INTENTO (by design).
 
@@ -65,6 +73,26 @@ Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtim
 - src/proxy.ts PUBLIC_PATHS lacks /api/webhooks/paddle (webhook 307 to /login).
 - suscripciones/application/registrar-evento-paddle.ts:53-113 returns {ok:false} instead of throwing: partial commit leaves no open subscription; validate ends_at/canceled_at with Date.parse in mapeo-paddle.ts.
 - Subscription page: keep visible, show payment actions disabled with clear "not available in this version" wording (separate PR).
+
+> LOG 2026-12-15 (security-audit run-5, owner): Paddle items stay parked for future features together with the
+> items above. Run-5 confirmed and added these Paddle-arc findings (full detail: run-5 FINAL-REPORT.md):
+> (a) the two bullets above re-confirmed by independent second check (X-0287ad4f4c proxy exemption;
+> registrar-evento-paddle swallow = F-b78380b827); (b) NEW: suscripcion_select RLS policy lacks the
+> is_bootstrap escape its sibling policies have (migration 20261210230000:131-137) — the webhook tx reads
+> zero rows, the INSERT hits SUSCRIPCION_abierta_por_empresa_key, event is committed as delivered and every
+> replay returns 'duplicado' (X-fef7476ba4 + F-b78380b827, one defect); (c) NEW, HIGH conditional:
+> webhook trusts custom_data.empresaCodigo as tenant identity with no binding to the Paddle
+> customer/subscription (mapeo-paddle.ts:51, registrar-evento-paddle.ts:39-45, F-2452c69621) — the deciding
+> fact (whether a buyer can steer custom_data on the shared checkout deep link) lives in Paddle's checkout;
+> when the Paddle arc reopens, its design must bind the webhook to the purchaser, and it goes through
+> Judgment Day BEFORE any code (money).
+> Operator-facts verified 2026-12-15: production Vercel DATABASE_URL/DIRECT_URL carry NO sslmode and NO
+> uselibpqcompat params (verified from a pulled production env, secrets masked) — today's production TLS is
+> the pinned-CA ssl object; the fail-closed guard + deprecating fix-cloud-ssl.ps1 is still required so it
+> stays that way. Hosted Supabase /auth/v1/settings reports disable_signup=false — SIGNUPS ARE ENABLED on
+> the hosted project (contradicts the earlier "owner reports signups closed" note; dashboard fix needed:
+> disable signup, one click; confirmations state still unverified). GitHub fork-PR Actions approval:
+> owner confirmed ON 2026-12-15 (candidate closed).
 
 ## NOT REVIEWED (coverage gaps)
 Operator scripts that use the production credential: app/tools/scripts/supabase-prod-migrate.ps1, seed-cloud-bootstrap*.ts/.ps1, seed-e2e-automation-prod.ps1, set-prod-app-role.ts, provision-empresa.ts credential handling; .github/ci/provision-local-e2e.sh and e2e-fixture.sql. Not executed anywhere: all findings are source-derived; no integration/E2E run. Hosted settings unobserved: Vercel header/firewall behaviour, Supabase auth settings (owner reports signups closed).
