@@ -163,13 +163,14 @@ describe("EMPRESA.codigo immutability (real DB)", () => {
     expect(await leerCodigo(fx.empresaA.id)).toBe(fx.empresaA.codigo);
   });
 
-  it("other columns stay updatable, and rewriting the same code is allowed", async () => {
-    const res = await withTenantTransaction(ctxAdmin, (tx) =>
-      tx.empresa.updateMany({
+  it("bootstrap may update other columns and rewriting the same code is allowed", async () => {
+    const res = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.is_bootstrap', 'true', true)`;
+      return tx.empresa.updateMany({
         where: { id: fx.empresaA.id },
         data: { nombreComercial: "Con codigo SA", codigo: fx.empresaA.codigo },
-      }),
-    );
+      });
+    });
     expect(res.count).toBe(1);
     const stored = await getHarnessDb().empresa.findUniqueOrThrow({ where: { id: fx.empresaA.id } });
     expect(stored.nombreComercial).toBe("Con codigo SA");

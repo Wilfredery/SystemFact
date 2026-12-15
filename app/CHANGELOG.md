@@ -1,3 +1,9 @@
+## [0.73.19](https://github.com/Wilfredery/SystemFact/compare/v0.73.18...v0.73.19) (2026-12-15)
+
+### Bug Fixes
+
+* **seguridad:** las escrituras de `EMPRESA` ahora exigen `app.is_bootstrap = 'true'` — `empresa_modify` (FOR ALL con rama de empresa propia) se reemplaza por policies `empresa_insert` y `empresa_update` con `WITH CHECK` solo-bootstrap y sin policy de DELETE (denegado por defecto), así una sesión de tenant ya no puede modificar ni borrar la fila raíz de su empresa; la lectura (`empresa_select`) y el bloqueo `SELECT ... FOR UPDATE` que usan los correlativos por empresa no cambian (run-5 F-e0a8fe874f). `rls:verify` ahora afirma la forma de las policies de escritura de `EMPRESA`.
+
 ## [0.73.18](https://github.com/Wilfredery/SystemFact/compare/v0.73.17...v0.73.18) (2026-12-15)
 
 ### Bug Fixes
