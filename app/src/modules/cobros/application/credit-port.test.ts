@@ -23,7 +23,11 @@ interface LlamadaSetConfig {
 }
 
 /** Records the set_config statements IN ORDER around a fake $queryRaw aggregate. */
-function crearTxGrabador(llamadas: LlamadaSetConfig[], eventos: string[] = []): PrismaTx {
+function crearTxGrabador(
+  llamadas: LlamadaSetConfig[],
+  eventos: string[] = [],
+  filas?: Record<string, unknown>[],
+): PrismaTx {
   let orden = 0;
   const tx = {
     $executeRaw(strings: TemplateStringsArray, ...valores: unknown[]): Promise<number> {
@@ -46,21 +50,22 @@ function crearTxGrabador(llamadas: LlamadaSetConfig[], eventos: string[] = []): 
         ]);
       }
       eventos.push("lectura-saldo");
-      // One VIGENTE invoice row: 900 pending, another branch's row is irrelevant
-      // here — this probe pins the GUC sequence, not the aggregate arithmetic
-      // (the integration suite owns that against the real DB).
-      return Promise.resolve([
-        {
-          facturaId: 1,
-          clienteId: 55,
-          total: "900.00",
-          cobrosAplicados: "0.00",
-          ajustesCredito: "0.00",
-          ajustesDebito: "0.00",
-          saldoPendiente: "900.00",
-          fechaEmision: new Date("2026-12-13T12:00:00.000Z"),
-        },
-      ]);
+      // One VIGENTE invoice row by default: 900 pending. A caller can supply
+      // explicit rows to pin the credit-gate arithmetic as well.
+      return Promise.resolve(
+        filas ?? [
+          {
+            facturaId: 1,
+            clienteId: 55,
+            total: "900.00",
+            cobrosAplicados: "0.00",
+            ajustesCredito: "0.00",
+            ajustesDebito: "0.00",
+            saldoPendiente: "900.00",
+            fechaEmision: new Date("2026-12-13T12:00:00.000Z"),
+          },
+        ],
+      );
     },
     cliente: {
       findFirst(): Promise<unknown> {
@@ -79,6 +84,19 @@ function crearTxGrabador(llamadas: LlamadaSetConfig[], eventos: string[] = []): 
 
 function ctx(sucursalId: number): TenantCtx {
   return { empresaId: 7, sucursalId, usuarioId: 3, esAdmin: true };
+}
+
+function filaSaldo(facturaId: number, saldoPendiente: string): Record<string, unknown> {
+  return {
+    facturaId,
+    clienteId: 55,
+    total: "1000.00",
+    cobrosAplicados: "0.00",
+    ajustesCredito: "0.00",
+    ajustesDebito: "0.00",
+    saldoPendiente,
+    fechaEmision: new Date("2026-12-13T12:00:00.000Z"),
+  };
 }
 
 describe("evaluarCreditoCliente — the gate widens company-wide and restores (money-bug mechanism)", () => {
@@ -158,5 +176,62 @@ describe("evaluarCreditoCliente — the gate widens company-wide and restores (m
 
     expect(r).toEqual({ forma: "CONTADO" });
     expect(eventos).toEqual([]);
+  });
+});
+
+describe("evaluarCreditoCliente — over-collected receivables never offset real debt (F-3ce59445e2)", () => {
+  it("sums ONLY positive saldoPendiente rows, rejecting a sale whose real pending exceeds LIMITE_CREDITO (negative row ignored)", async () => {
+    const tx = crearTxGrabador([], [], [
+      filaSaldo(1, "500.00"),
+      filaSaldo(2, "400.00"),
+      filaSaldo(3, "-500.00"),
+    ]);
+
+    const r = await evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
+      clienteId: 55,
+      totalVenta: "500.00",
+      fecha: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    // Real pending 500 + 400 = 900; + 500 sale = 1400 > 1000. Netting the
+    // -500 row would yield 400 + 500 = 900 and wrongly allow the sale.
+    expect(r).toEqual({
+      forma: "CREDITO",
+      permitido: false,
+      code: "LIMITE_CREDITO_EXCEDIDO",
+      message: "La venta excede el límite de crédito autorizado para el cliente",
+    });
+  });
+
+  it("a negative row alone is not debt and still grants no headroom", async () => {
+    const tx = crearTxGrabador([], [], [filaSaldo(1, "-700.00")]);
+
+    const r = await evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
+      clienteId: 55,
+      totalVenta: "1500.00",
+      fecha: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    // Pending is 0 (never negative); 0 + 1500 > 1000 → rejected. The old sum
+    // would be -700 + 1500 = 800 and wrongly allow the sale.
+    expect(r).toEqual({
+      forma: "CREDITO",
+      permitido: false,
+      code: "LIMITE_CREDITO_EXCEDIDO",
+      message: "La venta excede el límite de crédito autorizado para el cliente",
+    });
+  });
+
+  it("clean path: a client with only positive rows behaves exactly as before (inclusive at-limit boundary)", async () => {
+    const tx = crearTxGrabador([], [], [filaSaldo(1, "600.00"), filaSaldo(2, "300.00")]);
+
+    const r = await evaluarCreditoPort.evaluarCreditoCliente(tx, ctx(42), {
+      clienteId: 55,
+      totalVenta: "100.00",
+      fecha: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    // 600 + 300 + 100 == 1000: the limit is inclusive → allowed, as before.
+    expect(r).toEqual({ forma: "CREDITO", permitido: true });
   });
 });

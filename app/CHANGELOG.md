@@ -1,3 +1,9 @@
+## [0.73.13](https://github.com/Wilfredery/SystemFact/compare/v0.73.12...v0.73.13) (2026-12-15)
+
+### Bug Fixes
+
+* **cobros:** the credit-limit gate no longer nets over-collected (negative) receivable balances against real debt — a row's pending amount only counts when it is greater than zero, matching the module's own rule that a negative balance "is not a debt and never offsets another one" (run-5 F-3ce59445e2).
+
 ## [0.73.12](https://github.com/Wilfredery/SystemFact/compare/v0.73.11...v0.73.12) (2026-12-15)
 
 ### Bug Fixes

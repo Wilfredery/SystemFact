@@ -147,8 +147,10 @@ export async function evaluarCreditoCliente(
   let diasEnMoraMaximo = 0;
   for (const f of filas) {
     const pendiente = new Decimal(f.saldoPendiente);
-    pendienteTotal = pendienteTotal.plus(pendiente);
+    // A non-positive row is not a debt (over-collected / settled) and never
+    // offsets another one — same rule as saldo-cliente-port.ts.
     if (pendiente.greaterThan(0)) {
+      pendienteTotal = pendienteTotal.plus(pendiente);
       const dias = diasVencidoEnSD({
         fechaEmision: f.fechaEmision,
         plazoCreditoDias: terminos.plazoCreditoDias,
