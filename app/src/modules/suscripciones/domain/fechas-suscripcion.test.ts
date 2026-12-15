@@ -1,4 +1,5 @@
 import {
+  calcularEfectivoDesde,
   calcularFinPrueba,
   calcularFinVentanaDiasHabiles,
   esDiaHabil,
@@ -50,6 +51,43 @@ describe("esDiaHabil", () => {
 
   it("a date on the holiday calendar is not a business day even on a weekday", () => {
     expect(esDiaHabil("2027-01-01", [FERIADO_ANO_NUEVO])).toBe(false); // Friday
+  });
+});
+
+/**
+ * Run-5 X-db5e88df3e (cancel-loop): filing a request against an open row whose paid
+ * period ALREADY ended must not extend governance past that fin. The old max() rule
+ * returned now+aviso, re-opening the write gate for the whole notice window, so the
+ * admin could withdraw near day 15 and file again — indefinitely.
+ */
+describe("calcularEfectivoDesde with an already-expired paid period", () => {
+  /** 2026-12-11 22:00Z = 2026-12-11 18:00 SD. */
+  const SOLICITUD = new Date("2026-12-11T22:00:00.000Z");
+  /** Payed period that ended 2026-12-05 SD (exclusive next-midnight). */
+  const FIN_VENCIDO = new Date("2026-12-06T04:00:00.000Z");
+
+  it("clamps efectivoDesde to the past fin: no unsold notice days remain to honor", () => {
+    const r = calcularEfectivoDesde({
+      fechaSolicitada: SOLICITUD,
+      ahora: SOLICITUD,
+      avisoDias: 15,
+      finPeriodo: FIN_VENCIDO,
+      enPrueba: false,
+    });
+    expect(r.toISOString()).toBe("2026-12-06T04:00:00.000Z");
+  });
+
+  it("clamps at the boundary too (fin exactly at the request instant)", () => {
+    // fin == ahora is already expired for the gate (now >= fin), so honoring notice days
+    // here would re-open it just the same.
+    const r = calcularEfectivoDesde({
+      fechaSolicitada: SOLICITUD,
+      ahora: SOLICITUD,
+      avisoDias: 15,
+      finPeriodo: SOLICITUD,
+      enPrueba: false,
+    });
+    expect(r.toISOString()).toBe(SOLICITUD.toISOString());
   });
 });
 

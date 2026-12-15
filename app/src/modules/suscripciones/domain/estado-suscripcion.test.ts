@@ -116,6 +116,30 @@ describe("derivarEstadoSuscripcion", () => {
     expect(estado.bloqueada).toBe(false);
   });
 
+  it("keeps an expired row blocked when the request was clamped to its past fin (run-5 X-db5e88df3e)", () => {
+    // The ledger state after filing against an already-expired row: efectivoDesde == fin
+    // (the clamp), so max(fin, efectivoDesde) stays in the past and the gate NEVER
+    // re-opens for the notice window.
+    const finVencido = "2026-12-06T04:00:00.000Z";
+    const estado = derivarEstadoSuscripcion({
+      fechaInicioFacturacion: "2026-01-01",
+      abierta: abiertaPrueba({
+        estado: "ACTIVA",
+        plan: "MENSUAL",
+        trialFin: null,
+        fin: finVencido,
+        efectivoDesde: finVencido,
+      }),
+      ahora: "2026-12-11T22:00:00.000Z",
+    });
+    if (!estado.visible) throw new Error("dormante");
+    expect(estado.tipo).toBe("ACTIVA");
+    expect(estado.bloqueada).toBe(true);
+    expect(estado.diasRestantes).toBe(0);
+    // The governing end stays the past fin, never the notice window.
+    expect(estado.fin).toBe(finVencido);
+  });
+
   it("a missing open row inside an activated platform is treated as blocked (fail-closed display)", () => {
     const estado = derivarEstadoSuscripcion({
       fechaInicioFacturacion: "2027-01-01",
