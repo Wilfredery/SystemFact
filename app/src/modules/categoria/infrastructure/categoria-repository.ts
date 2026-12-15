@@ -152,6 +152,26 @@ export async function actualizarCategoriaEnTx(
 }
 
 /**
+ * Row lock on the tenant's CATEGORIA (`FOR UPDATE`), held to the end of the
+ * transaction. Taken BEFORE the active-product probe (run-5 F-bdcb13f91a) so a
+ * concurrent product creation/update (which reads an active category `FOR SHARE`
+ * via `categoriaPerteneceAEmpresa`) serializes with the deactivation: creation
+ * either commits first (the probe then sees the product) or sees `activa=false`
+ * after the wait and is refused. Returns false when the id is not the tenant's.
+ */
+export async function bloquearCategoriaEnTx(
+  tx: PrismaTx,
+  empresaId: number,
+  categoriaId: number,
+): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "CATEGORIA"
+    WHERE "id" = ${categoriaId} AND "empresaId" = ${empresaId}
+    FOR UPDATE`;
+  return rows.length > 0;
+}
+
+/**
  * Soft deactivation (CAT-005): sets activa=false, never deletes. `activa: true`
  * in the WHERE makes the write idempotent — a concurrent deactivation sees
  * { deactivated: false } instead of double-firing audit. The partial unique on
@@ -332,7 +352,12 @@ export async function registrarCategoriaListadoEnTx(
 /**
  * Cross-tenant category-ownership check, relocated from producto-repository
  * (design D3): the helper validates Categoria ownership, so the Categoria
- * module owns it; Producto imports it. Behavior is unchanged.
+ * module owns it; Producto imports it. The row must belong to the empresa AND
+ * be active; the active read is taken `FOR SHARE` (held to commit) so a
+ * concurrent deactivation (`FOR UPDATE`, run-5 F-bdcb13f91a) serializes with
+ * it. Under READ COMMITTED the predicate is re-evaluated after the wait: if the
+ * deactivation committed first, the row is no longer active and this returns
+ * false. Foreign-tenant and inactive rows are indistinguishable by construction.
  */
 export async function categoriaPerteneceAEmpresa(
   tx: PrismaTx,
@@ -341,9 +366,11 @@ export async function categoriaPerteneceAEmpresa(
 ): Promise<boolean> {
   // The tenant filter lives in the query itself (AGENTS.md multi-tenancy rule),
   // not in a JS comparison after reading a row that may belong to another company.
-  const row = await tx.categoria.findFirst({
-    where: { id: categoriaId, empresaId },
-    select: { id: true },
-  });
-  return row !== null;
+  const rows = await tx.$queryRaw<{ id: number }[]>`
+    SELECT "id" FROM "CATEGORIA"
+    WHERE "id" = ${categoriaId}
+      AND "empresaId" = ${empresaId}
+      AND "activa" = true
+    FOR SHARE`;
+  return rows.length > 0;
 }

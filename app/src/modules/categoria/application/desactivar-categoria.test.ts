@@ -1,6 +1,7 @@
 import { desactivarCategoria } from "./desactivar-categoria";
 import { crearCategoria } from "./crear-categoria";
 import {
+  bloquearCategoriaEnTx,
   categoriaByIdEnEmpresa,
   existeNombreEnEmpresa,
   tieneProductosActivos,
@@ -18,6 +19,7 @@ import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 
 jest.mock("../infrastructure/categoria-repository", () => ({
+  bloquearCategoriaEnTx: jest.fn(),
   categoriaByIdEnEmpresa: jest.fn(),
   existeNombreEnEmpresa: jest.fn(),
   tieneProductosActivos: jest.fn(),
@@ -51,6 +53,7 @@ function makeCategoria(overrides: Partial<Categoria> = {}): Categoria {
 describe("desactivarCategoria", () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    (bloquearCategoriaEnTx as jest.Mock).mockResolvedValue(true);
   });
 
   it("CAT-005-A: active products block deactivation with no write", async () => {
@@ -121,6 +124,45 @@ describe("desactivarCategoria", () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe(CATEGORIA_NO_ENCONTRADA);
+  });
+
+  it("run-5 F-bdcb13f91a: locks the category row BEFORE load, probe and write", async () => {
+    (categoriaByIdEnEmpresa as jest.Mock).mockResolvedValue(makeCategoria());
+    (tieneProductosActivos as jest.Mock).mockResolvedValue(false);
+    (desactivarCategoriaEnTx as jest.Mock).mockResolvedValue({
+      deactivated: true,
+    });
+
+    const result = await desactivarCategoria(makeTx(), ctx, { id: 10 });
+
+    expect(result.ok).toBe(true);
+    const bloquear = bloquearCategoriaEnTx as jest.Mock;
+    const cargar = categoriaByIdEnEmpresa as jest.Mock;
+    const contar = tieneProductosActivos as jest.Mock;
+    const escribir = desactivarCategoriaEnTx as jest.Mock;
+    expect(bloquear).toHaveBeenCalledWith(expect.anything(), ctx.empresaId, 10);
+    expect(bloquear.mock.invocationCallOrder[0]).toBeLessThan(
+      cargar.mock.invocationCallOrder[0],
+    );
+    expect(cargar.mock.invocationCallOrder[0]).toBeLessThan(
+      contar.mock.invocationCallOrder[0],
+    );
+    expect(contar.mock.invocationCallOrder[0]).toBeLessThan(
+      escribir.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("a missing or foreign-tenant lock target maps to NO_ENCONTRADA with no reads or writes", async () => {
+    (bloquearCategoriaEnTx as jest.Mock).mockResolvedValue(false);
+
+    const result = await desactivarCategoria(makeTx(), ctx, { id: 99 });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe(CATEGORIA_NO_ENCONTRADA);
+    expect(categoriaByIdEnEmpresa).not.toHaveBeenCalled();
+    expect(tieneProductosActivos).not.toHaveBeenCalled();
+    expect(desactivarCategoriaEnTx).not.toHaveBeenCalled();
+    expect(registrarAuditCategoriaEnTx).not.toHaveBeenCalled();
   });
 
   it("CAT-005-B: deactivation releases the name for reuse", async () => {

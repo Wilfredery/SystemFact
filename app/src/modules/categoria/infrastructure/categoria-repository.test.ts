@@ -1,4 +1,5 @@
 import {
+  bloquearCategoriaEnTx,
   categoriaByIdEnEmpresa,
   existeNombreEnEmpresa,
   tieneProductosActivos,
@@ -46,6 +47,7 @@ const ctx: TenantCtx = {
 
 function makeTx(overrides: Record<string, unknown> = {}): PrismaTx {
   return {
+    $queryRaw: jest.fn().mockResolvedValue([]),
     categoria: {
       findFirst: jest.fn().mockResolvedValue(null),
       findUnique: jest.fn().mockResolvedValue(null),
@@ -144,23 +146,40 @@ describe("categoria-repository", () => {
     });
   });
 
-  describe("categoriaPerteneceAEmpresa (relocated from producto)", () => {
-    it("returns false for a foreign tenant and filters by empresaId in the query", async () => {
+  describe("bloquearCategoriaEnTx", () => {
+    it("FOR UPDATE lock on the tenant's CATEGORIA row; true only when a row exists", async () => {
       const tx = makeTx();
-      (tx.categoria.findFirst as jest.Mock).mockResolvedValue(null);
+      expect(await bloquearCategoriaEnTx(tx, 1, 3)).toBe(false);
+      (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 3 }]);
+      expect(await bloquearCategoriaEnTx(tx, 1, 3)).toBe(true);
+      const [strings, ...values] = (tx.$queryRaw as jest.Mock).mock.calls[0];
+      const sql = (strings as string[]).join("?");
+      expect(sql).toContain('FROM "CATEGORIA"');
+      expect(sql).toContain('"empresaId"');
+      expect(sql).toMatch(/FOR UPDATE\s*$/);
+      expect(values).toEqual([3, 1]);
+    });
+  });
+
+  describe("categoriaPerteneceAEmpresa (relocated from producto)", () => {
+    it("locks an ACTIVE tenant category FOR SHARE, filtering by empresaId and activa", async () => {
+      const tx = makeTx();
       expect(await categoriaPerteneceAEmpresa(tx, 2, 4)).toBe(false);
-      expect(tx.categoria.findFirst).toHaveBeenCalledWith({
-        where: { id: 4, empresaId: 2 },
-        select: { id: true },
-      });
-      expect(tx.categoria.findUnique).not.toHaveBeenCalled();
+      const [strings, ...values] = (tx.$queryRaw as jest.Mock).mock.calls[0];
+      const sql = (strings as string[]).join("?");
+      expect(sql).toContain('FROM "CATEGORIA"');
+      expect(sql).toContain('"empresaId"');
+      expect(sql).toContain('"activa" = true');
+      expect(sql).toMatch(/FOR SHARE\s*$/);
+      expect(values).toEqual([4, 2]);
+      expect(tx.categoria.findFirst).not.toHaveBeenCalled();
     });
 
-    it("returns true for the owning tenant and false for a missing id", async () => {
+    it("returns true for an owning active category and false for a missing id", async () => {
       const tx = makeTx();
-      (tx.categoria.findFirst as jest.Mock).mockResolvedValue({ id: 4 });
+      (tx.$queryRaw as jest.Mock).mockResolvedValue([{ id: 4 }]);
       expect(await categoriaPerteneceAEmpresa(tx, 1, 4)).toBe(true);
-      (tx.categoria.findFirst as jest.Mock).mockResolvedValue(null);
+      (tx.$queryRaw as jest.Mock).mockResolvedValue([]);
       expect(await categoriaPerteneceAEmpresa(tx, 1, 404)).toBe(false);
     });
   });
