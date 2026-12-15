@@ -20,8 +20,9 @@
  *      grant on scan), using the lower-cased `buildSyntheticEmail("DEMO-e2e-automation")` (ADR-014:
  *      email is NEVER an identifier in the app).
  *   5. Generates a random password (crypto-random base64url, 40 chars) and
- *      writes ONLY `app/.env.e2e.local` (gitignored): E2E_USER=/E2E_PASSWORD=
- *      no-BOM. The password is NEVER printed, echoed, logged, committed.
+ *      writes ONLY `app/.env.e2e.local` (gitignored, mode 0600 owner-only):
+ *      E2E_USER=/E2E_PASSWORD= no-BOM. The password is NEVER printed, echoed,
+ *      logged or committed.
  *
  * AUTH SCHEMA LOCATION (probe-driven):
  *   - If the probed connection already carries `auth.users` (Supabase-shaped
@@ -352,7 +353,8 @@ async function main(): Promise<void> {
       // what `asegurarAuthE2E` guarantees). The old `!fs.existsSync` escape
       // broke exactly that invariant.
       const contenido = `E2E_USER=${E2E_USUARIO}\nE2E_PASSWORD=${password}\n`;
-      fs.writeFileSync(ENV_FILE, contenido, { encoding: "utf8" });
+      // mode 0600: owner-only credential file (gitignored; never printed).
+      fs.writeFileSync(ENV_FILE, contenido, { encoding: "utf8", mode: 0o600 });
     }
 
     console.log(

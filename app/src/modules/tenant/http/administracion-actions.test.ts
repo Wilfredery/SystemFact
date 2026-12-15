@@ -16,7 +16,7 @@ import {
   listarUsuariosAction,
   obtenerPermisosAdministracionAction,
 } from "./actions.administracion";
-import { ROLES_VER_ADMINISTRACION } from "./shared";
+import { ROLES_GESTION_SUCURSALES, ROLES_VER_ADMINISTRACION } from "./shared";
 import { listarUsuarios } from "../application/listar-usuarios";
 import { consultarConfiguracion } from "../application/consultar-configuracion";
 import { consultarRolesCatalogo } from "../application/consultar-roles-catalogo";
@@ -216,6 +216,7 @@ describe("obtenerPermisosAdministracionAction", () => {
 
 describe("listarSucursalesDeEmpresaAction", () => {
   it("delegates to the existing use case and returns its branches", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (listarSucursalesDeEmpresa as jest.Mock).mockResolvedValue({
       ok: true,
       sucursales: [
@@ -231,10 +232,30 @@ describe("listarSucursalesDeEmpresaAction", () => {
         { id: 10, nombre: "Matriz", direccion: "Calle 1", telefono: "8095550000", version: 2 },
       ],
     });
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
     expect(listarSucursalesDeEmpresa).toHaveBeenCalledWith(ctx, {});
   });
 
+  it("re-proves the admin role inside the transaction; denial skips the use case", async () => {
+    const result = await listarSucursalesDeEmpresaAction();
+
+    expect(result.ok === false && result.error.code).toBe("TEN_OPS_NO_AUTORIZADO");
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    expect(listarSucursalesDeEmpresa).not.toHaveBeenCalled();
+  });
+
   it("forwards the use case's admin-only denial (TEN_OPS_NO_AUTORIZADO)", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (listarSucursalesDeEmpresa as jest.Mock).mockResolvedValue({
       ok: false,
       code: "TEN_OPS_NO_AUTORIZADO",
@@ -263,6 +284,7 @@ describe("listarSucursalesDeEmpresaAction", () => {
 
 describe("listarSucursalesAdministracionAction", () => {
   it("returns ALL branches with their activa flag and version, from the sibling use case", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (listarSucursalesAdministracion as jest.Mock).mockResolvedValue({
       ok: true,
       sucursales: [
@@ -280,12 +302,32 @@ describe("listarSucursalesAdministracionAction", () => {
         { id: 11, nombre: "Cerrada", direccion: "B", telefono: "2", activa: false, version: 7 },
       ],
     });
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
     expect(listarSucursalesAdministracion).toHaveBeenCalledWith(ctx, {});
     // The active-only reader the move dialog uses is NOT involved.
     expect(listarSucursalesDeEmpresa).not.toHaveBeenCalled();
   });
 
+  it("re-proves the admin role inside the transaction; denial skips the use case", async () => {
+    const result = await listarSucursalesAdministracionAction();
+
+    expect(result.ok === false && result.error.code).toBe("TEN_OPS_NO_AUTORIZADO");
+    expect(tieneRolPermitidoEnTx).toHaveBeenCalledWith(
+      expect.anything(),
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    expect(listarSucursalesAdministracion).not.toHaveBeenCalled();
+  });
+
   it("forwards the use case's admin-only denial", async () => {
+    (tieneRolPermitidoEnTx as jest.Mock).mockResolvedValue(true);
     (listarSucursalesAdministracion as jest.Mock).mockResolvedValue({
       ok: false,
       code: "TEN_OPS_NO_AUTORIZADO",

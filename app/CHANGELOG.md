@@ -1,3 +1,12 @@
+## [0.73.15](https://github.com/Wilfredery/SystemFact/compare/v0.73.14...v0.73.15) (2026-12-15)
+
+### Bug Fixes
+
+* **ci:** the conventional-commit checker now rejects commit messages containing the git-log framing bytes (`0x1e`/`0x1f`), which could forge phantom records that hid attribution text from the checker (run-5 F-bcb2fa9a4f).
+* **seguridad:** the proxy's redirect branches no longer discard the refreshed auth cookies (and cache headers), so a rotated refresh token can no longer be lost on a redirect and trigger forced logouts (run-5 X-8448819320); the branch switch refuses to leave the source branch without an active administrator (run-5 X-3ee1e98be9); the branch-listing actions and the selector loader re-prove the administrator role inside the transaction instead of trusting the pre-transaction flag (run-5 X-8e12b5bf9e, X-2b6895b43f, X-1ec79cb666).
+* **supabase:** the local/e2e auth config matches the documented policy — password minimum 12 and signups disabled (run-5 X-2cbc381015, X-ad427540a4; hosted dashboard settings remain an owner action).
+* **herramientas:** operator CLIs neutralize ANSI/OSC control sequences in tenant-controlled output (purge report, company/client names) and the e2e credential file is written owner-only (mode 0600) (run-5 F-04cf881f60, F-b0a692d758).
+
 ## [0.73.14](https://github.com/Wilfredery/SystemFact/compare/v0.73.13...v0.73.14) (2026-12-15)
 
 ### Bug Fixes

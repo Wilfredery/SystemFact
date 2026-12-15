@@ -12,7 +12,8 @@
  * merge.
  *
  * Códigos de salida: 0 = todos cumplen, 1 = hay commits inválidos,
- * 2 = no se pudo leer el historial (rango inexistente, repo shallow, etc.).
+ * 2 = no se pudo leer o parsear el historial (rango inexistente, repo
+ * shallow, bytes separadores 0x1e/0x1f en un mensaje, etc.).
  */
 
 import { execFileSync } from "node:child_process";
@@ -53,7 +54,18 @@ try {
   process.exit(2);
 }
 
-const commits = parsearGitLog(salida);
+let commits;
+try {
+  commits = parsearGitLog(salida);
+} catch (error) {
+  console.error(
+    "No se pudo parsear el historial de git para el rango '" +
+      rango +
+      "': " +
+      (error instanceof Error ? error.message : String(error)),
+  );
+  process.exit(2);
+}
 const invalidos = validarCommits(commits);
 
 if (invalidos.length > 0) {

@@ -10,7 +10,11 @@ import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransac
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { cambiarSucursalActiva } from "@/modules/tenant/application/cambiarSucursalActiva";
-import { TEN_OPS_NO_AUTORIZADO, TEN_SUCURSAL_NO_VALIDA } from "@/modules/tenant/domain/errors";
+import {
+  TEN_OPS_NO_AUTORIZADO,
+  TEN_SUCURSAL_NO_VALIDA,
+  TEN_ULTIMO_ADMINISTRADOR,
+} from "@/modules/tenant/domain/errors";
 import { getHarnessDb, seedTenantFixture, type TenantFixture } from "./setup/fixtures";
 
 describe("cambiarSucursalActiva (real DB)", () => {
@@ -19,6 +23,22 @@ describe("cambiarSucursalActiva (real DB)", () => {
 
   beforeEach(async () => {
     fixture = await seedTenantFixture();
+    const db = getHarnessDb();
+    const rolAdmin = await db.rol.findFirstOrThrow({
+      where: { nombre: "Administrador" },
+    });
+    // Second active admin of sucursalA1: the happy path legitimately leaves an
+    // administrator behind (last-admin guard, X-3ee1e98be9).
+    await db.usuario.create({
+      data: {
+        empresaId: fixture.empresaA.id,
+        sucursalId: fixture.sucursalA1.id,
+        nombre: "Admin A Extra",
+        nombreUsuario: `${fixture.empresaA.codigo}-intadmin-a2`,
+        passwordHash: "test-hash",
+        roles: { create: { rolId: rolAdmin.id } },
+      },
+    });
     ctxA = {
       empresaId: fixture.empresaA.id,
       sucursalId: fixture.sucursalA1.id,
@@ -97,6 +117,51 @@ describe("cambiarSucursalActiva (real DB)", () => {
       code: "TEN_OPS_NO_AUTORIZADO",
       message: expect.any(String),
     });
+  });
+
+  it("X-3ee1e98be9: refuses when the actor is the last active administrator of the source branch", async () => {
+    const db = getHarnessDb();
+    const rolAdmin = await db.rol.findFirstOrThrow({
+      where: { nombre: "Administrador" },
+    });
+    const sucursalA3 = await db.sucursal.create({
+      data: { empresaId: fixture.empresaA.id, nombre: "A3", direccion: "x", telefono: "0" },
+    });
+    const unicoAdmin = await db.usuario.create({
+      data: {
+        empresaId: fixture.empresaA.id,
+        sucursalId: sucursalA3.id,
+        nombre: "Admin Unico",
+        nombreUsuario: `${fixture.empresaA.codigo}-intadmin-sole`,
+        passwordHash: "test-hash",
+        roles: { create: { rolId: rolAdmin.id } },
+      },
+    });
+    const antes = await db.usuario.findUniqueOrThrow({
+      where: { id: unicoAdmin.id },
+      select: { sucursalId: true, version: true },
+    });
+    const ctxUnico: TenantCtx = {
+      ...ctxA,
+      sucursalId: sucursalA3.id,
+      usuarioId: unicoAdmin.id,
+    };
+
+    const result = await withTenantTransaction(ctxUnico, (tx: PrismaTx) =>
+      cambiarSucursalActiva(ctxUnico, { sucursalId: fixture.sucursalA2.id }, tx),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      code: TEN_ULTIMO_ADMINISTRADOR,
+      message: expect.any(String),
+    });
+    const despues = await db.usuario.findUniqueOrThrow({
+      where: { id: unicoAdmin.id },
+      select: { sucursalId: true, version: true },
+    });
+    expect(despues.sucursalId).toBe(antes.sucursalId);
+    expect(despues.version).toBe(antes.version);
   });
 
   it("fails closed when the session user is not a row of the caller empresa: typed denial, no throw, other empresa untouched", async () => {

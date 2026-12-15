@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 
 const getUser = jest.fn();
+const mockPrepararRespuesta = jest.fn();
 
 jest.mock("@/lib/env", () => ({
   serverEnv: {
@@ -10,7 +11,10 @@ jest.mock("@/lib/env", () => ({
 }));
 
 jest.mock("@/lib/supabase/proxy", () => ({
-  createProxyClient: () => ({ auth: { getUser } }),
+  createProxyClient: (_request: unknown, response: unknown) => {
+    mockPrepararRespuesta(response);
+    return { auth: { getUser } };
+  },
 }));
 
 import { proxy } from "./proxy";
@@ -28,6 +32,7 @@ function forwarded(response: Response, name: string): string | null {
 describe("proxy auth gate", () => {
   beforeEach(() => {
     getUser.mockReset();
+    mockPrepararRespuesta.mockReset();
   });
 
   describe("legal pages are open to everyone (legal-compliance-pages S2)", () => {
@@ -140,6 +145,44 @@ describe("proxy auth gate", () => {
       const response = await proxy(request("/terminos", { "x-sf-path": "/login" }));
 
       expect(forwarded(response, "x-sf-path")).toBe("/terminos");
+    });
+  });
+
+  describe("redirect branches keep the refreshed session headers (X-8448819320)", () => {
+    type RespuestaMutable = {
+      cookies: {
+        set: (name: string, value: string, options: Record<string, unknown>) => void;
+      };
+      headers: { set: (name: string, value: string) => void };
+    };
+
+    function simularRefrescoDeSesion(): void {
+      mockPrepararRespuesta.mockImplementation((response: RespuestaMutable) => {
+        response.cookies.set("sb-access-token", "refreshed", {
+          path: "/",
+          httpOnly: true,
+          sameSite: "lax",
+        });
+        response.headers.set("cache-control", "no-store");
+      });
+    }
+
+    it.each([
+      ["authenticated on /login -> /dashboard", "/login", { id: "u1" }, "/dashboard"],
+      ["unauthenticated on protected /dashboard -> /login", "/dashboard", null, "/login"],
+    ])("carries Set-Cookie and cache headers onto the redirect: %s", async (_caso, ruta, user, destino) => {
+      simularRefrescoDeSesion();
+      getUser.mockResolvedValue({ data: { user } });
+
+      const response = await proxy(request(ruta));
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get("location")!).pathname).toBe(destino);
+      expect(response.headers.getSetCookie().join(";")).toContain(
+        "sb-access-token=refreshed",
+      );
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(response.headers.get("content-security-policy")).toContain("nonce-");
     });
   });
 });

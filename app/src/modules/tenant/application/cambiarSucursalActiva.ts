@@ -25,6 +25,7 @@ import type { TenantCtx } from "../domain/tenant";
 import {
   TEN_OPS_NO_AUTORIZADO,
   TEN_SUCURSAL_NO_VALIDA,
+  TEN_ULTIMO_ADMINISTRADOR,
   messageFor,
   type TenantErrorCode,
 } from "../domain/errors";
@@ -34,15 +35,19 @@ import {
   leerSucursalActivaConBloqueoEnTx,
   reescribirSucursalUsuarioEnTx,
 } from "../infrastructure/repo-sucursal";
+import { contarAdministradoresActivosDeSucursalEnTx } from "../infrastructure/usuario-gestion-repository";
 
 export type CambiarSucursalResult =
   | { ok: true }
   | { ok: false; code: TenantErrorCode; message: string };
 
+const ROLES_ADMINISTRADOR_POR_DEFECTO = ["Administrador"] as const;
+
 export async function cambiarSucursalActiva(
   ctx: TenantCtx,
   input: { readonly sucursalId: number },
   tx: PrismaTx,
+  rolesAdministrador: readonly string[] = ROLES_ADMINISTRADOR_POR_DEFECTO,
 ): Promise<CambiarSucursalResult> {
   // 1. Role gate (server-side; no client input can authorize this).
   if (!ctx.esAdmin) {
@@ -73,6 +78,23 @@ export async function cambiarSucursalActiva(
       ok: false,
       code: TEN_SUCURSAL_NO_VALIDA,
       message: messageFor(TEN_SUCURSAL_NO_VALIDA),
+    };
+  }
+
+  // 3b. Last-admin guard (X-3ee1e98be9): switching away cannot leave the
+  //     SOURCE branch with zero active administrators, matching
+  //     decidirMovimientoUsuario on the move path.
+  const administradoresOrigen = await contarAdministradoresActivosDeSucursalEnTx(
+    tx,
+    ctx.empresaId,
+    ctx.sucursalId,
+    rolesAdministrador,
+  );
+  if (administradoresOrigen <= 1) {
+    return {
+      ok: false,
+      code: TEN_ULTIMO_ADMINISTRADOR,
+      message: messageFor(TEN_ULTIMO_ADMINISTRADOR),
     };
   }
 

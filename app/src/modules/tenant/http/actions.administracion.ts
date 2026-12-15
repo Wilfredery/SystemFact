@@ -31,6 +31,7 @@ import {
   zListarUsuariosQuery,
 } from "./validations";
 import {
+  ROLES_GESTION_SUCURSALES,
   ROLES_VER_ADMINISTRACION,
   error,
   ok,
@@ -116,6 +117,14 @@ export async function listarSucursalesDeEmpresaAction(): Promise<
   }
 
   return withTenantTransaction(ctx, async (tx) => {
+    const permitido = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    if (!permitido) return error(TEN_OPS_NO_AUTORIZADO, NO_AUTORIZADO_MESSAGE);
+
     const result = await listarSucursalesDeEmpresa(ctx, tx);
     if (!result.ok) return error(result.code, result.message);
     return ok(
@@ -145,6 +154,14 @@ export async function listarSucursalesAdministracionAction(): Promise<
   }
 
   return withTenantTransaction(ctx, async (tx) => {
+    const permitido = await tieneRolPermitidoEnTx(
+      tx,
+      ctx.usuarioId,
+      ctx.empresaId,
+      ROLES_GESTION_SUCURSALES,
+    );
+    if (!permitido) return error(TEN_OPS_NO_AUTORIZADO, NO_AUTORIZADO_MESSAGE);
+
     const result = await listarSucursalesAdministracion(ctx, tx);
     if (!result.ok) return error(result.code, result.message);
     return ok(

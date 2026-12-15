@@ -85,7 +85,27 @@ export async function cambiarSucursalActivaAction(
 
   return withTenantTransaction(
     ctx,
-    (tx) => cambiarSucursalActiva(ctx, parsed.data, tx),
+    async (tx) => {
+      const permitido = await tieneRolPermitidoEnTx(
+        tx,
+        ctx.usuarioId,
+        ctx.empresaId,
+        ROLES_GESTION_SUCURSALES,
+      );
+      if (!permitido) {
+        return {
+          ok: false,
+          code: TEN_OPS_NO_AUTORIZADO,
+          message: messageFor(TEN_OPS_NO_AUTORIZADO),
+        };
+      }
+      return cambiarSucursalActiva(
+        ctx,
+        parsed.data,
+        tx,
+        ROLES_GESTION_SUCURSALES,
+      );
+    },
     { suscripcion: "verificar" },
   );
 }

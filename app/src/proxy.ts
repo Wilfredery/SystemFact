@@ -23,6 +23,17 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+/** Carry the refreshed auth cookies and cache headers onto a redirect response. */
+function copiarCabecerasDeSesion(origen: NextResponse, destino: NextResponse): void {
+  for (const cookie of origen.headers.getSetCookie()) {
+    destino.headers.append("set-cookie", cookie);
+  }
+  for (const nombre of ["cache-control", "expires", "pragma"]) {
+    const valor = origen.headers.get(nombre);
+    if (valor !== null) destino.headers.set(nombre, valor);
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -95,6 +106,7 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     const redirect = NextResponse.redirect(url);
     redirect.headers.set(CSP_HEADER, csp);
+    copiarCabecerasDeSesion(response, redirect);
     return redirect;
   }
 
@@ -105,6 +117,7 @@ export async function proxy(request: NextRequest) {
     url.search = "";
     const redirect = NextResponse.redirect(url);
     redirect.headers.set(CSP_HEADER, csp);
+    copiarCabecerasDeSesion(response, redirect);
     return redirect;
   }
 

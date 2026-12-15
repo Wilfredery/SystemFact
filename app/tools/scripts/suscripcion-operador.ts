@@ -59,6 +59,13 @@ const db = new PrismaClient({
 });
 const CONFIRMAR = process.argv.includes("--confirmar");
 
+/** Render control characters as visible literals so tenant text cannot drive the terminal. */
+function textoVisible(valor: string): string {
+  return valor.replace(/[\u0000-\u001f\u007f-\u009f]/g, (c) =>
+    `\\x${c.charCodeAt(0).toString(16).padStart(2, "0")}`,
+  );
+}
+
 function arg(valor: string): string {
   const indice = process.argv.indexOf(`--${valor}`);
   if (indice === -1 || process.argv[indice + 1] === undefined) {
@@ -87,7 +94,7 @@ async function principal(): Promise<void> {
       const estado = abierta === undefined
         ? "SIN FILA (provisioning bug — run the backfill)"
         : `${abierta.estado}${abierta.trialFin !== null ? ` (prueba hasta ${abierta.trialFin.toISOString()})` : ""}${abierta.fin !== null ? ` (fin ${abierta.fin.toISOString()})` : ""}`;
-      console.log(`${empresa.codigo}\t${empresa.nombreComercial}\t${estado}`);
+      console.log(`${textoVisible(empresa.codigo)}\t${textoVisible(empresa.nombreComercial)}\t${estado}`);
     }
     return;
   }
@@ -146,7 +153,7 @@ async function principal(): Promise<void> {
     const empresaCodigo = arg("empresa");
     const empresa = await db.empresa.findUnique({ where: { codigo: empresaCodigo } });
     if (empresa === null) {
-      console.error(`Empresa ${empresaCodigo} not found.`);
+      console.error(`Empresa ${textoVisible(empresaCodigo)} not found.`);
       process.exit(1);
     }
 
@@ -270,7 +277,7 @@ async function principal(): Promise<void> {
         console.log(
           `DRY-RUN: ${pendientes.length} cliente(s) a anonimizar (ventana cerrada el ${finVentana.toISOString()}). Re-run with --confirmar.`,
         );
-        for (const c of pendientes) console.log(`  #${c.id} ${c.nombre}`);
+        for (const c of pendientes) console.log(`  #${c.id} ${textoVisible(c.nombre)}`);
         return;
       }
 
@@ -284,7 +291,7 @@ async function principal(): Promise<void> {
         } else if (r.code === "CLIENTE_YA_ANONIMIZADO") {
           yaAnonimizados += 1; // idempotency: already anonymized is a no-op, not an error
         } else {
-          errores.push(`#${c.id}: ${r.code} — ${r.message}`);
+          errores.push(`#${c.id}: ${r.code} — ${textoVisible(r.message)}`);
         }
       }
       // Audit the RUN itself so the log explains the per-client anonymization rows
@@ -303,7 +310,7 @@ async function principal(): Promise<void> {
         },
       );
       console.log(
-        `Purga de ${empresa.codigo}: ${anonimizados} anonimizado(s), ${yaAnonimizados} ya estaban, ${errores.length} error(es).`,
+        `Purga de ${textoVisible(empresa.codigo)}: ${anonimizados} anonimizado(s), ${yaAnonimizados} ya estaban, ${errores.length} error(es).`,
       );
       for (const e of errores) console.error(e);
       if (errores.length > 0) process.exitCode = 1;
@@ -320,14 +327,14 @@ async function principal(): Promise<void> {
     }
     const empresa = await db.empresa.findUnique({ where: { codigo: empresaCodigo } });
     if (empresa === null) {
-      console.error(`Empresa ${empresaCodigo} not found.`);
+      console.error(`Empresa ${textoVisible(empresaCodigo)} not found.`);
       process.exit(1);
     }
     const trialFin = calcularFinPrueba({
       fechaInicioFacturacion: new Date(),
       diasPrueba: dias,
     });
-    console.log(`Extendiendo prueba de ${empresaCodigo}: trialFin=${trialFin.toISOString()}`);
+    console.log(`Extendiendo prueba de ${textoVisible(empresaCodigo)}: trialFin=${trialFin.toISOString()}`);
     if (!CONFIRMAR) {
       console.log("DRY-RUN: re-run with --confirmar to apply.");
       return;
