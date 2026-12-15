@@ -34,6 +34,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 import {
   calcularFinPrueba,
   calcularFinVentanaDiasHabiles,
@@ -52,7 +53,10 @@ if (DIRECT_URL === undefined || DIRECT_URL === "") {
   process.exit(1);
 }
 
-const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: DIRECT_URL }) });
+const ssl = supabaseDatabaseSsl(DIRECT_URL);
+const db = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: DIRECT_URL, ...(ssl ? { ssl } : {}) }),
+});
 const CONFIRMAR = process.argv.includes("--confirmar");
 
 function arg(valor: string): string {

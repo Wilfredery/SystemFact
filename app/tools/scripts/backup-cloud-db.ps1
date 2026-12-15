@@ -61,8 +61,10 @@
     Honours -WhatIf.
 
 .PARAMETER SslMode
-    libpq sslmode for the connection. Default `require` (the Supabase pooler refuses
-    plaintext). A locally running Postgres without TLS needs `disable`.
+    libpq sslmode for the connection. Default `verify-full` for cloud Supabase
+    hosts (certificate + hostname verified against the pinned Supabase Root 2021
+    CA mounted into the container as sslrootcert) and `require` for local hosts
+    only. A locally running Postgres without TLS needs `disable`.
 
 .PARAMETER PasswordFile
     Path to a file holding the password, for UNATTENDED (scheduled) runs only. It
@@ -99,7 +101,7 @@ param(
   [string]$DbUser,
   [string]$Database = "postgres",
   [ValidateSet("require", "disable", "verify-ca", "verify-full")]
-  [string]$SslMode = "require",
+  [string]$SslMode,
   [int]$RetentionDays = 30,
   [string]$PasswordFile,
   [switch]$HostDirect
@@ -107,6 +109,35 @@ param(
 
 $ErrorActionPreference = "Stop"
 $image = "postgres:17.6"
+
+# Official Supabase Root 2021 CA, byte-identical to the PEM embedded in
+# app/src/lib/supabase-ssl.ts (prod-ca-2021.crt). Mounted into every psql/pg_dump
+# container as sslrootcert so libpq verifies the pooler chain (run-5 S2).
+$supabaseRoot2021CaPem = @'
+-----BEGIN CERTIFICATE-----
+MIIDxDCCAqygAwIBAgIUbLxMod62P2ktCiAkxnKJwtE9VPYwDQYJKoZIhvcNAQEL
+BQAwazELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5l
+dyBDYXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJh
+c2UgUm9vdCAyMDIxIENBMB4XDTIxMDQyODEwNTY1M1oXDTMxMDQyNjEwNTY1M1ow
+azELMAkGA1UEBhMCVVMxEDAOBgNVBAgMB0RlbHdhcmUxEzARBgNVBAcMCk5ldyBD
+YXN0bGUxFTATBgNVBAoMDFN1cGFiYXNlIEluYzEeMBwGA1UEAwwVU3VwYWJhc2Ug
+Um9vdCAyMDIxIENBMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqQXW
+QyHOB+qR2GJobCq/CBmQ40G0oDmCC3mzVnn8sv4XNeWtE5XcEL0uVih7Jo4Dkx1Q
+DmGHBH1zDfgs2qXiLb6xpw/CKQPypZW1JssOTMIfQppNQ87K75Ya0p25Y3ePS2t2
+GtvHxNjUV6kjOZjEn2yWEcBdpOVCUYBVFBNMB4YBHkNRDa/+S4uywAoaTWnCJLUi
+cvTlHmMw6xSQQn1UfRQHk50DMCEJ7Cy1RxrZJrkXXRP3LqQL2ijJ6F4yMfh+Gyb4
+O4XajoVj/+R4GwywKYrrS8PrSNtwxr5StlQO8zIQUSMiq26wM8mgELFlS/32Uclt
+NaQ1xBRizkzpZct9DwIDAQABo2AwXjALBgNVHQ8EBAMCAQYwHQYDVR0OBBYEFKjX
+uXY32CztkhImng4yJNUtaUYsMB8GA1UdIwQYMBaAFKjXuXY32CztkhImng4yJNUt
+aUYsMA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggEBAB8spzNn+4VU
+tVxbdMaX+39Z50sc7uATmus16jmmHjhIHz+l/9GlJ5KqAMOx26mPZgfzG7oneL2b
+VW+WgYUkTT3XEPFWnTp2RJwQao8/tYPXWEJDc0WVQHrpmnWOFKU/d3MqBgBm5y+6
+jB81TU/RG2rVerPDWP+1MMcNNy0491CTL5XQZ7JfDJJ9CCmXSdtTl4uUQnSuv/Qx
+Cea13BX2ZgJc7Au30vihLhub52De4P/4gonKsNHYdbWjg7OWKwNv/zitGDVDB9Y2
+CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
+o/bKiIz+Fq8=
+-----END CERTIFICATE-----
+'@
 
 if ($ProjectRef -notmatch '^[a-z0-9]{20}$') {
   throw "ProjectRef '$ProjectRef' does not look like a Supabase project ref (20 lowercase alphanumeric chars)."
@@ -158,6 +189,7 @@ if ($PasswordFile) {
 }
 
 $env:PGPASSWORD = $plain
+$caDir = $null
 
 try {
   Write-Host "== SystemFact cloud backup ==" -ForegroundColor Cyan
@@ -165,6 +197,18 @@ try {
   Write-Host "Output  : $OutDir"
   Write-Host "Engine  : $image (pg_dump runs inside the image)"
   Write-Host ""
+
+  # Materialize the pinned CA outside the repo and fail loudly if it cannot be
+  # mounted: verification must never fall back to unverified TLS.
+  $caDir = Join-Path ([IO.Path]::GetTempPath()) ("systemfact-supabase-ca-" + [guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Path $caDir -Force | Out-Null
+  $caFile = Join-Path $caDir "prod-ca-2021.crt"
+  [IO.File]::WriteAllText($caFile, (($supabaseRoot2021CaPem -replace "`r`n", "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+  if (-not (Test-Path -LiteralPath $caFile)) {
+    throw "Supabase Root 2021 CA file is missing at '$caFile'; refusing to run without certificate verification."
+  }
+  $caRootCert = "/ca/prod-ca-2021.crt"
+  $caMountArg = "type=bind,source=$caFile,target=$caRootCert,readonly"
 
   # --- Host discovery: session pooler supports pg_dump, transaction pooler does not
   # Supavisor tenant placement is NOT stable. On 2026-11-04 `aws-0-us-east-2` answered
@@ -183,6 +227,22 @@ try {
     if ($DbUser) { return $DbUser }
     if ($host_ -like "*.supabase.co" -or $host_ -like "*.pooler.supabase.com") { return "postgres.$ProjectRef" }
     return "postgres"
+  }
+
+  function Test-IsCloudHost([string]$host_) {
+    return ($host_ -like "*.supabase.co" -or $host_ -like "*.supabase.com")
+  }
+
+  function Resolve-SslMode([string]$host_) {
+    $isCloud = Test-IsCloudHost $host_
+    if (-not [string]::IsNullOrWhiteSpace($SslMode)) {
+      if ($isCloud -and $SslMode -eq "require") {
+        throw "SslMode 'require' is only allowed for local hosts: it encrypts WITHOUT verifying the certificate. Use verify-full (the cloud default) for '$host_'."
+      }
+      return $SslMode
+    }
+    if ($isCloud) { return "verify-full" }
+    return "require"
   }
 
   # Native stderr must NEVER terminate this script. With $ErrorActionPreference = 'Stop'
@@ -205,8 +265,10 @@ try {
   }
 
   function Invoke-Probe([string]$targetHost, [string]$user_) {
+    $probeSslMode = Resolve-SslMode $targetHost
     return (Invoke-DockerNative @(
-        "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$SslMode", $image,
+        "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$probeSslMode", "-e", "PGSSLROOTCERT=$caRootCert",
+        "--mount", $caMountArg, $image,
         "psql", "-h", $targetHost, "-p", "$Port", "-U", $user_, "-d", $Database, "-tAc", "select 1"
       ))
   }
@@ -249,8 +311,11 @@ try {
   }
 
   # --- Independent expectation: how many tables does the source actually have? ---
+  $chosenSslMode = Resolve-SslMode $chosenHost
+  Write-Host "TLS     : sslmode=$chosenSslMode (CA pinned via sslrootcert)" -ForegroundColor DarkGray
   $countProbe = Invoke-DockerNative @(
-    "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$SslMode", $image,
+    "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$chosenSslMode", "-e", "PGSSLROOTCERT=$caRootCert",
+    "--mount", $caMountArg, $image,
     "psql", "-h", $chosenHost, "-p", "$Port", "-U", $chosenUser, "-d", $Database, "-tAc",
     "select count(*) from pg_tables where schemaname = 'public'"
   )
@@ -273,7 +338,8 @@ try {
   Write-Host "Dumping (custom format, this is the slow part) ..." -ForegroundColor Cyan
   $sw = [Diagnostics.Stopwatch]::StartNew()
   $dumpRun = Invoke-DockerNative @(
-    "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$SslMode", "--mount", $mountArg, $image,
+    "run", "--rm", "-e", "PGPASSWORD", "-e", "PGSSLMODE=$chosenSslMode", "-e", "PGSSLROOTCERT=$caRootCert",
+    "--mount", $mountArg, "--mount", $caMountArg, $image,
     "pg_dump", "-h", $chosenHost, "-p", "$Port", "-U", $chosenUser, "-d", $Database,
     "--format=custom", "--compress=6", "--no-password", "--file=/backup/$name"
   )
@@ -342,4 +408,7 @@ catch {
 finally {
   Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
   Remove-Item Env:PGSSLMODE -ErrorAction SilentlyContinue
+  if ($caDir -and (Test-Path -LiteralPath $caDir)) {
+    Remove-Item -LiteralPath $caDir -Recurse -Force -ErrorAction SilentlyContinue
+  }
 }

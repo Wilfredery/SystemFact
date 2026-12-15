@@ -23,4 +23,25 @@ describe("supabaseDatabaseSsl", () => {
     expect(supabaseDatabaseSsl("not-a-url")).toBeUndefined();
     expect(supabaseDatabaseSsl("")).toBeUndefined();
   });
+
+  it.each([
+    ["sslmode", "postgresql://systemfact_app.abc123:secret@aws-1-us-east-2.pooler.supabase.com:6543/postgres?sslmode=require"],
+    ["uselibpqcompat", "postgresql://systemfact_app.abc123:secret@aws-1-us-east-2.pooler.supabase.com:6543/postgres?uselibpqcompat=true"],
+    ["both", "postgresql://systemfact_app.abc123:secret@aws-1-us-east-2.pooler.supabase.com:6543/postgres?sslmode=require&uselibpqcompat=true"],
+  ])("rejects a Supabase DSN carrying the %s TLS override param", (_label, url) => {
+    expect(() => supabaseDatabaseSsl(url)).toThrow(/sslmode|uselibpqcompat/);
+  });
+
+  it("keeps accepting Supabase DSNs with non-TLS query params", () => {
+    const ssl = supabaseDatabaseSsl(
+      "postgresql://systemfact_app.abc123:secret@aws-1-us-east-2.pooler.supabase.com:6543/postgres?pgbouncer=true",
+    );
+    expect(ssl).toBeDefined();
+  });
+
+  it("leaves local DSNs untouched even when they carry a local TLS mode", () => {
+    expect(
+      supabaseDatabaseSsl("postgresql://systemfact_app:pw@localhost:5433/postgres?sslmode=disable"),
+    ).toBeUndefined();
+  });
 });

@@ -7,10 +7,14 @@
  */
 
 import { Pool } from "pg";
+import { supabaseDatabaseSsl } from "../../src/lib/supabase-ssl";
 
 export function openDb(): Pool {
+  const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+  const ssl = supabaseDatabaseSsl(connectionString ?? "");
   return new Pool({
-    connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL,
+    connectionString,
+    ...(ssl ? { ssl } : {}),
   });
 }
 
@@ -45,10 +49,17 @@ export async function usuarioPrecond(
         `Create the user row there, then run pnpm seed:venta && pnpm seed:ncf && pnpm seed:cliente.`,
     );
   }
-  const row = res.rows[0];
-  if (row.rol !== "Administrador" && row.rol !== "Operador") {
+  // The join emits one row per role: a multi-role user (e.g. Cobrador AND
+  // Administrador) must not flake on join order. Prefer Administrador, then
+  // Operador, deterministically.
+  const rows = res.rows as UsuarioPrecond[];
+  const row =
+    rows.find((r) => r.rol === "Administrador") ??
+    rows.find((r) => r.rol === "Operador");
+  if (!row) {
+    const held = [...new Set(rows.map((r) => r.rol))].sort().join(", ");
     throw new Error(
-      `E2E_USER "${user}" has rol "${row.rol}"; this flow requires Administrador/Operador.`,
+      `E2E_USER "${user}" has rol(es) "${held}"; this flow requires Administrador/Operador.`,
     );
   }
   return {

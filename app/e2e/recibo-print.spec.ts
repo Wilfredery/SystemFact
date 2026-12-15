@@ -13,10 +13,16 @@
 import { test, expect, type Page } from "@playwright/test";
 import "dotenv/config";
 import { Pool } from "pg";
+import { supabaseDatabaseSsl } from "../src/lib/supabase-ssl";
 import { login } from "./utils/login";
 import { E2E_PASSWORD, E2E_USER } from "./utils/venta-pos";
 
-const pool = new Pool({ connectionString: process.env.DIRECT_URL ?? process.env.DATABASE_URL });
+const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
+const ssl = supabaseDatabaseSsl(connectionString ?? "");
+const pool = new Pool({
+  connectionString,
+  ...(ssl ? { ssl } : {}),
+});
 
 let recibo: number;
 let facturaId: number;

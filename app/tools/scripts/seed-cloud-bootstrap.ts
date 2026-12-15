@@ -83,6 +83,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { buildSyntheticEmail } from "@/modules/auth/domain/synthetic-email";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 // ============================================================================
 // Configurable constants (operator-tunable; they are SEED data, not app rules)
@@ -729,7 +730,10 @@ function leerConfigOperador(): { url: string; contrasenaPlano: string } {
 /** CLI entry point (run via `pnpm seed:bootstrap` / the prod launcher ps1). */
 async function main(): Promise<void> {
   const { url, contrasenaPlano } = leerConfigOperador();
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     const conteo = await bootstrapCloudStructural(db, contrasenaPlano);
     console.log(

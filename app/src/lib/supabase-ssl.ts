@@ -19,7 +19,8 @@
  * containing `sslmode` OVERRIDES any `ssl` object passed alongside it
  * (`parse(connectionString)` is merged last). Callers must use this helper
  * ONLY with DSNs that do NOT carry `sslmode`/`uselibpqcompat` params — the
- * production env values were scrubbed accordingly.
+ * production env values were scrubbed accordingly, and this module fails
+ * closed (throws) if one nevertheless arrives (S5).
  */
 import type { PoolConfig } from "pg";
 
@@ -56,6 +57,41 @@ o/bKiIz+Fq8=
 export const SUPABASE_ROOT_2021_CA_SHA256 =
   "807025AD50D4ED219D2C9C7D299C004F824EB00CF7F65AFEF607D07B72E6CAFA";
 
+/**
+ * Query-string params pg parses over an explicit ssl object. Either one makes
+ * pg-connection-string override `supabaseDatabaseSsl` and silently degrade TLS
+ * to unverified, so a DSN carrying them is refused fail-closed.
+ */
+const TLS_OVERRIDE_PARAMS = new Set(["sslmode", "uselibpqcompat"]);
+
+/** Returns the TLS-override query param names present in a DSN (empty if none/malformed). */
+export function findTlsOverrideParams(connectionString: string): string[] {
+  try {
+    const { searchParams } = new URL(connectionString);
+    const found = new Set<string>();
+    for (const key of searchParams.keys()) {
+      if (TLS_OVERRIDE_PARAMS.has(key.toLowerCase())) found.add(key);
+    }
+    return [...found];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fail-closed guard (run-5 S5): throw instead of connecting when the DSN carries
+ * `sslmode` or `uselibpqcompat`, because pg merges parse(connectionString) last
+ * and those params override the pinned-CA ssl object (unverified TLS).
+ */
+export function assertNoTlsOverrideParams(connectionString: string, label: string): void {
+  const params = findTlsOverrideParams(connectionString);
+  if (params.length > 0) {
+    throw new Error(
+      `${label} must not carry TLS query parameters (${params.join(", ")}): pg overrides the pinned-CA ssl config with them and silently disables certificate verification. Remove sslmode/uselibpqcompat from the DSN; TLS is code-owned by src/lib/supabase-ssl.ts.`,
+    );
+  }
+}
+
 /** Supabase host suffixes whose TLS endpoint chains to the pinned root CA. */
 const SUPABASE_DB_HOST_SUFFIXES = [
   ".pooler.supabase.com",
@@ -86,6 +122,7 @@ export function supabaseDatabaseSsl(
   if (!isSupabaseDatabaseHost(connectionString)) {
     return undefined;
   }
+  assertNoTlsOverrideParams(connectionString, "Supabase connection string");
   return {
     ca: SUPABASE_ROOT_2021_CA_PEM,
     rejectUnauthorized: true,

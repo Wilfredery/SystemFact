@@ -16,6 +16,7 @@
  */
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 function fail(message: string): never {
   process.stdout.write(`DIAG: ${message}\n`);
@@ -25,7 +26,10 @@ function fail(message: string): never {
 const url = process.env["DIRECT_URL"];
 if (!url) fail("DIRECT_URL not set (must be provided by prod-connection-diag.ps1)");
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+const ssl = supabaseDatabaseSsl(url);
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+});
 
 function scrub(text: string): string {
   return text

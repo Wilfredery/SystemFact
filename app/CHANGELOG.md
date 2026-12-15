@@ -1,3 +1,9 @@
+## [0.73.11](https://github.com/Wilfredery/SystemFact/compare/v0.73.10...v0.73.11) (2026-12-15)
+
+### Bug Fixes
+
+* **seguridad:** las herramientas de operación y E2E ahora verifican el certificado TLS de Supabase igual que la aplicación: cada cliente de base de datos usa el certificado raíz fijado (CA) con verificación completa; el respaldo de la nube usa `verify-full` por defecto y monta la CA en cada invocación de `psql`/`pg_dump` (falla si falta) dejando `require` solo para hosts locales; el script obsoleto de TLS se niega a ejecutarse y remite a `harden-cloud-tls.ps1`; la migración de producción construye DSNs sin parámetros TLS y los verifica con la comprobación de marcador/limpieza; y el arranque falla en cerrado si `DATABASE_URL` o `DIRECT_URL` traen `sslmode`/`uselibpqcompat`.
+
 ## [0.73.10](https://github.com/Wilfredery/SystemFact/compare/v0.73.9...v0.73.10) (2026-12-14)
 
 ### Bug Fixes

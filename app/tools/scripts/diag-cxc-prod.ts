@@ -16,6 +16,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { supabaseDatabaseSsl } from "@/lib/supabase-ssl";
 
 interface Fila {
   empresaId: number;
@@ -32,7 +33,10 @@ async function main(): Promise<void> {
   if (!url) {
     throw new Error("diag-cxc-prod: DIRECT_URL not set (run via diag-cxc-prod.ps1, hidden input).");
   }
-  const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const ssl = supabaseDatabaseSsl(url);
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: url, ...(ssl ? { ssl } : {}) }),
+  });
   try {
     // ADR-017 derived pending: cobros APLICADO pagados e notas vigentes.
     const filas = await db.$queryRaw<Fila[]>`

@@ -143,3 +143,55 @@ describe("assertAppRoleUrl", () => {
     expect(() => assertAppRoleUrl("not-a-url", LABEL)).toThrow(/is not a valid URL/);
   });
 });
+
+describe("TLS query-param guard at startup (S5)", () => {
+  const APP_URL =
+    "postgresql://systemfact_app.abcdefghijkl:pw@aws-1-us-east-2.pooler.supabase.com:6543/postgres";
+  const DIRECT_URL =
+    "postgresql://postgres.abcdefghijkl:pw@aws-1-us-east-2.pooler.supabase.com:5432/postgres";
+
+  async function importEnvWith(urls: { DATABASE_URL: string; DIRECT_URL: string }) {
+    const saved = {
+      DATABASE_URL: process.env.DATABASE_URL,
+      DIRECT_URL: process.env.DIRECT_URL,
+    };
+    process.env.DATABASE_URL = urls.DATABASE_URL;
+    process.env.DIRECT_URL = urls.DIRECT_URL;
+    jest.resetModules();
+    try {
+      return await import("@/lib/env");
+    } finally {
+      process.env.DATABASE_URL = saved.DATABASE_URL;
+      process.env.DIRECT_URL = saved.DIRECT_URL;
+      jest.resetModules();
+    }
+  }
+
+  it.each([
+    ["sslmode=require", `${APP_URL}?sslmode=require`],
+    ["uselibpqcompat=true", `${APP_URL}?uselibpqcompat=true`],
+    ["sslmode=require&uselibpqcompat=true", `${APP_URL}?sslmode=require&uselibpqcompat=true`],
+  ])("fails startup when DATABASE_URL carries %s", async (_label, badUrl) => {
+    await expect(
+      importEnvWith({ DATABASE_URL: badUrl, DIRECT_URL }),
+    ).rejects.toThrow(/sslmode|uselibpqcompat/);
+  });
+
+  it.each([
+    ["sslmode=require", `${DIRECT_URL}?sslmode=require`],
+    ["uselibpqcompat=true", `${DIRECT_URL}?uselibpqcompat=true`],
+  ])("fails startup when DIRECT_URL carries %s", async (_label, badUrl) => {
+    await expect(
+      importEnvWith({ DATABASE_URL: APP_URL, DIRECT_URL: badUrl }),
+    ).rejects.toThrow(/sslmode|uselibpqcompat/);
+  });
+
+  it("still starts with clean local DSNs and non-TLS query params", async () => {
+    await expect(
+      importEnvWith({
+        DATABASE_URL: "postgresql://systemfact_app:pw@localhost:5433/postgres",
+        DIRECT_URL: "postgresql://postgres:pw@localhost:5433/postgres?pgbouncer=true",
+      }),
+    ).resolves.toBeDefined();
+  });
+});
