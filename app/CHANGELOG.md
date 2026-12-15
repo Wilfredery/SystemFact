@@ -1,3 +1,9 @@
+## [0.73.17](https://github.com/Wilfredery/SystemFact/compare/v0.73.16...v0.73.17) (2026-12-15)
+
+### Bug Fixes
+
+* **categorias:** la desactivación ahora bloquea la fila de la categoría (`FOR UPDATE`) antes de contar los productos activos, y la validación de categoría al crear o recategorizar productos toma un bloqueo compartido (`FOR SHARE`) sobre una categoría activa; ambas operaciones se serializan y un producto activo ya no puede quedar bajo una categoría desactivada (run-5 F-bdcb13f91a).
+
 ## [0.73.16](https://github.com/Wilfredery/SystemFact/compare/v0.73.15...v0.73.16) (2026-12-15)
 
 ### Bug Fixes
