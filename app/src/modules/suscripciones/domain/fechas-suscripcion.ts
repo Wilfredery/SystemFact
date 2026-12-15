@@ -128,6 +128,14 @@ export function feriadosCubrenVentana(
  * open row's fin), using the file's inclusive-end-of-day convention (the tenant keeps
  * the whole last notice day; unsold notice days are never charged). A trial has no paid
  * period: effective at confirmation (`ahora`).
+ *
+ * Clamp (run-5 X-db5e88df3e): when the open row's fin is ALREADY past at request time,
+ * no unsold notice days remain to honor — efectivoDesde is clamped TO that fin. The
+ * max() rule above would extend governance past an expired period, re-opening the write
+ * gate for the whole notice window, and RETIRO would then be allowed again (efectivoDesde
+ * > ahora), letting a withdraw-and-re-request cycle extend an unpaid subscription
+ * indefinitely. Filing itself stays allowed even when locked (D4): only the derived date
+ * is clamped.
  */
 export function calcularEfectivoDesde(input: {
   readonly fechaSolicitada: Date;
@@ -141,5 +149,8 @@ export function calcularEfectivoDesde(input: {
     sumarDias(instanteAIsoSd(input.fechaSolicitada), input.avisoDias),
   );
   if (input.finPeriodo === null) return finAviso;
+  // fin == ahora is already expired for the gate (now >= fin): clamping is not optional
+  // there either, or the notice extension would re-open the gate just the same.
+  if (input.finPeriodo.getTime() <= input.ahora.getTime()) return input.finPeriodo;
   return finAviso.getTime() >= input.finPeriodo.getTime() ? finAviso : input.finPeriodo;
 }

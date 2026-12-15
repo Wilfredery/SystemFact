@@ -1,3 +1,9 @@
+## [0.73.12](https://github.com/Wilfredery/SystemFact/compare/v0.73.11...v0.73.12) (2026-12-15)
+
+### Bug Fixes
+
+* **suscripciones:** filing a cancellation against an already-expired period no longer re-opens the subscription write gate: the effective date is clamped to the paid period's end when it is already past, so the withdraw-and-re-request cycle cannot extend an unpaid subscription indefinitely (run-5 X-db5e88df3e); filing itself stays allowed even when locked.
+
 ## [0.73.11](https://github.com/Wilfredery/SystemFact/compare/v0.73.10...v0.73.11) (2026-12-15)
 
 ### Bug Fixes

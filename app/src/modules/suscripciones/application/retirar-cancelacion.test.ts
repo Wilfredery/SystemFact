@@ -4,6 +4,7 @@
  */
 
 import { retirarCancelacionEnTx } from "./retirar-cancelacion";
+import { calcularEfectivoDesde } from "../domain/fechas-suscripcion";
 import {
   buscarSuscripcionAbiertaEnTx,
   leerUltimaSolicitudCancelacionEnTx,
@@ -101,6 +102,40 @@ describe("retirarCancelacionEnTx", () => {
       ok: false,
       code: "CANCELACION_NO_PROGRAMADA",
       message: "No tienes una cancelación programada.",
+    });
+    expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
+  });
+
+  it("closes the withdraw-then-re-request loop when the row was already expired (run-5 X-db5e88df3e)", async () => {
+    // The request is filed against an already-expired row: efectivoDesde clamps to the
+    // past fin (calcularEfectivoDesde), so there is no open withdrawal window left — the
+    // admin cannot withdraw and file again to restart the notice window indefinitely.
+    const fechaSolicitada = new Date("2026-12-11T22:00:00.000Z");
+    const finVencido = new Date("2026-12-06T04:00:00.000Z");
+    (buscarSuscripcionAbiertaEnTx as jest.Mock).mockResolvedValue({
+      id: 2,
+      estado: "ACTIVA",
+      inicio: new Date("2026-12-01T00:00:00.000Z"),
+      fin: finVencido,
+    });
+    (leerUltimaSolicitudCancelacionEnTx as jest.Mock).mockResolvedValue({
+      id: 5,
+      tipo: "SOLICITUD",
+      fechaSolicitada,
+      efectivoDesde: calcularEfectivoDesde({
+        fechaSolicitada,
+        ahora: fechaSolicitada,
+        avisoDias: 15,
+        finPeriodo: finVencido,
+        enPrueba: false,
+      }),
+    });
+    const r = await retirarCancelacionEnTx({} as never, ctx, ahora);
+
+    expect(r).toEqual({
+      ok: false,
+      code: "CANCELACION_VENTANA_CERRADA",
+      message: "La cancelación ya es efectiva; contacta a soporte.",
     });
     expect(registrarSolicitudCancelacionEnTx).not.toHaveBeenCalled();
   });
