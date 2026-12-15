@@ -17,6 +17,7 @@
  */
 
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { DESCUENTO_TIPO } from "../domain/venta";
 
 /** Stable HTTP/transport codes (not part of the domain business catalog). */
@@ -113,7 +114,7 @@ export const zCancelarVentaInput = z.object({
 export type CancelarVentaInputDto = z.infer<typeof zCancelarVentaInput>;
 
 export const zListarVentasQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   // Hard pagination ceiling: size >100 is rejected HERE with a stable
   // validation error, so no unbounded query can execute (R-V12).
   limit: z.coerce.number().int().min(1).max(100).default(25),

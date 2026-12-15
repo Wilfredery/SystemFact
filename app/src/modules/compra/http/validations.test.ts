@@ -8,6 +8,7 @@
  * with the stable Spanish message "ncf inválido".
  */
 
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   zActualizarCompraInput,
   zCrearCompraInput,
@@ -191,6 +192,13 @@ describe("zListarComprasQuery — filters", () => {
     expect(r.success && r.data.limit).toBe(25);
     expect(r.success && r.data.page).toBe(1);
     expect(zListarComprasQuery.safeParse({ limit: 101 }).success).toBe(false);
+  });
+
+  it("accepts page PAGINA_MAXIMA and rejects anything above it", async () => {
+    expect(zListarComprasQuery.safeParse({ page: 1 }).success).toBe(true);
+    expect(zListarComprasQuery.safeParse({ page: PAGINA_MAXIMA }).success).toBe(true);
+    expect(zListarComprasQuery.safeParse({ page: PAGINA_MAXIMA + 1 }).success).toBe(false);
+    expect(zListarComprasQuery.safeParse({ page: 99_999_999 }).success).toBe(false);
   });
 });
 

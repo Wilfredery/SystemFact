@@ -37,6 +37,7 @@
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   calcularOffset,
   calcularTotalPages,
@@ -250,7 +251,8 @@ export async function consultarSaldoCxC(
 /**
  * Serve the CxC board ONE page at the data layer (R-C9). The page params run
  * through the shared pagination playbook (`normalizarPagina`/`normalizarTamanoPagina`
- * — 0/absent → default 25, 250 → 100, page floor ≥ 1) BEFORE any data access;
+ * — 0/absent → default 25, 250 → 100, page floor ≥ 1) and the page is capped at
+ * `PAGINA_MAXIMA` (audit run-5 PR-4) BEFORE any data access;
  * the SQL wrapper executes the page cut with the pinned order and the count
  * carries the FILTERED total; nothing sends the full VIGENTE set to the
  * application. Derived facts stay pure on the page rows.
@@ -267,7 +269,7 @@ export async function consultarSaldoCxcPaginado(
   ctx: TenantCtx,
   input: ConsultarSaldoCxcPaginaInput = {},
 ): Promise<CobroResult<SaldoCxCVistaPagina>> {
-  const page = normalizarPagina(input.page);
+  const page = Math.min(normalizarPagina(input.page), PAGINA_MAXIMA);
   const pageSize = normalizarTamanoPagina(input.pageSize);
   const now = input.now ?? new Date();
   const busqueda = normalizarBusquedaCxc(input.busqueda);

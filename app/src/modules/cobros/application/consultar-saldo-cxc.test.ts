@@ -19,6 +19,7 @@
  */
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import {
   consultarSaldoCxcPaginado,
@@ -116,6 +117,40 @@ describe("consultarSaldoCxcPaginado — contadores (S3: one coherent number set)
       ctx,
       expect.objectContaining({ now: AHORA, busqueda: null, vista: "TODAS" }),
     );
+  });
+});
+
+describe("consultarSaldoCxcPaginado — page ceiling (PAGINA_MAXIMA)", () => {
+  it("serves the last allowed page with the matching bounded offset", async () => {
+    const pagina = await servir({ page: PAGINA_MAXIMA, pageSize: 25 });
+
+    expect(pagina.page).toBe(PAGINA_MAXIMA);
+    expect(tablero).toHaveBeenCalledWith(
+      tx,
+      ctx,
+      expect.objectContaining({
+        pag: { offset: (PAGINA_MAXIMA - 1) * 25, limit: 25 },
+      }),
+    );
+  });
+
+  it("clamps a page above PAGINA_MAXIMA to PAGINA_MAXIMA", async () => {
+    const pagina = await servir({ page: PAGINA_MAXIMA + 1, pageSize: 25 });
+
+    expect(pagina.page).toBe(PAGINA_MAXIMA);
+    expect(tablero).toHaveBeenCalledWith(
+      tx,
+      ctx,
+      expect.objectContaining({
+        pag: { offset: (PAGINA_MAXIMA - 1) * 25, limit: 25 },
+      }),
+    );
+  });
+
+  it("still floors absent/zero/negative pages to 1 (previous behavior)", async () => {
+    expect((await servir({})).page).toBe(1);
+    expect((await servir({ page: 0 })).page).toBe(1);
+    expect((await servir({ page: -5 })).page).toBe(1);
   });
 });
 

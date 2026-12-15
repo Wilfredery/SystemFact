@@ -1,3 +1,9 @@
+## [0.73.14](https://github.com/Wilfredery/SystemFact/compare/v0.73.13...v0.73.14) (2026-12-15)
+
+### Bug Fixes
+
+* **paginacion:** five listing transports accepted an unbounded page number, letting one cheap request force a full OFFSET scan of the filtered set (venta/venta-drafts, compra, inventario, proveedor, cobros): each transport schema now caps `page` at `PAGINA_MAXIMA` and each application layer bounds it as defense in depth, mirroring the pattern the auditoria/categoria/producto/reportes/tenant modules already apply (run-5 X-325b49df80, X-be346cde08, X-b05f2146d5, X-64ebe666cc, X-36637498d8).
+
 ## [0.73.13](https://github.com/Wilfredery/SystemFact/compare/v0.73.12...v0.73.13) (2026-12-15)
 
 ### Bug Fixes

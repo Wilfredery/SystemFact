@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { TIPO_PROVEEDOR, TIPO_PERSONA } from "../domain/proveedor";
 
 // The fiscal classifications travel as their frozen literal values; the zod
@@ -21,7 +22,7 @@ export const zCrearProveedorInput = z.object({
 export type CrearProveedorInputDto = z.infer<typeof zCrearProveedorInput>;
 
 export const zListarProveedoresQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
   buscar: z.string().trim().min(1).max(100).optional(),
   incluirInactivos: z.coerce.boolean().default(false),

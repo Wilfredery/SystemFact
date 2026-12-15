@@ -16,6 +16,7 @@
  */
 
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   ESTADO_COMPRA,
   NCF_COMPRA_REGEX,
@@ -109,7 +110,7 @@ const vacioAUndefined = (v: unknown) => (v === "" || v === null ? undefined : v)
 // AND-combined; `estado`/`tipoCompra` accept only the domain literals, so an
 // out-of-scope state (PAGADA) dies at the boundary.
 export const zListarComprasQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   // max 100 is the hard pagination ceiling (19-directivas §Performance).
   limit: z.coerce.number().int().min(1).max(100).default(25),
   estado: z.preprocess(vacioAUndefined, zEstadoCompra.optional()),

@@ -8,6 +8,7 @@
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import {
   LIMITE_PAGINACION_INVALIDO,
   PAGINA_INVALIDA,
@@ -63,7 +64,7 @@ export async function listarInventario(
   if (query.limit < 1 || query.limit > 100) {
     return buildError(LIMITE_PAGINACION_INVALIDO);
   }
-  if (query.page < 1) {
+  if (query.page < 1 || query.page > PAGINA_MAXIMA) {
     return buildError(PAGINA_INVALIDA);
   }
 

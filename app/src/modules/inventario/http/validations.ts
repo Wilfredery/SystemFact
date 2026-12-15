@@ -1,11 +1,12 @@
 import { z } from "@/lib/zod";
+import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { MOTIVOS_AJUSTE } from "../domain/inventario";
 import { TIPOS_MOVIMIENTO } from "../domain/movimientos";
 
 // Pagination for the stock listing (spec: default 25, max 100). Coercion lets
 // the action accept the string params a client may send.
 export const zListarInventarioQuery = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(PAGINA_MAXIMA).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 
