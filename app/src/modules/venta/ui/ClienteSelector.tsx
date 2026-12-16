@@ -207,7 +207,7 @@ export function ClienteSelector({
           </div>
         )}
         {perfilSeleccionado !== null && perfilSeleccionado.esConsumidorFinal && (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-sm text-ink-muted">
             Consumidor Final — venta al contado (sin datos de crédito)
           </p>
         )}
