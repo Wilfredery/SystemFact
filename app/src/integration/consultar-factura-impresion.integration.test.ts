@@ -100,7 +100,7 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
       vigenciaFin: new Date("2030-06-30T23:59:59.000Z"),
     });
 
-    const { facturaId } = await withTenantTransaction(ctx, async (tx) => {
+    const { facturaId, fechaEmision } = await withTenantTransaction(ctx, async (tx) => {
       const r = await crearVenta(tx, ctx, {
         clienteId: null,
         fecha: new Date("2026-01-10T00:00:00.000Z"),
@@ -114,7 +114,11 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
       const c = await confirmarVenta(tx, ctx, { id: r.data.id }, true);
       if (!c.ok) throw new Error(`confirmarVenta falló: ${c.code}`);
       const factura = await tx.factura.findFirstOrThrow({ where: { ventaId: r.data.id } });
-      return { ventaId: r.data.id, facturaId: factura.id };
+      return {
+        ventaId: r.data.id,
+        facturaId: factura.id,
+        fechaEmision: factura.fechaEmision,
+      };
     });
 
     const result = await withTenantTransaction(ctx, (tx) =>
@@ -131,12 +135,13 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     expect(vista.estado).toBe("VIGENTE");
     // DGII: NCF expiry date comes from the RANGE containing the NCF, from data.
     expect(vista.ncfVigenciaFin).toBe("2030-06-30");
-    expect(vista.fechaEmision).toBeTruthy();
+    expect(vista.fechaEmision).toBe(fechaEmision.toISOString());
 
-    // Emisor: tenant data (S3), never hardcoded.
-    expect(vista.empresa.nombreComercial).toBeTruthy();
-    expect(vista.empresa.rnc).toBeTruthy();
-    expect(vista.empresa.direccionFiscal).toBeTruthy();
+    // Emisor: tenant data (S3), never hardcoded — exact values from the fixture row.
+    const emisora = await db.empresa.findUniqueOrThrow({ where: { id: ctx.empresaId } });
+    expect(vista.empresa.nombreComercial).toBe(emisora.nombreComercial);
+    expect(vista.empresa.rnc).toBe(emisora.rnc);
+    expect(vista.empresa.direccionFiscal).toBe(emisora.direccionFiscal);
 
     // Receptor: B02/Consumidor Final → CF client row with no fiscal id.
     expect(vista.cliente.esConsumidorFinal).toBe(true);
@@ -144,7 +149,7 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     // Lines and money: frozen values, Decimal-as-string.
     expect(vista.lineas).toHaveLength(2);
     expect(Number(vista.total)).toBeCloseTo(2 * 118 + 58, 2);
-    expect(vista.subtotalGravado).toBeTruthy();
+    expect(vista.subtotalGravado).toBe("250.00");
 
     // DGII ITBIS desglosado per rate, pure aggregation of the frozen lines.
     expect(vista.desgloseItbis).toEqual(
@@ -253,7 +258,8 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     expect(restringido.data.estado).toBe("VIGENTE");
     expect(restringido.data.saldo).toBeNull();
     // The rest of the document still prints from persisted data.
-    expect(restringido.data.total).toBeTruthy();
+    expect(restringido.data.total).toBe("118.00");
+    expect(restringido.data.itbis).toBe("18.00");
     expect(restringido.data.lineas).toHaveLength(1);
 
     const autorizado = await withTenantTransaction(ctx, (tx) =>

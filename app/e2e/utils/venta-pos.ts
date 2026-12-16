@@ -81,28 +81,45 @@ async function desenlaceActual(page: Page): Promise<Desenlace | null> {
  * assumes which one — that decision belongs to `PosScreen` (S5).
  */
 async function esperarDesenlace(page: Page): Promise<Desenlace> {
-  const limite = Date.now() + ESPERA_DESENLACE_MS;
-  for (;;) {
-    const visto = await desenlaceActual(page);
-    if (visto === "recibo") return "recibo";
-    if (visto === "banner") {
-      // The banner may be the transient one of a navigation already in flight:
-      // wait out the window (or until the receipt route lands) and re-read.
-      await page
-        .waitForURL(RUTA_RECIBO, { timeout: ASENTAR_BANNER_MS })
-        .catch(() => undefined);
-      const asentado = await desenlaceActual(page);
-      return asentado ?? "banner";
-    }
-    if (Date.now() > limite) {
-      throw new Error(
-        `La confirmación no llegó a un estado observable en ${ESPERA_DESENLACE_MS / 1000}s: ` +
+  // Condition wait over the two honest outcomes: the receipt route URL, or the
+  // confirmation banner visible on the POS. The CONTADO confirm sets its banner
+  // and calls `router.push` in the same continuation, so a freshly seen banner
+  // may be the transient one the receipt route is about to replace; the banner
+  // is terminal (CREDITO / NCF warning) only once it has stayed visible through
+  // ASENTAR_BANNER_MS.
+  let bannerDesde: number | null = null;
+  const resultado: { desenlace: Desenlace | null } = { desenlace: null };
+  await expect
+    .poll(
+      async () => {
+        const actual = await desenlaceActual(page);
+        if (actual === "recibo") {
+          resultado.desenlace = "recibo";
+          return "recibo" as const;
+        }
+        if (actual === "banner") {
+          bannerDesde ??= Date.now();
+          if (Date.now() - bannerDesde < ASENTAR_BANNER_MS) return null;
+          resultado.desenlace = "banner";
+          return "banner" as const;
+        }
+        bannerDesde = null;
+        return null;
+      },
+      {
+        timeout: ESPERA_DESENLACE_MS,
+        intervals: [PASO_DESENLACE_MS],
+        message:
+          `La confirmación no llegó a un estado observable en ${ESPERA_DESENLACE_MS / 1000}s: ` +
           `ni la ruta del recibo (/venta/factura/<id>) ni el banner "Venta #N confirmada" ` +
-          `aparecieron (url=${page.url()}).`,
-      );
-    }
-    await page.waitForTimeout(PASO_DESENLACE_MS);
+          "aparecieron.",
+      },
+    )
+    .not.toBeNull();
+  if (resultado.desenlace === null) {
+    throw new Error("esperarDesenlace terminó sin observar un desenlace tras la confirmación.");
   }
+  return resultado.desenlace;
 }
 
 /** Search a product and add the first match to the cart. */
