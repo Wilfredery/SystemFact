@@ -187,10 +187,14 @@ const PAGES: readonly PageCheck[] = [
   {
     route: "/cobros/estado-cuenta/[clienteId]",
     path: `/cobros/estado-cuenta/${SENTINEL_ID}`,
-    heading: `Estado de cuenta · Cliente #${SENTINEL_ID}`,
-    // The canonical read is tenant-scoped, so a foreign id is an EMPTY
-    // statement, never a cross-tenant leak (ADR-017).
-    required: ["text=Sin facturas vigentes para este cliente."],
+    // Tinta y sello (odd/tasks/ui-identity-arc.md S4, T4 PR #3): the heading is
+    // the document title alone; the client is a structural sibling, not a
+    // middle-dot join — both markers stay pinned here.
+    heading: "Estado de cuenta",
+    required: [
+      '[data-testid="estado-cuenta-cliente"]',
+      "text=Sin facturas vigentes para este cliente.",
+    ],
   },
   {
     route: "/cobros/factura/[facturaId]",

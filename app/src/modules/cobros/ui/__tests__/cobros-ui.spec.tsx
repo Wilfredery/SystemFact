@@ -805,7 +805,7 @@ describe("Detalle de factura (S13 per-invoice detail)", () => {
     expect(cabecera).toContain("123-45678-9");
     expect(cabecera).toContain("Crédito");
     expect(cabecera).toMatch(/82,500\.00/); // Total
-    expect(cabecera).toContain("En Mora");
+    expect(cabecera).toContain("En mora");
     expect(cabecera).toContain("36 días vencida");
 
     // The header itself stays read-only: no payment entry outside the modal.
@@ -823,7 +823,7 @@ describe("Detalle de factura (S13 per-invoice detail)", () => {
 
     const cabecera = screen.getByTestId("detalle-factura-cabecera").textContent ?? "";
     expect(cabecera).toContain("Contado");
-    expect(cabecera).not.toContain("En Mora");
+    expect(cabecera).not.toContain("En mora");
     expect(cabecera).not.toContain("días vencida");
   });
 
@@ -1415,5 +1415,194 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
     await settle();
 
     expect(container.querySelector("main")?.textContent ?? "").not.toContain("·");
+  });
+});
+
+/**
+ * Cobros sub-screens — tinta y sello identity (odd/tasks/ui-identity-arc.md S4,
+ * T4 PR #3; design/ui-identity/03-tinta-sello.html). Aligns the sub-screens
+ * under /cobros with the already-restyled board:
+ *   • state chips pair a COLOR DOT with a readable text label (the broken
+ *     `bg-success-bg text-ink` pill pair is gone; PAGADA uses the success dot);
+ *   • middle-dot joins become structural separations;
+ *   • the invoice detail carries the serif document h1 with its correlativo as
+ *     a separate element;
+ *   • the receipt's non-fiscal notice drops the uppercase eyebrow and its
+ *     header rule matches the family's dotted tone.
+ */
+describe("Cobros sub-screens — tinta y sello identity (S4, PR #3)", () => {
+  const RECIBO = {
+    ok: true as const,
+    data: {
+      correlativoRecibo: 42,
+      tipo: "COBRO" as const,
+      estado: "APLICADO",
+      monto: "1500.00",
+      metodoPago: "EFECTIVO",
+      fecha: "2026-02-01T10:00:00.000Z",
+      autorizadoPor: null,
+      facturaId: 77,
+      facturaNcf: "B0100000077",
+      clienteNombre: "Ferretería del Valle",
+      usuarioNombre: "Ana",
+      empresaNombre: "Abarrotes SS",
+    },
+  };
+
+  it("estado de cuenta: each state is an outlined chip pairing a color dot with its label", async () => {
+    mockEstado.mockResolvedValue({
+      ok: true,
+      data: [
+        fila({ facturaId: 1 }),
+        fila({
+          facturaId: 2,
+          estadoPago: "PARCIAL",
+          cobrosAplicados: "400.00",
+          saldoPendiente: "600.00",
+        }),
+        fila({
+          facturaId: 3,
+          estadoPago: "PAGADA",
+          cobrosAplicados: "1000.00",
+          saldoPendiente: "0.00",
+        }),
+      ],
+    });
+    const { container } = render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const pagada = screen.getByTestId("estado-cuenta-estado-3");
+    expect(pagada.textContent).toBe("Pagada");
+    expect(pagada.className).toContain("rounded-md");
+    expect(pagada.className).toContain("border-ink/55");
+    expect(pagada.className).toContain("text-ink");
+    expect(pagada.querySelector('[aria-hidden="true"]')?.className).toContain(
+      "bg-success-fg",
+    );
+    // The broken pair is gone: nothing paints ink text on the success surface.
+    expect(container.querySelector('[class*="bg-success-bg"]')).toBeNull();
+
+    const parcial = screen.getByTestId("estado-cuenta-estado-2");
+    expect(parcial.textContent).toBe("Parcial");
+    expect(parcial.querySelector('[aria-hidden="true"]')?.className).toContain("bg-link");
+
+    const pendiente = screen.getByTestId("estado-cuenta-estado-1");
+    expect(pendiente.textContent).toBe("Pendiente");
+    expect(pendiente.querySelector('[aria-hidden="true"]')?.className).toContain(
+      "bg-ink-muted",
+    );
+  });
+
+  it("estado de cuenta: an overdue invoice shows the mora chip with the danger dot", async () => {
+    mockEstado.mockResolvedValue({
+      ok: true,
+      data: [fila({ facturaId: 1, enMora: true })],
+    });
+    render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const mora = screen.getByTestId("estado-cuenta-estado-1");
+    expect(mora.textContent).toBe("En mora");
+    expect(mora.querySelector('[aria-hidden="true"]')?.className).toContain("bg-danger");
+    expect(mora.className).toContain("border-ink/55");
+  });
+
+  it("estado de cuenta: serif document h1, client as a structural sibling and no middle dots", async () => {
+    mockEstado.mockResolvedValue({
+      ok: true,
+      data: [
+        fila({ facturaId: 1 }),
+        fila({
+          facturaId: 3,
+          estadoPago: "PAGADA",
+          cobrosAplicados: "1000.00",
+          saldoPendiente: "0.00",
+        }),
+      ],
+    });
+    const { container } = render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const titulo = screen.getByRole("heading", { level: 1, name: "Estado de cuenta" });
+    expect(titulo.className).toContain("font-serif");
+    const cliente = screen.getByTestId("estado-cuenta-cliente");
+    expect(cliente.textContent).toBe("Cliente #10");
+    expect(cliente.className).toContain("border-l");
+    expect(container.textContent ?? "").not.toContain("·");
+  });
+
+  it("estado de cuenta: a settled row keeps its actions hidden while a pending one stays collectable", async () => {
+    mockEstado.mockResolvedValue({
+      ok: true,
+      data: [
+        fila({ facturaId: 1 }),
+        fila({
+          facturaId: 3,
+          estadoPago: "PAGADA",
+          cobrosAplicados: "1000.00",
+          saldoPendiente: "0.00",
+        }),
+      ],
+    });
+    render(<EstadoDeCuentaScreen clienteId={10} />);
+    await settle();
+
+    const pendiente = screen.getByTestId("estado-cuenta-fila-1");
+    expect(within(pendiente).getByRole("button", { name: "Cobrar factura 1" })).toBeInTheDocument();
+    const pagada = screen.getByTestId("estado-cuenta-fila-3");
+    expect(within(pagada).queryByRole("button")).toBeNull();
+  });
+
+  it("detalle de factura: serif document h1, separate serif correlativo and the mora chip with a danger dot", async () => {
+    mockDetalle.mockResolvedValue({ ok: true, data: detalle() });
+    const { container } = render(<DetalleFacturaScreen facturaId={12} />);
+    await settle();
+
+    const titulo = screen.getByRole("heading", { level: 1, name: "Detalle de factura" });
+    expect(titulo.className).toContain("font-serif");
+    expect(titulo.className).toContain("text-2xl");
+
+    const correlativo = screen.getByTestId("detalle-factura-correlativo");
+    expect(correlativo.textContent).toBe("FAC-001218");
+    expect(correlativo.className).toContain("font-serif");
+    expect(correlativo.className).toContain("tabular-nums");
+
+    const chip = screen.getByTestId("detalle-estado-mora");
+    expect(chip.textContent).toBe("En mora");
+    expect(chip.className).toContain("border-ink/55");
+    expect(chip.querySelector('[aria-hidden="true"]')?.className).toContain("bg-danger");
+    expect(container.textContent ?? "").not.toContain("·");
+  });
+
+  it("detalle de factura: keeps the derived money in tabular figures", async () => {
+    mockDetalle.mockResolvedValue({ ok: true, data: detalle() });
+    render(<DetalleFacturaScreen facturaId={12} />);
+    await settle();
+
+    expect(screen.getByTestId("detalle-saldo").className).toContain("tabular-nums");
+    expect(screen.getByTestId("detalle-saldo-pendiente").textContent).toMatch(/82,500\.00/);
+  });
+
+  it("recibo: sentence-case non-fiscal notice, dotted header rule and no middle-dot join", async () => {
+    mockRecibo.mockResolvedValue(RECIBO);
+    const { container } = render(<ReciboReprintScreen correlativo={42} />);
+    await settle();
+
+    const recibo = screen.getByTestId("recibo-reprint");
+    const aviso = within(recibo).getByText(/Documento no fiscal/);
+    expect(aviso.className).not.toContain("uppercase");
+    const cabecera = recibo.querySelector("header");
+    expect(cabecera?.className).toContain("border-dotted");
+    expect(cabecera?.className).not.toContain("border-dashed");
+    expect(recibo.textContent ?? "").not.toContain("·");
+    // The dotted tone is the family's derived separator (never a new hex).
+    const css = [...container.querySelectorAll("style")]
+      .map((s) => s.textContent ?? "")
+      .join("\n");
+    expect(css).toMatch(
+      /\.recibo-regla-cabecera\s*\{[^}]*border-bottom:\s*1px dotted color-mix\(in srgb, var\(--ink-muted\) 70%, var\(--line\)\)/,
+    );
+    // Print isolation stays untouched by the restyle.
+    expect(recibo.className).toContain("recibo-print-doc");
   });
 });
