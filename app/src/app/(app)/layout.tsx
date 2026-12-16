@@ -10,6 +10,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { getCurrentTenantHeader } from "@/modules/tenant/infrastructure/tenant-runtime";
+import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { leerPersonalizacionParaLayout } from "@/modules/ajustes/application/ajustes";
+import { construirCssPersonalizacion } from "@/modules/ajustes/domain/variables-css";
 import { AuthShell } from "@/shared/ui/app-shell/shell";
 import { RUTA_SOLICITUD_HEADER } from "@/modules/auth/domain/aceptacion-legal";
 import {
@@ -33,6 +36,18 @@ export default async function GroupLayout({
   // pending"; the shell stays so the user can still sign out, and login is not affected.
   const aceptacion = await leerAceptacionPendiente(ctx);
 
+  // S3 per-empresa brand color: read the empresa row inside the tenant
+  // transaction and inject ONLY normalized/validated CSS variables (the pure
+  // projection drops any invalid stored value; never raw CSS). The root layout
+  // owns <html>, so the theme class/cookie lives there; this layout applies the
+  // company accent/zones the moment the tenant is known (server-rendered).
+  const personalizacion = await withTenantTransaction(
+    ctx,
+    (tx) => leerPersonalizacionParaLayout(tx, ctx.empresaId),
+    { suscripcion: "omitir" },
+  );
+  const cssEmpresa = construirCssPersonalizacion(personalizacion);
+
   // Server-side enforcement: redirect BEFORE any child renders, so protected server-rendered
   // content is never sent. The path comes from the proxy-set request header (forgery-proof).
   if (aceptacion.ok) {
@@ -44,22 +59,25 @@ export default async function GroupLayout({
   }
 
   return (
-    <AuthShell
-      empresaNombre={ctx.empresaNombre}
-      sucursalNombre={ctx.sucursalNombre}
-      esAdmin={ctx.esAdmin}
-    >
-      {aceptacion.ok ? (
-        <AceptacionGate pendientes={aceptacion.pendientes}>
-          {/* AvisoSuscripcionMontado unmounted this version (odd/tasks/ui-identity-arc.md
-              S1) — the subscription screen is fully hidden; it returns with the Paddle arc. */}
-          {children}
-        </AceptacionGate>
-      ) : (
-        <p role="alert" data-code={aceptacion.code} className="m-6 rounded-md bg-danger/10 px-4 py-3 text-sm text-danger">
-          {aceptacion.message}
-        </p>
-      )}
-    </AuthShell>
+    <>
+      {cssEmpresa !== "" && <style>{cssEmpresa}</style>}
+      <AuthShell
+        empresaNombre={ctx.empresaNombre}
+        sucursalNombre={ctx.sucursalNombre}
+        esAdmin={ctx.esAdmin}
+      >
+        {aceptacion.ok ? (
+          <AceptacionGate pendientes={aceptacion.pendientes}>
+            {/* AvisoSuscripcionMontado unmounted this version (odd/tasks/ui-identity-arc.md
+                S1) — the subscription screen is fully hidden; it returns with the Paddle arc. */}
+            {children}
+          </AceptacionGate>
+        ) : (
+          <p role="alert" data-code={aceptacion.code} className="m-6 rounded-md bg-danger/10 px-4 py-3 text-sm text-danger">
+            {aceptacion.message}
+          </p>
+        )}
+      </AuthShell>
+    </>
   );
 }
