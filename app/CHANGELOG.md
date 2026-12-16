@@ -1,3 +1,9 @@
+## [0.83.2](https://github.com/Wilfredery/SystemFact/compare/v0.83.1...v0.83.2) (2026-12-16)
+
+### Features
+
+* **auth:** el login siembra la cookie `sf-tema` desde el tema persistido del usuario — un tema guardado en Ajustes aplica en cualquier dispositivo desde el primer inicio de sesión, antes de la primera elección explícita; la lectura viaja dentro de la transacción de auditoría con savepoint aislado y un fallo jamás bloquea el login (odd/tasks/ui-identity-arc.md S2).
+
 ## [0.83.1](https://github.com/Wilfredery/SystemFact/compare/v0.83.0...v0.83.1) (2026-12-16)
 
 ### Bug Fixes
