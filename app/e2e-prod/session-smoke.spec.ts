@@ -123,6 +123,22 @@ const PAGES: readonly PageCheck[] = [
     forbidden: ["main table", "main form"],
   },
   {
+    route: "/ajustes",
+    path: "/ajustes",
+    heading: "Ajustes",
+    // S2/S3 (odd/tasks/ui-identity-arc.md): every role gets Tu cuenta (theme
+    // toggle + username/role); the company-color sections are ADMIN-ONLY and
+    // the smoke runs as an Operador — the server branch must render ZERO
+    // company-color markup (not merely hide it).
+    required: ['section[aria-labelledby="titulo-cuenta"]', 'main [role="radiogroup"]'],
+    forbidden: [
+      "#titulo-color",
+      "main details",
+      'main button:has-text("Guardar color")',
+      'main button:has-text("Restaurar valor predeterminado")',
+    ],
+  },
+  {
     route: "/auditoria",
     path: "/auditoria",
     heading: "Auditoría",

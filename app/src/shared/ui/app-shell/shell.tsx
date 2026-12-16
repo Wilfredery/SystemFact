@@ -31,6 +31,9 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: "Caja", href: "/caja" },
   { label: "Reportes", href: "/reportes" },
   { label: "Administración", href: "/administracion" },
+  // Ajustes is visible to ALL roles (odd/tasks/ui-identity-arc.md S2/S3): the
+  // page is per-user for everyone; only the company-color section is admin-only.
+  { label: "Ajustes", href: "/ajustes" },
   { label: "Auditoría", href: "/auditoria", soloAdmin: true },
   // "Suscripción" is FULLY HIDDEN this version (odd/tasks/ui-identity-arc.md S1) — it
   // returns with the Paddle arc in a future version; /suscripcion redirects to the

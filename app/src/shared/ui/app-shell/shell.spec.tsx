@@ -118,6 +118,28 @@ describe("AuthShell selector trigger (SEL-SLOT-05)", () => {
     expect(screen.queryByText("Auditoría")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Suscripción" })).not.toBeInTheDocument();
     expect(etiquetas()).toEqual(admin);
-    expect(admin).toHaveLength(11);
+    expect(admin).toHaveLength(12);
+  });
+});
+
+describe("AuthShell Ajustes nav entry (S2/S3)", () => {
+  it.each([true, false])(
+    "every role sees Ajustes right after Administración (esAdmin=%s)",
+    (esAdmin) => {
+      renderShell(esAdmin);
+      const enlaces = screen.getAllByRole("link");
+      const etiquetas = enlaces.map((a) => a.textContent ?? "");
+      const posAdmin = etiquetas.indexOf("Administración");
+      expect(posAdmin).toBeGreaterThan(-1);
+      expect(etiquetas[posAdmin + 1]).toBe("Ajustes");
+      const ajustes = screen.getByRole("link", { name: "Ajustes" });
+      expect(ajustes).toHaveAttribute("href", "/ajustes");
+    },
+  );
+
+  it("Ajustes sits before the admin-only Auditoría row", () => {
+    renderShell(true);
+    const etiquetas = screen.getAllByRole("link").map((a) => a.textContent ?? "");
+    expect(etiquetas.indexOf("Ajustes")).toBeLessThan(etiquetas.indexOf("Auditoría"));
   });
 });

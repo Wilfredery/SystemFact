@@ -35,6 +35,7 @@ const ITEMS: readonly SidebarItemDef[] = [
   { label: "Caja", href: "/caja" },
   { label: "Reportes", href: "/reportes" },
   { label: "Administración", href: "/administracion" },
+  { label: "Ajustes", href: "/ajustes" },
 ];
 
 function renderRail(pathname = "/dashboard") {
@@ -179,6 +180,15 @@ describe("SidebarNav — hover/focus overlay (never hover-alone)", () => {
     expect(nav.className).toContain("[&::-webkit-scrollbar]:hidden");
     fireEvent.mouseEnter(nav);
     expect(nav).toHaveAttribute("data-open", "true");
+  });
+
+  it("Ajustes row renders as a real link with its own icon and marks active on /ajustes", () => {
+    renderRail("/ajustes");
+    const ajustes = screen.getByRole("link", { name: "Ajustes" });
+    expect(ajustes).toHaveAttribute("href", "/ajustes");
+    expect(ajustes).toHaveAttribute("aria-current", "page");
+    expect(ajustes.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Venta" })).not.toHaveAttribute("aria-current");
   });
 
   it("tinta-sello chrome: the active row paints the accent text and inset accent marker on the muted surface", () => {
