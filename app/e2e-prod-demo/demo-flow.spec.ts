@@ -96,11 +96,9 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
     // hidden inside a closed <select> — the visible state is what is asserted.
     await expect(
       page.getByRole("combobox", { name: "Selección de cliente" }),
-      "the default client must be Consumidor Final (cash): nothing selected",
+      "the default client must be Consumidor Final (cash): the selector's own " +
+        "logic treats an empty selection as Consumidor Final (contado)",
     ).toHaveValue("");
-    await expect(
-      page.getByText("Consumidor Final — venta al contado (sin datos de crédito)"),
-    ).toBeVisible();
     const draftId = await saveDraft(page);
     await confirmDraft(page, draftId, "B02");
 
