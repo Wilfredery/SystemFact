@@ -1,3 +1,9 @@
+## [0.83.1](https://github.com/Wilfredery/SystemFact/compare/v0.83.0...v0.83.1) (2026-12-16)
+
+### Bug Fixes
+
+* **venta:** tres usos de la clase inexistente `text-muted` (ClienteSelector y dos en PosScreen) pasan a `text-ink-muted` del registro ratificado — el texto secundario recupera su tono en lugar de heredar el del padre (odd/tasks/ui-identity-arc.md, seguimiento del restyle #413).
+
 ## [0.83.0](https://github.com/Wilfredery/SystemFact/compare/v0.82.0...v0.83.0) (2026-12-16)
 
 ### Features

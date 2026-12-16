@@ -454,7 +454,7 @@ export function PosScreen({
             <Badge variant="destructive">{mensaje.superficie.titulo}</Badge>
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">{mensaje.superficie.texto}</span>
-              <span className="text-sm text-muted">{mensaje.text}</span>
+              <span className="text-sm text-ink-muted">{mensaje.text}</span>
             </div>
           </CardContent>
         </Card>
@@ -571,7 +571,7 @@ export function PosScreen({
               </Badge>
             )}
             {veredicto !== null && veredicto.forma === "CREDITO" && (
-              <span className="text-sm text-muted">
+              <span className="text-sm text-ink-muted">
                 Vencimiento: {veredicto.fechaVencimiento}
               </span>
             )}
