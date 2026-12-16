@@ -29,14 +29,21 @@ test.describe("/dashboard", () => {
     await page.goto("/dashboard");
 
     await expect(page.getByRole("heading", { level: 1, name: /^Hola, / })).toBeVisible();
+    // Tinta y sello (S4): the empresa/sucursal line uses structural separation,
+    // never a middle-dot string.
+    await expect(page.locator("main h1 + p")).toBeVisible();
+    await expect(page.locator("main h1 + p")).not.toContainText("·");
     const principal = page.getByRole("main");
     for (const titulo of TILES) {
       await expect(principal.getByText(titulo, { exact: true })).toBeVisible();
     }
     await expect(principal.getByText("Productos más vendidos (mes)", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cerrar sesión" })).toHaveCount(1);
+    // The dashboard's duplicate inner branding header is gone.
+    await expect(page.getByText("SystemFact", { exact: true })).toHaveCount(0);
 
-    await page.getByRole("link", { name: /Ir a Reportes/ }).click();
+    // The hub link carries no appended arrow.
+    await page.getByRole("link", { name: "Ir a Reportes", exact: true }).click();
     await page.waitForURL(/\/reportes/);
     await expect(page.getByRole("heading", { level: 1, name: "Reportes" })).toBeVisible();
   });

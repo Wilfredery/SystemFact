@@ -24,10 +24,13 @@ import {
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
 
+// Tinta y sello (odd/tasks/ui-identity-arc.md S4, PR #1): restrained panel
+// hierarchy (muted surface on the line border) and tabular KPI figures (sans —
+// the serif is reserved for fiscal document identifiers / correlativos).
 const CLASE_TILE =
-  "rounded-lg border border-line bg-surface p-5";
-const CLASE_TITULO = "text-sm font-medium text-ink-muted";
-const CLASE_VALOR = "mt-1 text-2xl font-semibold text-ink";
+  "rounded-md border border-line bg-surface-muted p-4";
+const CLASE_TITULO = "text-xs font-semibold text-ink-muted";
+const CLASE_VALOR = "mt-1 text-2xl font-bold text-ink tabular-nums";
 const CLASE_SUB = "mt-1 text-xs text-ink-muted";
 
 // Fluid KPI reflow (owner request 2026-12-12): the tiles flow in ONE grid so
@@ -73,10 +76,14 @@ export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
         <section className={CLASE_TILE} aria-label="Inventario">
           <p className={CLASE_TITULO}>Inventario valorizado</p>
           <p className={CLASE_VALOR}>{formatearMonto(vista.inventario.valor)}</p>
-          <p className={CLASE_SUB}>
-            {formatearCantidad(vista.inventario.unidades)} unidades ·{" "}
-            {formatearEntero(vista.inventario.bajoStock)} bajo stock ·{" "}
-            {formatearEntero(vista.inventario.agotados)} agotados
+          <p className={`${CLASE_SUB} flex flex-wrap gap-x-2`}>
+            <span>{formatearCantidad(vista.inventario.unidades)} unidades</span>
+            <span className="border-l border-line pl-2">
+              {formatearEntero(vista.inventario.bajoStock)} bajo stock
+            </span>
+            <span className="border-l border-line pl-2">
+              {formatearEntero(vista.inventario.agotados)} agotados
+            </span>
           </p>
         </section>
       )}
@@ -123,7 +130,7 @@ export function DashboardKpis({ vista }: { readonly vista: DashboardVista }) {
           href="/reportes"
           className="inline-flex items-center justify-center rounded-lg border border-line px-4 py-2 text-sm font-medium text-ink transition hover:bg-surface-muted"
         >
-          Ir a Reportes →
+          Ir a Reportes
         </Link>
       </div>
     </div>

@@ -46,3 +46,24 @@ describe("dashboard — fluid KPI grid reflow (owner 2026-12-12)", () => {
     expect(FUENTE).toContain("sm:col-span-2 xl:col-span-1 flex items-center");
   });
 });
+
+describe("dashboard — tinta y sello KPI contract (S4, PR #1)", () => {
+  it("renders KPI values in sans tabular numerals (never serif, no document correlativo here)", () => {
+    expect(FUENTE).toMatch(/const CLASE_VALOR = "[^"]*tabular-nums[^"]*"/);
+    expect(FUENTE).not.toContain("font-serif");
+  });
+
+  it("uses a restrained panel hierarchy on the tiles (surface tone + line border)", () => {
+    expect(FUENTE).toMatch(/const CLASE_TILE =\s*"[^"]*border-line[^"]*"/);
+    expect(FUENTE).toMatch(/const CLASE_TILE =\s*"[^"]*bg-surface-(?:muted|raised)[^"]*"/);
+  });
+
+  it("the hub link adds no arrow: it reads 'Ir a Reportes'", () => {
+    expect(FUENTE).not.toMatch(/Ir a Reportes\s*→/);
+    expect(FUENTE).toContain("Ir a Reportes");
+  });
+
+  it("sweeps the middle dot out of the inventory subline (structural spans instead)", () => {
+    expect(FUENTE).not.toContain("·");
+  });
+});
