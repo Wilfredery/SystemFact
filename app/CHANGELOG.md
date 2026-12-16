@@ -1,3 +1,9 @@
+## [0.78.0](https://github.com/Wilfredery/SystemFact/compare/v0.77.0...v0.78.0) (2026-12-15)
+
+### Features
+
+* **ajustes:** pantalla `/ajustes` — tu cuenta (nombre de usuario y rol, tema claro/oscuro por usuario aplicado antes del primer pintado, sin parpadeo) y, para administradores, el color de la empresa con validación de contraste por el dominio puro (par de acento por registro, equivalentes oscuros derivados por el servidor, zonas opcionales, restaurar a los valores predeterminados). Entrada `Ajustes` en el menú para todos los roles; la sección de color solo se renderiza para administradores (rama de servidor). Journey E2E del flujo y entrada en el smoke de producción (odd/tasks/ui-identity-arc.md S2-S3).
+
 ## [0.77.0](https://github.com/Wilfredery/SystemFact/compare/v0.76.0...v0.77.0) (2026-12-15)
 
 ### Features
