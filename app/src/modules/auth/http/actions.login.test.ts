@@ -590,6 +590,32 @@ describe("login — sf-tema cookie seed from PREFERENCIA_USUARIO (PR-C)", () => 
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
+  it("seeds the sf-tema cookie AFTER the successful login audit path and BEFORE redirect", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: "OSCURO",
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(loginWithCredencialesMock).toHaveBeenCalledTimes(1);
+    expect(registrarExitoMock).toHaveBeenCalledTimes(1);
+    expect(setCookieMock).toHaveBeenCalledTimes(1);
+    expect(redirectMock).toHaveBeenCalledTimes(1);
+    const ordenVeredicto = loginWithCredencialesMock.mock.invocationCallOrder[0]!;
+    const ordenAuditoria = registrarExitoMock.mock.invocationCallOrder[0]!;
+    const ordenCookie = setCookieMock.mock.invocationCallOrder[0]!;
+    const ordenRedirect = redirectMock.mock.invocationCallOrder[0]!;
+    // A refactor that moves the seed before the auth verdict / success audit
+    // path, or after the redirect, must fail here.
+    expect(ordenVeredicto).toBeLessThan(ordenAuditoria);
+    expect(ordenAuditoria).toBeLessThan(ordenCookie);
+    expect(ordenCookie).toBeLessThan(ordenRedirect);
+  });
+
   it("a cookie-seed failure logs and still lands the successful login", async () => {
     setCookieMock.mockImplementation(() => {
       throw new Error("cookies unavailable");

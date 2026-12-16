@@ -1184,6 +1184,84 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
       expect(res).toMatchObject({ ok: true, temaPreferido: "CLARO" });
     });
 
+    it("pins app.current_usuario_id INSIDE the same $transaction callback as the audit create and preference read", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+
+      const eventosPorTx = new Map<number, string[]>();
+      let txActual: number | null = null;
+      let siguienteTx = 0;
+      const registrar = (evento: string) => {
+        if (txActual === null) return;
+        const actuales = eventosPorTx.get(txActual) ?? [];
+        actuales.push(evento);
+        eventosPorTx.set(txActual, actuales);
+      };
+
+      prisma.$transaction.mockImplementation(
+        async (fn: (t: TxStub) => Promise<unknown>) => {
+          siguienteTx += 1;
+          const id = siguienteTx;
+          txActual = id;
+          try {
+            return await fn(tx);
+          } finally {
+            txActual = null;
+          }
+        },
+      );
+      tx.$executeRaw.mockImplementation(
+        async (strings: readonly string[], ...values: unknown[]) => {
+          const sentencia = strings.reduce(
+            (acc, chunk, i) =>
+              acc + chunk + (i < values.length ? String(values[i]) : ""),
+            "",
+          );
+          if (sentencia.includes("set_config('app.current_usuario_id'")) {
+            registrar(`pin-usuario:${values[0] === undefined ? "" : String(values[0])}`);
+          }
+          return 0;
+        },
+      );
+      tx.movimientoAuditoria.create.mockImplementation(async () => {
+        registrar("audit");
+        return { id: 1 };
+      });
+      preferenciaUsuarioModel.findUnique.mockImplementation(async () => {
+        registrar("pref");
+        return { tema: "OSCURO" };
+      });
+
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+      expect(res).toMatchObject({ ok: true, temaPreferido: "OSCURO" });
+
+      const txAuditoria = [...eventosPorTx.entries()].filter(([, eventos]) =>
+        eventos.includes("audit"),
+      );
+      expect(txAuditoria).toHaveLength(1);
+      const [idAuditoria, eventosAuditoria] = txAuditoria[0]!;
+      // Placement: audit create, user GUC pin and preference read all live in
+      // the SAME $transaction callback (no extra tx, no pre-tx pin).
+      expect(eventosAuditoria).toContain("pref");
+      expect(eventosAuditoria).toContain("pin-usuario:42");
+      expect(eventosAuditoria.indexOf("pin-usuario:42")).toBeLessThan(
+        eventosAuditoria.indexOf("pref"),
+      );
+      // The user GUC pin appears in that transaction only, nowhere else.
+      expect(
+        [...eventosPorTx.entries()]
+          .filter(([, eventos]) =>
+            eventos.some((evento) => evento.startsWith("pin-usuario:")),
+          )
+          .map(([id]) => id),
+      ).toEqual([idAuditoria]);
+    });
+
     it("returns null when the user has no preference row (no cookie gets seeded)", async () => {
       const supabase = supabaseWithUser({
         id: SUB_A,
