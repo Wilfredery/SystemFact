@@ -56,6 +56,8 @@ async function main() {
   await verifyV2r01IdentityControls();
   await verifyEveryTableHasRls();
   await verifyEmpresaWritePoliciesAreBootstrapOnly();
+  await verifyPreferenciaUsuarioPoliciesAreSelfOnly();
+  await verifyPersonalizacionEmpresaPoliciesAreAdminOnly();
 
   const url = process.env.DATABASE_URL ?? "";
   if (!isTransactionModePooling(url)) {
@@ -385,6 +387,253 @@ async function verifyEmpresaWritePoliciesAreBootstrapOnly(): Promise<void> {
       .filter((p) => esEscritura(p.cmd))
       .map((p) => p.polname)
       .join(", ")})`,
+  );
+}
+
+/**
+ * "PREFERENCIA_USUARIO" (Ajustes S2) must be a SELF-WRITE table: per-user theme
+ * preference. USUARIO writes are admin-only since 20261114120000, so the theme has
+ * its own table and the database is the second wall behind the app-layer check.
+ *
+ * Migration `20261215230000_ajustes_preferencias` creates SELECT/INSERT/UPDATE
+ * policies scoped `TO systemfact_app` whose predicate is exactly the self match
+ * `app.current_usuario_id = "usuarioId"`, and NO DELETE policy (deny by default).
+ * A policy that regrew an admin/bootstrap/empresa branch (or an OR without the
+ * self predicate) would let a session read or write another usuario's preference
+ * while a table-existence check stayed green, so this reads pg_policy directly
+ * and asserts the shape:
+ *   - SELECT, INSERT and UPDATE policies exist, are permissive and apply to the
+ *     runtime role (or PUBLIC);
+ *   - no DELETE (or ALL) policy exists: DELETE is deny-by-default;
+ *   - every predicate is non-empty and compares app.current_usuario_id with
+ *     "usuarioId", with no OR branch and no admin/empresa/bootstrap/login GUC.
+ */
+async function verifyPreferenciaUsuarioPoliciesAreSelfOnly(): Promise<void> {
+  const [rol] = await prisma.$queryRaw<{ oid: number; name: string }[]>`
+    SELECT oid::int AS oid, rolname::text AS name FROM pg_roles WHERE rolname = current_user`;
+  if (rol === undefined) throw new Error("could not resolve current_user oid");
+
+  const policies = await prisma.$queryRaw<EmpresaPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           ARRAY(SELECT r.rolname::text FROM pg_roles r WHERE r.oid = ANY (p.polroles)) AS roles,
+           COALESCE(pg_get_expr(p.polqual, p.polrelid), '') AS qual,
+           COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND c.relname = 'PREFERENCIA_USUARIO'
+    ORDER BY p.polname`;
+
+  if (policies.length === 0) {
+    throw new Error(
+      '"PREFERENCIA_USUARIO" has no RLS policy at all: verify the table exists in the current schema and RLS is configured',
+    );
+  }
+
+  const errores: string[] = [];
+  const aplicaAlRol = (p: EmpresaPolicyRow) =>
+    (p.roles ?? []).length === 0 || (p.roles ?? []).includes(rol.name);
+  const gucAjeno = /app\.(current_es_admin|current_empresa_id|current_sucursal_id|is_bootstrap|is_login_flow)/;
+  const autoMatch = (predicado: string) =>
+    /app\.current_usuario_id/.test(predicado) && /=\s*"?usuarioId"?/.test(predicado);
+
+  if (policies.some((p) => p.cmd === "d" || p.cmd === "*")) {
+    errores.push(
+      'DELETE must be denied by default on "PREFERENCIA_USUARIO" but found: ' +
+        policies
+          .filter((p) => p.cmd === "d" || p.cmd === "*")
+          .map((p) => `${p.polname} (cmd ${p.cmd})`)
+          .join(", "),
+    );
+  }
+
+  const clausulas: Array<{ cmd: string; etiqueta: string; campo: "qual" | "with_check" }> = [
+    { cmd: "r", etiqueta: "SELECT", campo: "qual" },
+    { cmd: "a", etiqueta: "INSERT", campo: "with_check" },
+    { cmd: "w", etiqueta: "UPDATE USING", campo: "qual" },
+    { cmd: "w", etiqueta: "UPDATE WITH CHECK", campo: "with_check" },
+  ];
+
+  for (const { cmd, etiqueta, campo } of clausulas) {
+    const candidatas = policies.filter((p) => p.cmd === cmd && p.polpermissive && aplicaAlRol(p));
+    if (candidatas.length === 0) {
+      errores.push(`"PREFERENCIA_USUARIO" has no permissive ${etiqueta} policy for the runtime role`);
+      continue;
+    }
+    for (const p of candidatas) {
+      const nombre = `policy "${p.polname}" (cmd ${p.cmd})`;
+      const valor = p[campo];
+      if (valor === "") {
+        errores.push(`${nombre} is missing its ${campo === "qual" ? "USING" : "WITH CHECK"} predicate`);
+        continue;
+      }
+      if (!autoMatch(valor)) {
+        errores.push(
+          `${nombre} ${campo} does not compare app.current_usuario_id with "usuarioId" (${valor}): ` +
+            "a session must only read/write its own preference row",
+        );
+      }
+      if (gucAjeno.test(valor)) {
+        errores.push(`${nombre} ${campo} references a GUC other than app.current_usuario_id (${valor})`);
+      }
+      if (/\bOR\b/i.test(valor)) {
+        errores.push(`${nombre} ${campo} has an OR branch; self-write must be a single self-match predicate (${valor})`);
+      }
+    }
+  }
+
+  for (const p of policies) {
+    if (!p.polpermissive) {
+      errores.push(`policy "${p.polname}" is RESTRICTIVE; PREFERENCIA_USUARIO uses permissive self-write policies`);
+    }
+    if (!aplicaAlRol(p)) {
+      errores.push(`policy "${p.polname}" does not apply to "${rol.name}" or PUBLIC`);
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `PREFERENCIA_USUARIO policy shape is unsafe — ${errores.join(" | ")}. ` +
+        "The table must allow only the session's own row via app.current_usuario_id = usuarioId " +
+        "(SELECT/INSERT/UPDATE, no admin/empresa/bootstrap branch) and no DELETE.",
+    );
+  }
+
+  console.log(
+    `OK: PREFERENCIA_USUARIO policies are self-write only (${policies.map((p) => p.polname).join(", ")})`,
+  );
+}
+
+/**
+ * "PERSONALIZACION_EMPRESA" (Ajustes S3) must be tenant-readable and
+ * ADMIN-ONLY writable. EMPRESA writes are bootstrap-only since
+ * 20261215120000, so the per-empresa color lives in its own table.
+ *
+ * Migration `20261215230000_ajustes_preferencias` creates SELECT/INSERT/UPDATE
+ * policies scoped `TO systemfact_app`, with NO DELETE policy and no bootstrap
+ * escape. Every write predicate must require BOTH app.current_es_admin = 'true'
+ * AND the session empresa match; a policy that dropped either condition (or added
+ * an OR branch) would let a non-admin tenant session or another company write
+ * the row while the table-existence check stayed green.
+ */
+async function verifyPersonalizacionEmpresaPoliciesAreAdminOnly(): Promise<void> {
+  const [rol] = await prisma.$queryRaw<{ oid: number; name: string }[]>`
+    SELECT oid::int AS oid, rolname::text AS name FROM pg_roles WHERE rolname = current_user`;
+  if (rol === undefined) throw new Error("could not resolve current_user oid");
+
+  const policies = await prisma.$queryRaw<EmpresaPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           ARRAY(SELECT r.rolname::text FROM pg_roles r WHERE r.oid = ANY (p.polroles)) AS roles,
+           COALESCE(pg_get_expr(p.polqual, p.polrelid), '') AS qual,
+           COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND c.relname = 'PERSONALIZACION_EMPRESA'
+    ORDER BY p.polname`;
+
+  if (policies.length === 0) {
+    throw new Error(
+      '"PERSONALIZACION_EMPRESA" has no RLS policy at all: verify the table exists in the current schema and RLS is configured',
+    );
+  }
+
+  const errores: string[] = [];
+  const aplicaAlRol = (p: EmpresaPolicyRow) =>
+    (p.roles ?? []).length === 0 || (p.roles ?? []).includes(rol.name);
+  const gucAjenoAEscritura = /app\.(current_usuario_id|current_sucursal_id|is_bootstrap|is_login_flow)/;
+  const requiereAdminYEmpresa = (predicado: string) =>
+    /app\.current_es_admin/.test(predicado) &&
+    /=\s*'true'/.test(predicado) &&
+    /app\.current_empresa_id/.test(predicado) &&
+    /=\s*"?empresaId"?/.test(predicado);
+
+  if (policies.some((p) => p.cmd === "d" || p.cmd === "*")) {
+    errores.push(
+      'DELETE must be denied by default on "PERSONALIZACION_EMPRESA" but found: ' +
+        policies
+          .filter((p) => p.cmd === "d" || p.cmd === "*")
+          .map((p) => `${p.polname} (cmd ${p.cmd})`)
+          .join(", "),
+    );
+  }
+
+  const clausulas: Array<{ cmd: string; etiqueta: string; campo: "qual" | "with_check" }> = [
+    { cmd: "w", etiqueta: "UPDATE USING", campo: "qual" },
+    { cmd: "a", etiqueta: "INSERT WITH CHECK", campo: "with_check" },
+    { cmd: "w", etiqueta: "UPDATE WITH CHECK", campo: "with_check" },
+  ];
+
+  for (const { cmd, etiqueta, campo } of clausulas) {
+    const candidatas = policies.filter((p) => p.cmd === cmd && p.polpermissive && aplicaAlRol(p));
+    if (candidatas.length === 0) {
+      errores.push(`"PERSONALIZACION_EMPRESA" has no permissive ${etiqueta} policy for the runtime role`);
+      continue;
+    }
+    for (const p of candidatas) {
+      const nombre = `policy "${p.polname}" (cmd ${p.cmd})`;
+      const valor = p[campo];
+      if (valor === "") {
+        errores.push(`${nombre} is missing its ${campo === "qual" ? "USING" : "WITH CHECK"} predicate`);
+        continue;
+      }
+      if (!requiereAdminYEmpresa(valor)) {
+        errores.push(
+          `${nombre} ${campo} must require app.current_es_admin = 'true' AND current_empresa_id = "empresaId" (${valor}): ` +
+            "only an admin of the row's own empresa may write it",
+        );
+      }
+      if (gucAjenoAEscritura.test(valor)) {
+        errores.push(`${nombre} ${campo} references a GUC outside the admin/empresa contract (${valor})`);
+      }
+      if (/\bOR\b/i.test(valor)) {
+        errores.push(`${nombre} ${campo} has an OR branch; writes must be admin AND own-empresa only (${valor})`);
+      }
+    }
+  }
+
+  const select = policies.filter((p) => p.cmd === "r" && p.polpermissive && aplicaAlRol(p));
+  if (select.length === 0) {
+    errores.push('"PERSONALIZACION_EMPRESA" has no permissive SELECT policy for the runtime role (tenant reads broken)');
+  }
+  for (const p of select) {
+    if (
+      !/app\.current_empresa_id/.test(p.qual) ||
+      !/=\s*"?empresaId"?/.test(p.qual)
+    ) {
+      errores.push(`SELECT policy "${p.polname}" lost the own-empresa read match (${p.qual})`);
+    }
+    if (/app\.(current_es_admin|is_bootstrap)/.test(p.qual)) {
+      errores.push(`SELECT policy "${p.polname}" must stay tenant-readable without admin/bootstrap conditions`);
+    }
+  }
+
+  for (const p of policies) {
+    if (!p.polpermissive) {
+      errores.push(`policy "${p.polname}" is RESTRICTIVE; PERSONALIZACION_EMPRESA uses permissive policies`);
+    }
+    if (!aplicaAlRol(p)) {
+      errores.push(`policy "${p.polname}" does not apply to "${rol.name}" or PUBLIC`);
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `PERSONALIZACION_EMPRESA policy shape is unsafe — ${errores.join(" | ")}. ` +
+        "SELECT must be scoped to the session empresa, INSERT/UPDATE must require " +
+        "app.current_es_admin = 'true' AND current_empresa_id = empresaId (no OR/bootstrap branch), " +
+        "and no policy may grant DELETE.",
+    );
+  }
+
+  console.log(
+    `OK: PERSONALIZACION_EMPRESA policies are tenant-read/admin-write only (${policies.map((p) => p.polname).join(", ")})`,
   );
 }
 

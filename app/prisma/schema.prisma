@@ -197,6 +197,7 @@ model Empresa {
 
   sucursales             Sucursal[]
   usuarios               Usuario[]
+  personalizacionEmpresa PersonalizacionEmpresa?
   clientes               Cliente[]
   proveedores            Proveedor[]
   categorias             Categoria[]
@@ -272,6 +273,7 @@ model Usuario {
   sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
 
   roles                      UsuarioRol[]
+  preferenciaUsuario         PreferenciaUsuario?
   ventasRegistradas          Venta[]                @relation("VentaRegistrada")
   ventasDescuentoAutorizado  Venta[]                @relation("VentaDescuentoAutorizado")
   detallesVentaDescuentoAuth DetalleVenta[]         @relation("DetalleVentaDescuentoAutorizado")
@@ -957,4 +959,41 @@ model EventoPaddle {
   empresa Empresa? @relation(fields: [empresaId], references: [id], onDelete: Restrict)
 
   @@map("EVENTO_PADDLE")
+}
+
+// PREFERENCIA_USUARIO — per-user theme preference (Ajustes pilot S2,
+// 20261215230000_ajustes_preferencias). Own table because USUARIO writes are
+// admin-only under RLS; the RLS policy allows a session to read/write only its
+// own row via app.current_usuario_id. The CHECK on `tema` and the policies live
+// in the migration (Prisma does not diff them).
+model PreferenciaUsuario {
+  usuarioId     Int      @id
+  tema          String   @default("CLARO") // 'CLARO' | 'OSCURO' (CHECK in migration)
+  actualizadoEn DateTime @default(now()) @db.Timestamptz(6)
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@map("PREFERENCIA_USUARIO")
+}
+
+// PERSONALIZACION_EMPRESA — per-empresa brand color + optional zone overrides
+// (Ajustes pilot S3, 20261215230000_ajustes_preferencias). Own table because
+// EMPRESA writes are bootstrap-only under RLS; INSERT/UPDATE require
+// app.current_es_admin = 'true' and the session empresa match, tenants read
+// their own row, and no DELETE policy exists. Hex values are validated and
+// canonicalized in the pure domain module before they reach this table.
+model PersonalizacionEmpresa {
+  empresaId           Int     @id
+  accentHex           String
+  accentFgHex         String
+  accentOscuroHex     String?
+  zonaHeaderHex       String?
+  zonaBodyHex         String?
+  zonaHeaderHexOscuro String?
+  zonaBodyHexOscuro   String?
+  version             Int     @default(1) // optimistic locking
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+
+  @@map("PERSONALIZACION_EMPRESA")
 }
