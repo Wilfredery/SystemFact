@@ -20,7 +20,7 @@ import {
   watchCspViolations,
   type CspViolation,
 } from "../e2e-prod/csp-violations";
-import { empresaEsLaEsperada, leerEntornoDemo } from "./demo-env";
+import { leerEntornoDemo } from "./demo-env";
 
 const violationsByPage = new WeakMap<Page, CspViolation[]>();
 
