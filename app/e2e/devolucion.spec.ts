@@ -92,7 +92,7 @@ async function crearVentaConfirmada(page: Page): Promise<{ ventaId: number; ncf:
   // CONFIRMADA row of /venta, so go back and re-expand the draft list (S6).
   await page.goto("/venta");
   await page.getByRole("heading", { name: "Punto de venta" }).waitFor();
-  await page.getByRole("button", { name: /My drafts/ }).click();
+  await page.getByRole("button", { name: /Mis borradores/ }).click();
   await page.getByTestId(`venta-fila-${ventaId}`).waitFor();
   return { ventaId, ncf };
 }

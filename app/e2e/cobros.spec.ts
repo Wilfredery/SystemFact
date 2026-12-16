@@ -75,7 +75,7 @@ async function crearVentaCreditoPendiente(
   }
   await page.goto("/venta");
   await page.getByRole("heading", { name: "Punto de venta" }).waitFor();
-  await page.getByRole("combobox", { name: "Client selection" }).selectOption({
+  await page.getByRole("combobox", { name: "Selección de cliente" }).selectOption({
     label: CLIENTE_CREDITO_DEMO_NOMBRE,
   });
   await buscarYAgregar(page, E2E_PRODUCT);

@@ -52,20 +52,20 @@ export interface SuperficieRechazoCredito {
 
 const SUPERFICIES: Record<string, SuperficieRechazoCredito> = {
   [RECHAZO_CODIGO_CLIENTE_EN_MORA]: {
-    titulo: "Client has overdue invoices",
+    titulo: "Cliente con facturas vencidas",
     texto:
-      "Sales on credit are blocked while the client keeps invoices past their due term.",
+      "Las ventas a crédito se bloquean mientras el cliente mantenga facturas vencidas.",
     variante: "deuda-vencida",
   },
   [RECHAZO_CODIGO_LIMITE_EXCEDIDO]: {
-    titulo: "Credit limit exceeded",
-    texto: "This sale would exceed the client's authorized credit limit.",
+    titulo: "Límite de crédito excedido",
+    texto: "Esta venta excedería el límite de crédito autorizado del cliente.",
     variante: "limite-excedido",
   },
   [RECHAZO_CODIGO_CREDITO_NO_HABILITADO]: {
-    titulo: "Credit not enabled for this client",
+    titulo: "Crédito no habilitado para este cliente",
     texto:
-      "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated.",
+      "Vende al contado: selecciona un cliente sin crédito o mantén Consumidor Final, que no tiene bloqueo.",
     variante: "credito-no-habilitado",
   },
   // Audit PR-3 (S2b): the ONE neutral surface a caller outside ROLES_COBROS gets
@@ -73,9 +73,9 @@ const SUPERFICIES: Record<string, SuperficieRechazoCredito> = {
   // and carries no figure — the server already collapsed every reason into this
   // single venta-owned code, so the UI has no role branch at all.
   [CREDITO_RECHAZADO]: {
-    titulo: "Credit sale not authorized",
+    titulo: "Venta a crédito no autorizada",
     texto:
-      "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale.",
+      "Tu usuario no puede confirmar ventas a crédito. Solicita a un administrador que confirme esta venta.",
     variante: "credito-restringido",
   },
 } as const;

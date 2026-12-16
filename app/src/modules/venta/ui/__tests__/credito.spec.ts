@@ -42,17 +42,17 @@ describe("superficieRechazoCredito — vendored code pin", () => {
   it("maps every cataloged code to a distinct surface with fixed copy", () => {
     const mora = superficieRechazoCredito(RECHAZO_CODIGO_CLIENTE_EN_MORA);
     expect(mora).not.toBeNull();
-    expect(mora!.titulo).toBe("Client has overdue invoices");
+    expect(mora!.titulo).toBe("Cliente con facturas vencidas");
     expect(mora!.texto).toBe(
-      "Sales on credit are blocked while the client keeps invoices past their due term.",
+      "Las ventas a crédito se bloquean mientras el cliente mantenga facturas vencidas.",
     );
     expect(mora!.variante).toBe("deuda-vencida");
 
     const limite = superficieRechazoCredito(RECHAZO_CODIGO_LIMITE_EXCEDIDO);
     expect(limite).not.toBeNull();
-    expect(limite!.titulo).toBe("Credit limit exceeded");
+    expect(limite!.titulo).toBe("Límite de crédito excedido");
     expect(limite!.texto).toBe(
-      "This sale would exceed the client's authorized credit limit.",
+      "Esta venta excedería el límite de crédito autorizado del cliente.",
     );
     expect(limite!.variante).toBe("limite-excedido");
 
@@ -60,9 +60,9 @@ describe("superficieRechazoCredito — vendored code pin", () => {
       RECHAZO_CODIGO_CREDITO_NO_HABILITADO,
     );
     expect(noHabilitado).not.toBeNull();
-    expect(noHabilitado!.titulo).toBe("Credit not enabled for this client");
+    expect(noHabilitado!.titulo).toBe("Crédito no habilitado para este cliente");
     expect(noHabilitado!.texto).toBe(
-      "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated.",
+      "Vende al contado: selecciona un cliente sin crédito o mantén Consumidor Final, que no tiene bloqueo.",
     );
     expect(noHabilitado!.variante).toBe("credito-no-habilitado");
   });
@@ -79,9 +79,9 @@ describe("superficieRechazoCredito — restricted-role neutral surface (S2b)", (
     const restringido = superficieRechazoCredito(CREDITO_RECHAZADO);
     expect(restringido).not.toBeNull();
     expect(restringido!.variante).toBe("credito-restringido");
-    expect(restringido!.titulo).toBe("Credit sale not authorized");
+    expect(restringido!.titulo).toBe("Venta a crédito no autorizada");
     expect(restringido!.texto).toBe(
-      "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale.",
+      "Tu usuario no puede confirmar ventas a crédito. Solicita a un administrador que confirme esta venta.",
     );
     // Neutral copy: no figure, no reason (limit / mora / term) in the surface.
     expect(restringido!.texto).not.toMatch(/limit|overdue|mora|plazo|días|days/i);

@@ -79,13 +79,13 @@ function exitoCrear(id: number, warnings?: readonly { code: "STOCK_INSUFICIENTE"
 
 /** Board 02 (S6): the drafts list is collapsed by default; expand it for tests that touch draft rows. */
 async function expandirBorradores(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: /My drafts/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Mis borradores/ }));
 }
 
 async function buscarYAgregar(): Promise<void> {
-  fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "arroz" } });
-  fireEvent.click(screen.getByRole("button", { name: "Search" }));
-  const add = await screen.findByRole("button", { name: "Add" });
+  fireEvent.change(screen.getByLabelText("Buscar productos"), { target: { value: "arroz" } });
+  fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  const add = await screen.findByRole("button", { name: "Agregar" });
   fireEvent.click(add);
 }
 
@@ -140,15 +140,15 @@ describe("PosScreen (R-V14)", () => {
 
   it("the cart+totals zone spans the middle column and keeps the save row inside it", async () => {
     const { container } = await renderPos(false);
-    const guardar = screen.getByRole("button", { name: "Save draft" });
+    const guardar = screen.getByRole("button", { name: "Guardar borrador" });
     const zonaCarrito = guardar.closest('div[class*="lg:col-start-2"]');
     expect(zonaCarrito).not.toBeNull();
     expect(zonaCarrito?.className).toContain("2xl:col-start-2");
   });
 
-  it("disables 'Save draft' while the cart is empty and enables it after adding", async () => {
+  it("disables 'Guardar borrador' while the cart is empty and enables it after adding", async () => {
     await renderPos(false);
-    const guardar = screen.getByRole("button", { name: "Save draft" });
+    const guardar = screen.getByRole("button", { name: "Guardar borrador" });
     expect(guardar).toBeDisabled();
     await buscarYAgregar();
     await waitFor(() => expect(guardar).toBeEnabled());
@@ -169,7 +169,7 @@ describe("PosScreen (R-V14)", () => {
     expect(screen.getAllByText("RD$ 0.00").length).toBeGreaterThanOrEqual(2);
 
     // bump quantity: 10.00 × 2 → base 20.00, ITBIS 3.60, total 23.60
-    fireEvent.change(screen.getByLabelText("Quantity for Arroz"), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Cantidad de Arroz"), { target: { value: "2" } });
     await waitFor(() => expect(screen.getByText("RD$ 23.60")).toBeInTheDocument());
     // Cart-line ITBIS cell AND Totales footer both render "RD$ 3.60".
     expect((await screen.findAllByText("RD$ 3.60")).length).toBeGreaterThanOrEqual(2);
@@ -178,8 +178,8 @@ describe("PosScreen (R-V14)", () => {
   it("removes a line and falls back to zero totals", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    fireEvent.click(screen.getByRole("button", { name: "Remove Arroz" }));
-    expect(screen.getByText("No products yet. Search and add a product.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar Arroz" }));
+    expect(screen.getByText("Aún no hay productos. Busca y agrega uno.")).toBeInTheDocument();
     expect(screen.getAllByText("RD$ 0.00").length).toBeGreaterThan(2);
   });
 
@@ -188,15 +188,15 @@ describe("PosScreen (R-V14)", () => {
     await renderPos(false);
 
     // CF is the default option AND the empty select value (no magic id).
-    expect(screen.getByLabelText("Client selection")).toHaveValue("");
-    // Anchor on the select itself: the indicator badge copy ("Cash (Consumidor
-    // Final)") legitimately shares the CF text now that the strip exists.
+    expect(screen.getByLabelText("Selección de cliente")).toHaveValue("");
+    // Anchor on the select itself: the indicator badge copy ("Contado
+    // (Consumidor Final)") legitimately shares the CF text now that the strip exists.
     expect(
-      within(screen.getByLabelText("Client selection")).getByText(/Consumidor Final/),
+      within(screen.getByLabelText("Selección de cliente")).getByText(/Consumidor Final/),
     ).toBeInTheDocument();
 
     await buscarYAgregar();
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     await waitFor(() => expect(mockCrear).toHaveBeenCalledTimes(1));
 
     const payload = mockCrear.mock.calls[0][0] as {
@@ -217,11 +217,11 @@ describe("PosScreen (R-V14)", () => {
 
   it("hides the discount panel for non-admins and shows it for the Administrador role", async () => {
     const { unmount } = await renderPos(false);
-    expect(screen.queryByLabelText("Discount type")).toBeNull();
+    expect(screen.queryByLabelText("Tipo de descuento")).toBeNull();
     unmount();
 
     await renderPos(true);
-    expect(screen.getByLabelText("Discount type")).toBeInTheDocument();
+    expect(screen.getByLabelText("Tipo de descuento")).toBeInTheDocument();
   });
 
   it("renders the stock-warning banner from the save payload warnings", async () => {
@@ -232,16 +232,16 @@ describe("PosScreen (R-V14)", () => {
     );
     await renderPos(false);
     await buscarYAgregar();
-    fireEvent.change(screen.getByLabelText("Quantity for Arroz"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.change(screen.getByLabelText("Cantidad de Arroz"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
 
     const banner = await screen.findByRole("alert");
-    expect(banner.textContent).toContain("Insufficient stock");
+    expect(banner.textContent).toContain("Stock insuficiente");
     expect(banner.textContent).toContain("Arroz");
-    expect(banner.textContent).toContain("requested 2.000");
-    expect(banner.textContent).toContain("available 1.000");
+    expect(banner.textContent).toContain("solicitado 2.000");
+    expect(banner.textContent).toContain("disponible 1.000");
     // R-V9: the save SUCCEEDS — the warning never blocks the draft.
-    expect(screen.getByText(/Draft #12 saved/)).toBeInTheDocument();
+    expect(screen.getByText(/Borrador #12 guardado/)).toBeInTheDocument();
   });
 
   it("disables in-place edit for a discounted draft (ADR-018: the percentage is not recoverable)", async () => {
@@ -268,10 +268,10 @@ describe("PosScreen (R-V14)", () => {
     });
     render(<PosScreen esAdmin />);
     await expandirBorradores();
-    const edit = await screen.findByRole("button", { name: "Edit draft 9" });
+    const edit = await screen.findByRole("button", { name: "Editar borrador 9" });
     // Discounted drafts are view/cancel only; cancel stays available.
     expect(edit).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Cancel draft 9" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Cancelar borrador 9" })).toBeEnabled();
   });
 
   it("renders the confirm control for drafts but NO payment control, and wires 'my drafts' cancel", async () => {
@@ -302,10 +302,10 @@ describe("PosScreen (R-V14)", () => {
 
     // R-V14 (5c slice): the confirm affordance now EXISTS for BORRADOR rows,
     // while the payment boundary (Fase 6) still must hold.
-    expect(await screen.findByRole("button", { name: "Confirm draft 3" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Confirmar borrador 3" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cobrar|payment/i })).toBeNull();
 
-    const cancel = await screen.findByRole("button", { name: "Cancel draft 3" });
+    const cancel = await screen.findByRole("button", { name: "Cancelar borrador 3" });
     fireEvent.click(cancel);
     await waitFor(() => expect(mockCancelar).toHaveBeenCalledWith({ id: 3 }));
     // Flush the post-cancel list refresh so its state update stays inside act().
@@ -358,7 +358,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
       data: { items: [CLIENTE_CREDITO], total: 1, page: 1 },
     });
     await renderPos(false);
-    fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "5" } });
+    fireEvent.change(screen.getByLabelText("Selección de cliente"), { target: { value: "5" } });
 
     expect(screen.getByText("CREDITO")).toBeInTheDocument();
     expect(screen.getByText("Límite: RD$ 20,000.00")).toBeInTheDocument();
@@ -371,7 +371,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
       data: { items: [CLIENTE_SIN_TERMINOS], total: 1, page: 1 },
     });
     await renderPos(false);
-    fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "7" } });
+    fireEvent.change(screen.getByLabelText("Selección de cliente"), { target: { value: "7" } });
 
     // The CREDITO badge always renders for a derived-credit client; the terms
     // are simply absent — no "Limite: undefined", no "Plazo: null".
@@ -381,6 +381,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
     // Neutral fallback: the bare word, never the false "Crédito · 0 días".
     expect(screen.getByText("Crédito")).toBeInTheDocument();
     expect(screen.queryByText(/Crédito ·/)).toBeNull();
+    expect(screen.queryByText("·")).toBeNull();
   });
 
   it("derives the indicator: CF default, crédito for a CREDITO client, cash for MINORISTA", async () => {
@@ -396,13 +397,16 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
       },
     });
     await renderPos(false);
-    expect(screen.getByText("Cash (Consumidor Final)")).toBeInTheDocument();
+    expect(screen.getByText("Contado (Consumidor Final)")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "5" } });
-    expect(screen.getByText("Crédito · 15 días")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Selección de cliente"), { target: { value: "5" } });
+    // Middle-dot strings are swept: the mode and the term render as separate elements.
+    expect(screen.getByText("Crédito")).toBeInTheDocument();
+    expect(screen.getByText("15 días")).toBeInTheDocument();
+    expect(screen.queryByText(/·/)).toBeNull();
 
-    fireEvent.change(screen.getByLabelText("Client selection"), { target: { value: "6" } });
-    expect(screen.getByText("Cash")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Selección de cliente"), { target: { value: "6" } });
+    expect(screen.getByText("Contado")).toBeInTheDocument();
   });
 
   it("renders NO contado/crédito toggle control anywhere", async () => {
@@ -454,9 +458,9 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
         ncfWarning: null,
       },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
 
-    const strip = await screen.findByText(/Due date:/);
+    const strip = await screen.findByText(/Vencimiento:/);
     expect(strip.textContent).toContain("2026-03-16");
   });
 });
@@ -477,15 +481,15 @@ describe("PosScreen per-line discount (R-V21)", () => {
   it("renders NO per-line discount input for a non-admin session", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    expect(screen.queryByLabelText("Discount type for Arroz")).toBeNull();
-    expect(screen.queryByLabelText("Discount value for Arroz")).toBeNull();
+    expect(screen.queryByLabelText("Tipo de descuento de Arroz")).toBeNull();
+    expect(screen.queryByLabelText("Valor del descuento de Arroz")).toBeNull();
   });
 
   it("renders the per-line discount select+input for an admin session", async () => {
     await renderPos(true);
     await buscarYAgregar();
-    const tipo = screen.getByLabelText("Discount type for Arroz");
-    const valor = screen.getByLabelText("Discount value for Arroz");
+    const tipo = screen.getByLabelText("Tipo de descuento de Arroz");
+    const valor = screen.getByLabelText("Valor del descuento de Arroz");
     expect(tipo).toHaveValue("PORCENTAJE"); // zero-shape default
     expect(valor).toHaveValue("0.00");
     // Editing routes into the pure model.
@@ -499,8 +503,8 @@ describe("PosScreen per-line discount (R-V21)", () => {
   it("sends the per-line descuento in the guardar payload (zero shape for a fresh line)", async () => {
     await renderPos(true);
     await buscarYAgregar();
-    fireEvent.change(screen.getByLabelText("Discount value for Arroz"), { target: { value: "2.00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.change(screen.getByLabelText("Valor del descuento de Arroz"), { target: { value: "2.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     await waitFor(() => expect(mockCrear).toHaveBeenCalledTimes(1));
     const payload = mockCrear.mock.calls[0][0] as {
       lineas: { productoId: number; descuento: { descuentoTipo: string; descuentoValor: string } }[];
@@ -510,7 +514,7 @@ describe("PosScreen per-line discount (R-V21)", () => {
     ]);
     // A fresh untouched line keeps the zero shape (zero-discount scenario).
     await buscarYAgregar();
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     await waitFor(() => expect(mockCrear).toHaveBeenCalledTimes(2));
     const payload2 = mockCrear.mock.calls[1][0] as typeof payload;
     expect(payload2.lineas[0].descuento).toEqual({ descuentoTipo: "PORCENTAJE", descuentoValor: "0.00" });
@@ -523,7 +527,7 @@ describe("PosScreen per-line discount (R-V21)", () => {
     });
     await renderPos(true);
     await buscarYAgregar();
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("[DESCUENTO_EXCEDE_MAXIMO]");
     expect(status.textContent).toContain("excede el máximo autorizado");
@@ -547,31 +551,31 @@ describe("PosScreen vuelto panel (R-V22)", () => {
     await renderPos(false);
     // Build a 70.76 total: 4 lines at qty 2, price 8.845 → directo: edit one line.
     await buscarYAgregar();
-    fireEvent.change(screen.getByLabelText("Unit price for Arroz"), { target: { value: "35.38" } });
+    fireEvent.change(screen.getByLabelText("Precio unitario de Arroz"), { target: { value: "35.38" } });
     // total = 35.38 × 1 × 1.18 = 41.7484 → round 41.75; use received 100.00 → vuelto 58.25
-    const recibido = screen.getByLabelText("Money received");
+    const recibido = screen.getByLabelText("Monto recibido");
     fireEvent.change(recibido, { target: { value: "100.00" } });
     expect(screen.getByText(/Vuelto/)).toBeInTheDocument();
-    expect(screen.getByText("Reference only")).toBeInTheDocument();
-    expect(screen.getByText("The sale records the full invoice total. Not a payment.")).toBeInTheDocument();
+    expect(screen.getByText("Solo referencia")).toBeInTheDocument();
+    expect(screen.getByText("La venta registra el total completo de la factura. No es un pago.")).toBeInTheDocument();
   });
 
   it("renders Falta with the shortfall reference copy when received < total", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    const recibido = screen.getByLabelText("Money received");
+    const recibido = screen.getByLabelText("Monto recibido");
     fireEvent.change(recibido, { target: { value: "5.00" } });
     expect(screen.getByText(/Falta/)).toBeInTheDocument();
-    expect(screen.getByText("Reference only")).toBeInTheDocument();
+    expect(screen.getByText("Solo referencia")).toBeInTheDocument();
     expect(
-      screen.getByText("Shortfall shown as a reference; the confirmed sale always records the full total."),
+      screen.getByText("El faltante se muestra como referencia; la venta confirmada siempre registra el total completo."),
     ).toBeInTheDocument();
   });
 
   it("leaves the panel inert on SIN_DATOS (garbage input)", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    const recibido = screen.getByLabelText("Money received");
+    const recibido = screen.getByLabelText("Monto recibido");
     fireEvent.change(recibido, { target: { value: "abc" } });
     expect(screen.queryByText(/Vuelto/)).toBeNull();
     expect(screen.queryByText(/Falta/)).toBeNull();
@@ -580,8 +584,8 @@ describe("PosScreen vuelto panel (R-V22)", () => {
   it("sends NO dineroRecibido/vuelto field in the guardar payload", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    fireEvent.change(screen.getByLabelText("Money received"), { target: { value: "100.00" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    fireEvent.change(screen.getByLabelText("Monto recibido"), { target: { value: "100.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar borrador" }));
     await waitFor(() => expect(mockCrear).toHaveBeenCalledTimes(1));
     const payload = JSON.stringify(mockCrear.mock.calls[0][0]);
     expect(payload).not.toContain("dineroRecibido");
@@ -620,7 +624,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
     await renderPos(false);
     await buscarYAgregar();
     // Target: focus the quantity input (onFocus retargets the keypad).
-    const cantidad = screen.getByLabelText("Quantity for Arroz");
+    const cantidad = screen.getByLabelText("Cantidad de Arroz");
     const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
     fireEvent.focus(cantidad);
     // Start from the CLR-cleared state; composing "1" → "12" appends.
@@ -634,7 +638,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
   it("BSP removes the last typed char and CLR clears the target", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    const cantidad = screen.getByLabelText("Quantity for Arroz");
+    const cantidad = screen.getByLabelText("Cantidad de Arroz");
     const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
     fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
     fireEvent.click(grupo.getByRole("button", { name: "2" }));
@@ -649,7 +653,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
   it("focus on the vuelto input retargets the keypad and its keys feed the Totales slot", async () => {
     await renderPos(false);
     await buscarYAgregar();
-    const recibido = screen.getByLabelText("Money received");
+    const recibido = screen.getByLabelText("Monto recibido");
     fireEvent.focus(recibido);
     const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
     fireEvent.click(grupo.getByRole("button", { name: "1" }));
@@ -669,17 +673,17 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       async (monto) => {
         await renderPos(false);
         await buscarYAgregar();
-        const recibido = screen.getByLabelText("Money received");
-        fireEvent.click(screen.getByRole("button", { name: `Quick amount ${monto}` }));
+        const recibido = screen.getByLabelText("Monto recibido");
+        fireEvent.click(screen.getByRole("button", { name: `Monto rápido ${monto}` }));
         await waitFor(() => expect(recibido).toHaveValue(String(monto)));
       },
     );
 
-    it("Exact sets the slot to the current total", async () => {
+    it("Exacto sets the slot to the current total", async () => {
       await renderPos(false);
       await buscarYAgregar();
-      const recibido = screen.getByLabelText("Money received");
-      fireEvent.click(screen.getByRole("button", { name: "Quick amount exact total" }));
+      const recibido = screen.getByLabelText("Monto recibido");
+      fireEvent.click(screen.getByRole("button", { name: "Monto rápido exacto" }));
       // One added unit (1 × 10.00 + ITBIS 1.80) — the 23.60 case above is qty=2.
       await waitFor(() => expect(recibido).toHaveValue("11.80"));
     });
@@ -697,13 +701,13 @@ describe("PosScreen numeric keypad (R-V23)", () => {
     it("names the targeted quantity and mirrors its live value", async () => {
       await renderPos(false);
       await buscarYAgregar();
-      fireEvent.focus(screen.getByLabelText("Quantity for Arroz"));
+      fireEvent.focus(screen.getByLabelText("Cantidad de Arroz"));
       const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
       fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
       fireEvent.click(grupo.getByRole("button", { name: "2" }));
       const display = screen.getByTestId("pos-keypad-display");
       await waitFor(() =>
-        expect(within(display).getByText("Quantity — Arroz")).toBeInTheDocument(),
+        expect(within(display).getByText("Cantidad — Arroz")).toBeInTheDocument(),
       );
       await waitFor(() =>
         expect(within(display).getByText("2")).toBeInTheDocument(),
@@ -713,12 +717,12 @@ describe("PosScreen numeric keypad (R-V23)", () => {
     it("mirrors the money-received target as keys are pressed", async () => {
       await renderPos(false);
       await buscarYAgregar();
-      fireEvent.focus(screen.getByLabelText("Money received"));
+      fireEvent.focus(screen.getByLabelText("Monto recibido"));
       const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
       fireEvent.click(grupo.getByRole("button", { name: "1" }));
       const display = screen.getByTestId("pos-keypad-display");
       await waitFor(() =>
-        expect(within(display).getByText("Money received")).toBeInTheDocument(),
+        expect(within(display).getByText("Monto recibido")).toBeInTheDocument(),
       );
       await waitFor(() =>
         expect(within(display).getByText("1")).toBeInTheDocument(),
@@ -728,14 +732,14 @@ describe("PosScreen numeric keypad (R-V23)", () => {
     it("shows the explicit no-target state while the cart is empty", async () => {
       await renderPos(false);
       expect(screen.getByTestId("pos-keypad-display")).toHaveTextContent(
-        "no target",
+        "no tiene destino",
       );
     });
   });
 
   // Board 02 (S6): the drafts list renders COLLAPSED by default so the POS
   // screen matches the wireframe's clean state; a disclosure toggle expands it.
-  describe("My drafts collapsed by default (S6)", () => {
+  describe("Mis borradores collapsed by default (S6)", () => {
     it("hides draft rows until the toggle is expanded", async () => {
       mockListar.mockResolvedValue({
         ok: true as const,
@@ -760,7 +764,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       });
       await renderPos(false);
       expect(screen.queryByTestId("venta-fila-3")).toBeNull();
-      const toggle = screen.getByRole("button", { name: /My drafts/ });
+      const toggle = screen.getByRole("button", { name: /Mis borradores/ });
       expect(toggle).toHaveAttribute("aria-expanded", "false");
       fireEvent.click(toggle);
       expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -791,7 +795,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
         },
       });
       await renderPos(true);
-      fireEvent.click(screen.getByRole("button", { name: /My drafts/ }));
+      fireEvent.click(screen.getByRole("button", { name: /Mis borradores/ }));
       const link = await screen.findByRole("link", { name: /Ver factura/ });
       expect(link.className).toContain("text-link");
       expect(link.className).not.toContain("indigo");
@@ -842,10 +846,10 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       mockListar.mockResolvedValue(lista([CONFIRMADA_4]));
       await renderPos(true);
       await expandirBorradores();
-      fireEvent.click(await screen.findByRole("button", { name: "Void sale 4" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Anular venta 4" }));
 
       const dialog = await screen.findByRole("dialog");
-      expect(dialog.textContent).toContain("Void sale #4");
+      expect(dialog.textContent).toContain("Anular venta #4");
       expect(dialog.textContent).toContain("B0200000101");
       expect(dialog.textContent).toContain("Formato 608");
       expect(mockCancelar).not.toHaveBeenCalled();
@@ -855,12 +859,12 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       mockListar.mockResolvedValue(lista([CONFIRMADA_4]));
       await renderPos(true);
       await expandirBorradores();
-      fireEvent.click(await screen.findByRole("button", { name: "Void sale 4" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Anular venta 4" }));
       const dialog = await screen.findByRole("dialog");
-      const submit = within(dialog).getByRole("button", { name: "Void sale" });
+      const submit = within(dialog).getByRole("button", { name: "Anular venta" });
       expect(submit).toBeDisabled();
 
-      fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+      fireEvent.change(within(dialog).getByLabelText("Motivo de la anulación"), {
         target: { value: "   " },
       });
       expect(submit).toBeDisabled();
@@ -877,12 +881,12 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       });
       await renderPos(true);
       await expandirBorradores();
-      fireEvent.click(await screen.findByRole("button", { name: "Void sale 4" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Anular venta 4" }));
       const dialog = await screen.findByRole("dialog");
-      fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+      fireEvent.change(within(dialog).getByLabelText("Motivo de la anulación"), {
         target: { value: "  Customer rejected the goods  " },
       });
-      fireEvent.click(within(dialog).getByRole("button", { name: "Void sale" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Anular venta" }));
 
       await waitFor(() =>
         expect(mockCancelar).toHaveBeenCalledWith({
@@ -892,7 +896,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       );
       const status = await screen.findByRole("status");
       expect(status.textContent).toContain(
-        "Sale #4 voided — invoice annulled (Formato 608), stock restocked.",
+        "Venta #4 anulada — factura anulada (Formato 608), inventario reintegrado.",
       );
       // The Dialog closes; the list refresh drops the CANCELADA row.
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -904,7 +908,7 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       await renderPos(false);
       await expandirBorradores();
       expect(await screen.findByTestId("venta-fila-4")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Void sale 4" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Anular venta 4" })).toBeNull();
     });
 
     it("BORRADOR cancel keeps working with no Dialog and no motivo", async () => {
@@ -915,13 +919,87 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       });
       await renderPos(true);
       await expandirBorradores();
-      fireEvent.click(await screen.findByRole("button", { name: "Cancel draft 3" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Cancelar borrador 3" }));
 
       await waitFor(() => expect(mockCancelar).toHaveBeenCalledWith({ id: 3 }));
       expect(screen.queryByRole("dialog")).toBeNull();
       await settle();
       const status = await screen.findByRole("status");
-      expect(status.textContent).toContain("Sale #3 cancelled.");
+      expect(status.textContent).toContain("Venta #3 cancelada.");
+    });
+  });
+
+  // T4 PR #2 (odd/tasks/ui-identity-arc.md S4): the Venta POS rests on the
+  // tinta-y-sello identity — Spanish sentence-case headers, the shared table
+  // recipe with dotted separators, structural separation instead of middle-dot
+  // strings, the outlined state chip with a color dot + text label, and money
+  // in tabular figures. The 2xl grid contract above stays byte-identical.
+  describe("tinta y sello POS restyle (S4)", () => {
+    it("renders the cart table with the shared recipe and Spanish sentence-case headers", async () => {
+      await renderPos(false);
+      await buscarYAgregar();
+
+      for (const nombre of ["Producto", "Cantidad", "Precio unitario", "ITBIS", "Subtotal"]) {
+        const th = screen.getByRole("columnheader", { name: nombre });
+        expect(th).toBeInTheDocument();
+        expect(th.className).not.toContain("uppercase");
+      }
+      const table = screen.getByRole("table");
+      expect(table.className).toContain("border-separate");
+      // Money stays in tabular figures.
+      expect(screen.getByText("RD$ 11.80").className).toContain("tabular-nums");
+    });
+
+    it("product results separate code and ITBIS structurally (no middle-dot string)", async () => {
+      await renderPos(false);
+      fireEvent.change(screen.getByLabelText("Buscar productos"), { target: { value: "arroz" } });
+      fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+      await screen.findByRole("button", { name: "Agregar" });
+
+      const codigo = screen.getByText("P-007");
+      const meta = codigo.parentElement as HTMLElement;
+      expect(meta.textContent).toContain("ITBIS 18%");
+      expect(meta.textContent).not.toContain("·");
+      expect(within(meta).getByText("ITBIS 18%")).toBeInTheDocument();
+    });
+
+    it("confirmed draft rows pair an outlined tinta-sello chip with a color dot and text label", async () => {
+      mockListar.mockResolvedValue({
+        ok: true as const,
+        data: {
+          items: [
+            {
+              id: 4,
+              fecha: new Date().toISOString(),
+              estado: ESTADO_VENTA.CONFIRMADA,
+              total: "118.00",
+              descuento: "0.00",
+              clienteNombre: "Consumidor Final",
+              usuarioNombre: "Ana",
+              ncf: "B0200000101",
+              facturaId: 101,
+            },
+          ],
+          total: 1,
+          page: 1,
+          limit: 25,
+        },
+      });
+      await renderPos(true);
+      await expandirBorradores();
+      const row = await screen.findByTestId("venta-fila-4");
+
+      // Middle-dot strings are swept: the row separates its facts structurally.
+      expect(row.textContent).not.toContain("·");
+      const chip = within(row).getByText("Confirmada");
+      expect(chip.className).toContain("border");
+      expect(chip.className).toContain("bg-surface");
+      const dot = chip.querySelector('[aria-hidden="true"]');
+      expect(dot).not.toBeNull();
+      expect(dot?.className).toContain("rounded-full");
+      expect(dot?.className).toContain("bg-success-fg");
+      // Date and user are separate structural elements, not one dotted string.
+      expect(within(row).getByText("Ana")).toBeInTheDocument();
     });
   });
 });

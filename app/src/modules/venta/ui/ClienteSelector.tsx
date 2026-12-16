@@ -155,14 +155,14 @@ export function ClienteSelector({
   const esCredito = derivarFormaVenta(perfilSeleccionado) === "CREDITO";
 
   return (
-    <Card aria-label="Client">
+    <Card aria-label="Cliente">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Client</CardTitle>
+        <CardTitle className="text-sm font-semibold">Cliente</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex items-center gap-2">
           <select
-            aria-label="Client selection"
+            aria-label="Selección de cliente"
             value={value.id === null ? "" : String(value.id)}
             onChange={(e) => {
               if (e.target.value === "") {
@@ -175,7 +175,7 @@ export function ClienteSelector({
             }}
             className="min-h-11 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
           >
-            <option value="">{CONSUMIDOR_FINAL_LABEL} (default)</option>
+            <option value="">{CONSUMIDOR_FINAL_LABEL} (predeterminado)</option>
             {clientes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nombre}

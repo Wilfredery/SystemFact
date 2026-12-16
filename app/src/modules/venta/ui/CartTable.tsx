@@ -5,6 +5,10 @@
  * editing, each row showing the live per-line ITBIS at its rate. Editing a
  * field keeps the raw string in state (the preview skips not-yet-valid lines);
  * money never round-trips through a float.
+ *
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4): inherits the shared table
+ * recipe (sentence-case headers, dotted row separators derived from the token
+ * registry) and keeps money in tabular figures.
  */
 
 import { formatearMonto } from "@/shared/ui/format";
@@ -19,6 +23,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  CLASE_TABLA,
+  CLASE_TABLA_CABECERA,
+  CLASE_TABLA_REGION,
+  CLASE_TABLA_TD,
+  CLASE_TABLA_TD_R,
+  CLASE_TABLA_TH,
+  CLASE_TABLA_TH_R,
+  CLASE_TABLA_TR,
+} from "@/components/ui/table-classes";
 import { DESCUENTO_TIPO, type Descuento } from "../domain/venta";
 import type { LineaPreview } from "./carro";
 
@@ -55,38 +69,38 @@ export function CartTable({
   readonly onDescuentoLineaClear: (productoId: number) => void;
 }) {
   return (
-    <Card aria-label="Cart">
+    <Card aria-label="Carrito">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Cart</CardTitle>
+        <CardTitle className="text-sm font-semibold">Carrito</CardTitle>
       </CardHeader>
       <CardContent>
         {lineas.length === 0 ? (
-          <p className="text-sm text-ink-muted">No products yet. Search and add a product.</p>
+          <p className="text-sm text-ink-muted">Aún no hay productos. Busca y agrega uno.</p>
         ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="text-xs uppercase text-ink-muted">
-                <TableHead className="pr-3 text-xs uppercase text-ink-muted">Product</TableHead>
-                <TableHead className="pr-3 text-xs uppercase text-ink-muted">Qty</TableHead>
-                <TableHead className="pr-3 text-xs uppercase text-ink-muted">Unit price</TableHead>
+          <Table containerClassName={CLASE_TABLA_REGION} className={CLASE_TABLA}>
+            <TableHeader className={CLASE_TABLA_CABECERA}>
+              <TableRow>
+                <TableHead className={CLASE_TABLA_TH}>Producto</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Cantidad</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Precio unitario</TableHead>
                 {puedeDescontar && (
-                  <TableHead className="pr-3 text-xs uppercase text-ink-muted">Line discount</TableHead>
+                  <TableHead className={CLASE_TABLA_TH}>Descuento de línea</TableHead>
                 )}
-                <TableHead className="pr-3 text-xs uppercase text-ink-muted">ITBIS</TableHead>
-                <TableHead className="pr-3 text-xs uppercase text-ink-muted">Subtotal</TableHead>
-                <TableHead className="text-xs uppercase text-ink-muted">
-                  <span className="sr-only">Actions</span>
+                <TableHead className={CLASE_TABLA_TH_R}>ITBIS</TableHead>
+                <TableHead className={CLASE_TABLA_TH_R}>Subtotal</TableHead>
+                <TableHead className={`${CLASE_TABLA_TH} text-right`}>
+                  <span className="sr-only">Acciones</span>
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {lineas.map(({ linea, calculo, computable }) => (
-                <TableRow key={linea.productoId} className="py-2">
-                  <TableCell className="py-2 pr-3">
+                <TableRow key={linea.productoId} className={CLASE_TABLA_TR}>
+                  <TableCell className={CLASE_TABLA_TD}>
                     <p className="font-medium text-ink">{linea.nombre}</p>
                     <p className="text-xs text-ink-muted">{linea.codigo}</p>
                   </TableCell>
-                  <TableCell className="py-2 pr-3">
+                  <TableCell className={CLASE_TABLA_TD}>
                     <Input
                       type="text"
                       inputMode="decimal"
@@ -95,8 +109,8 @@ export function CartTable({
                       onFocus={() =>
                         onSetKeypadTarget({ campo: "cantidad", productoId: linea.productoId })
                       }
-                      aria-label={`Quantity for ${linea.nombre}`}
-                      className="h-12 w-16 px-2 text-right"
+                      aria-label={`Cantidad de ${linea.nombre}`}
+                      className="h-12 w-16 px-2 text-right tabular-nums"
                     />
                     {keypadObjetivo !== null &&
                       keypadObjetivo.campo === "cantidad" &&
@@ -104,7 +118,7 @@ export function CartTable({
                         <span className="text-xs text-link">⌨</span>
                       )}
                   </TableCell>
-                  <TableCell className="py-2 pr-3">
+                  <TableCell className={CLASE_TABLA_TD}>
                     <Input
                       type="text"
                       inputMode="decimal"
@@ -113,8 +127,8 @@ export function CartTable({
                       onFocus={() =>
                         onSetKeypadTarget({ campo: "precioUnitario", productoId: linea.productoId })
                       }
-                      aria-label={`Unit price for ${linea.nombre}`}
-                      className="h-12 w-24 px-2 text-right"
+                      aria-label={`Precio unitario de ${linea.nombre}`}
+                      className="h-12 w-24 px-2 text-right tabular-nums"
                     />
                     {keypadObjetivo !== null &&
                       keypadObjetivo.campo === "precioUnitario" &&
@@ -123,10 +137,10 @@ export function CartTable({
                       )}
                   </TableCell>
                   {puedeDescontar && (
-                    <TableCell className="py-2 pr-3">
+                    <TableCell className={CLASE_TABLA_TD}>
                       <div className="flex items-center gap-1">
                         <select
-                          aria-label={`Discount type for ${linea.nombre}`}
+                          aria-label={`Tipo de descuento de ${linea.nombre}`}
                           value={linea.descuento.descuentoTipo}
                           onChange={(e) =>
                             onDescuentoLineaChange(linea.productoId, {
@@ -137,7 +151,7 @@ export function CartTable({
                         >
                           {Object.values(DESCUENTO_TIPO).map((t) => (
                             <option key={t} value={t}>
-                              {t}
+                              {t === DESCUENTO_TIPO.PORCENTAJE ? "Porcentaje" : "Monto"}
                             </option>
                           ))}
                         </select>
@@ -150,8 +164,8 @@ export function CartTable({
                               descuentoValor: e.target.value,
                             })
                           }
-                          aria-label={`Discount value for ${linea.nombre}`}
-                          className="h-11 w-16 px-2 text-right text-xs"
+                          aria-label={`Valor del descuento de ${linea.nombre}`}
+                          className="h-11 w-16 px-2 text-right text-xs tabular-nums"
                         />
                         {linea.descuento.descuentoValor !== "0.00" && (
                           <Button
@@ -159,7 +173,7 @@ export function CartTable({
                             variant="outline"
                             size="pos"
                             onClick={() => onDescuentoLineaClear(linea.productoId)}
-                            aria-label={`Clear discount for ${linea.nombre}`}
+                            aria-label={`Limpiar descuento de ${linea.nombre}`}
                             className="text-xs"
                           >
                             ×
@@ -168,28 +182,28 @@ export function CartTable({
                       </div>
                     </TableCell>
                   )}
-                  <TableCell className="py-2 pr-3 text-ink">
+                  <TableCell className={`${CLASE_TABLA_TD_R} text-ink`}>
                     {computable && calculo !== null ? (
                       <>
                         {formatearMonto(calculo.itbisLinea)}{" "}
                         <span className="text-xs text-ink-muted">({linea.tasaItbis}%)</span>
                       </>
                     ) : (
-                      <span className="text-xs text-warn">invalid</span>
+                      <span className="text-xs text-warn">inválido</span>
                     )}
                   </TableCell>
-                  <TableCell className="py-2 pr-3 text-ink">
+                  <TableCell className={`${CLASE_TABLA_TD_R} text-ink`}>
                     {computable && calculo !== null ? formatearMonto(calculo.baseLinea) : "—"}
                   </TableCell>
-                  <TableCell className="py-2 text-right">
+                  <TableCell className={`${CLASE_TABLA_TD} text-right`}>
                     <Button
                       type="button"
                       variant="destructive"
                       size="pos"
                       onClick={() => onRemove(linea.productoId)}
-                      aria-label={`Remove ${linea.nombre}`}
+                      aria-label={`Quitar ${linea.nombre}`}
                     >
-                      Remove
+                      Quitar
                     </Button>
                   </TableCell>
                 </TableRow>
