@@ -48,8 +48,10 @@ async function checkPreconditions(): Promise<void> {
 /**
  * SELF-SEEDED precondition for the cobros flows: drives the already-validated
  * POS UI to create a fresh CREDIT-terms sale for the demo credit client and
- * returns its FACTURA id (VIGENTE invoice with a positive derived pending
- * balance). Deterministic by construction:
+ * returns its FACTURA id plus its persisted `total` (VIGENTE invoice with a
+ * positive derived pending balance). The total is the oracle for the modal's
+ * prefilled amount: a freshly confirmed invoice has no applied COBRO yet, so
+ * its derived pending balance equals its total. Deterministic by construction:
  *   - the credit client comes from the structural bootstrap seed (if absent,
  *     the tests SKIP with an explicit instruction instead of silently
  *     depending on whatever data happens to be lying around);
@@ -62,7 +64,9 @@ async function checkPreconditions(): Promise<void> {
  * behind for the client. Test 2 settles its bracket (see below) so the
  * client's ledger grows only by intentional, already-exercised rows.
  */
-async function crearVentaCreditoPendiente(page: Page): Promise<number> {
+async function crearVentaCreditoPendiente(
+  page: Page,
+): Promise<{ facturaId: number; total: string }> {
   if (clienteIdCredito === 0) {
     test.skip(
       true,
@@ -78,14 +82,17 @@ async function crearVentaCreditoPendiente(page: Page): Promise<number> {
   const { ventaId } = await guardarYConfirmar(page, pool);
 
   const factura = await pool.query(
-    `select f.id from "FACTURA" f
+    `select f.id, f.total::text as total from "FACTURA" f
      where f."ventaId" = $1 and f."empresaId" = $2 and f.estado = 'VIGENTE'`,
     [ventaId, precond.empresaId],
   );
   if (factura.rowCount === 0) {
     throw new Error(`No VIGENTE FACTURA for venta ${ventaId} - confirm emitted no invoice?`);
   }
-  return Number(factura.rows[0].id);
+  return {
+    facturaId: Number(factura.rows[0].id),
+    total: factura.rows[0].total as string,
+  };
 }
 
 /**
@@ -132,7 +139,7 @@ async function filaCxcEnBoard(page: Page, facturaId: number) {
  * false `Invoice N not found on any board page`.
  *
  * The wait only observes that the island SETTLED into a *diagnosable* state:
- *   - the loading copy keeps the poll waiting (the island is still resolving);
+ *   - the loading copy keeps the wait pending (the island is still resolving);
  *   - `[data-testid^="cxc-fila-"]` rows mean the board loaded successfully;
  *   - a `role="alert"` SCOPED TO THE BOARD REGION (`main`) is the board's OWN
  *     read failure — it THROWS with the board's error text so the failure names
@@ -142,49 +149,44 @@ async function filaCxcEnBoard(page: Page, facturaId: number) {
  * It never substitutes a timeout for the walk-and-throw contract below: if the
  * invoice really is missing from a loaded board, that still fails loudly.
  */
-/** How long the board is given to leave its loading state (also quoted in the failure). */
+/** How long the board is given to leave its loading state (quoted in the failure too). */
 const TABLERO_TIMEOUT_MS = 30_000;
-/** Poll interval while the island is still resolving. */
-const PASO_ESPERA_TABLERO_MS = 250;
+/** Any board row: the loaded branch's own row testid prefix. */
+const SELECTOR_FILA_CXC = '[data-testid^="cxc-fila-"]';
 
 async function esperarTableroCargado(page: Page): Promise<void> {
-  const deadline = Date.now() + TABLERO_TIMEOUT_MS;
-  for (;;) {
-    if ((await page.getByText(/Cargando cuentas por cobrar/).count()) > 0) {
-      if (Date.now() > deadline) break;
-      await page.waitForTimeout(PASO_ESPERA_TABLERO_MS);
-      continue;
-    }
+  // CONDITION-based wait (no fixed polling step, no deadline arithmetic): the
+  // island's state starts at `cargando = true` and leaves it in ONE React
+  // commit into exactly one terminal branch — rows, or its own role="alert"
+  // error (the three states are mutually exclusive in CxcBoardScreen's
+  // top-level branch). Waiting for the loading copy to disappear is therefore
+  // the honest "settled" condition, and its timeout is the same stuck-board
+  // verdict the deadline loop produced.
+  await expect(
+    page.getByText(/Cargando cuentas por cobrar/),
+    `El tablero de CxC siguió 'Cargando cuentas por cobrar…' tras ${TABLERO_TIMEOUT_MS / 1000}s — un tablero así no es un pase.`,
+  ).toHaveCount(0, { timeout: TABLERO_TIMEOUT_MS });
 
-    if ((await page.locator('[data-testid^="cxc-fila-"]').count()) > 0) {
-      return;
-    }
+  if ((await page.locator(SELECTOR_FILA_CXC).count()) > 0) {
+    return;
+  }
 
-    // Board-scoped error: the board's OWN `role="alert"` (inside `main`), not
-    // any alert on the page (the login screen renders one too). Presence alone
-    // is the signal — `allTextContents()` never auto-waits, so an absent alert
-    // cannot block the loop and an alert whose text is still empty still names
-    // the board failure instead of falling through to the generic message.
-    const alerta = page.locator("main").getByRole("alert");
-    const textos = await alerta.allTextContents();
-    if (textos.length > 0) {
-      const texto = textos.join(" ").trim();
-      throw new Error(
-        `El tablero de CxC falló al cargar: ${texto === "" ? "(el tablero reportó un error sin texto)" : texto}`,
-      );
-    }
-
-    if (Date.now() > deadline) {
-      // Last look before failing: the board may have settled during the final
-      // sleep, and a timeout must never beat a load that already succeeded.
-      if ((await page.locator('[data-testid^="cxc-fila-"]').count()) > 0) return;
-      break;
-    }
-    await page.waitForTimeout(PASO_ESPERA_TABLERO_MS);
+  // Board-scoped error: the board's OWN `role="alert"` (inside `main`), not
+  // any alert on the page (the login screen renders one too). Presence alone
+  // is the signal — `allTextContents()` never auto-waits, so an absent alert
+  // cannot block and an alert whose text is still empty still names the board
+  // failure instead of falling through to the generic message.
+  const alerta = page.locator("main").getByRole("alert");
+  const textos = await alerta.allTextContents();
+  if (textos.length > 0) {
+    const texto = textos.join(" ").trim();
+    throw new Error(
+      `El tablero de CxC falló al cargar: ${texto === "" ? "(el tablero reportó un error sin texto)" : texto}`,
+    );
   }
 
   throw new Error(
-    `El tablero de CxC no llegó a un estado estable tras ${TABLERO_TIMEOUT_MS / 1000}s: o sigue 'Cargando cuentas por cobrar…' o se asentó sin filas ni error — un tablero así no es un pase.`,
+    `El tablero de CxC se asentó sin filas ni error tras ${TABLERO_TIMEOUT_MS / 1000}s — un tablero así no es un pase.`,
   );
 }
 
@@ -209,7 +211,7 @@ test.describe("cobros board + collection idempotency (fase-6 R-C7)", () => {
     test.skip(E2E_PASSWORD === "", "Set E2E_USER/E2E_PASSWORD (Supabase Auth) to run the smoke.");
     await login(page, { user: E2E_USER, password: E2E_PASSWORD });
     // Self-seeded fresh invoice: VIGENTE credit terms, positive derived pending.
-    const facturaId = await crearVentaCreditoPendiente(page);
+    const { facturaId, total } = await crearVentaCreditoPendiente(page);
 
     // Re-pin 2026-10-13: walk the server-paged board to the row (page cut of
     // 25 after PR #114 - fresh invoices land on page 1 unless the tenant holds
@@ -222,13 +224,20 @@ test.describe("cobros board + collection idempotency (fase-6 R-C7)", () => {
     // the amount the modal already shows; nothing is entered blind).
     const modal = page.getByTestId(`modal-cobro-${facturaId}`);
     await modal.waitFor();
-    await expect(page.getByLabel(`Monto del pago factura ${facturaId}`)).not.toHaveValue("");
+
+    // The idempotency premise, asserted BEFORE it is used as the oracle below:
+    // the self-seeded invoice starts with ZERO applied collections.
+    const antes = await contarCobros(facturaId);
+    expect(antes, "the self-seeded invoice must start with zero applied COBROs").toBe(0);
+
+    // The modal prefills a FULL collection with the canonical derived pending
+    // balance: with nothing collected yet that balance IS the persisted FACTURA
+    // total, so the exact amount is asserted — not merely "not empty".
+    await expect(page.getByLabel(`Monto del pago factura ${facturaId}`)).toHaveValue(total);
     await expect(page.getByTestId(`cobro-saldo-pendiente-${facturaId}`)).toContainText("Saldo pendiente");
 
     const confirmar = page.getByRole("button", { name: `Confirmar pago factura ${facturaId}` });
     await expect(confirmar).toBeEnabled();
-
-    const antes = await contarCobros(facturaId);
 
     // Rapid double-click on the SAME cycle: the button disables during flight
     // (first-click disable + the modal's single-flight guard) so only ONE
@@ -265,7 +274,7 @@ test.describe("cobros board + collection idempotency (fase-6 R-C7)", () => {
     // or a sibling run's row) plus THIS test's own fresh pending one, attached
     // to the SAME wallet - the estado de cuenta must render both facts side by
     // side from one derived query (ADR-017, no materialized balance).
-    const facturaId = await crearVentaCreditoPendiente(page);
+    const { facturaId } = await crearVentaCreditoPendiente(page);
 
     await page.goto(`/cobros/estado-cuenta/${clienteIdCredito}`);
     // The invoice from the board must appear with its derived totals + state.
