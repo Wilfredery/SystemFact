@@ -26,6 +26,7 @@ import { PRESETS_PERIODICO, type PresetPeriodico } from "../domain/reporte-filtr
 import { categoriasVisibles } from "../domain/roles";
 import { DESCRIPCION_REPORTE, ETIQUETA_FAMILIA } from "./format";
 import { construirHref, type SeleccionReporte } from "./url";
+import { CLASE_PANEL_CONTROL, CLASE_SEPARADOR_ETIQUETA } from "./estilos";
 
 const ETIQUETA_PRESET: Record<PresetPeriodico, string> = {
   HOY: "Hoy",
@@ -127,9 +128,10 @@ export function ReportSelector({
       )}
 
       {actual !== undefined && (
-        <div className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm text-ink-muted">
-            {ETIQUETA_FAMILIA[actual.familia]} · {actual.etiqueta}
+        <div className={CLASE_PANEL_CONTROL}>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+            <span>{ETIQUETA_FAMILIA[actual.familia]}</span>
+            <span className={`${CLASE_SEPARADOR_ETIQUETA} text-ink`}>{actual.etiqueta}</span>
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <label htmlFor="rep-preset" className="text-sm font-medium text-ink">

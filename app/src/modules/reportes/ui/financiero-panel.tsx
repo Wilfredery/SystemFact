@@ -37,6 +37,11 @@ import {
   CLASE_TABLA_TH_R,
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
+import {
+  CLASE_KPI_TILE,
+  CLASE_PANEL_RESULTADO,
+  CLASE_SEPARADOR_PUNTEADO,
+} from "./estilos";
 
 export type PanelFinancieroProps =
   | {
@@ -64,8 +69,8 @@ const TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
 const CELDA = CLASE_TABLA_TR;
-const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
-const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold text-ink";
+const CLASE_KPI_TITULO = "text-xs font-semibold text-ink-muted";
+const CLASE_KPI_VALOR = "mt-1 text-2xl font-bold text-ink tabular-nums";
 
 /** One wireframe KPI tile (board 07b S39). */
 function Kpi({
@@ -78,7 +83,7 @@ function Kpi({
   readonly testid: string;
 }) {
   return (
-    <div className="rounded-lg border border-line p-4">
+    <div className={CLASE_KPI_TILE}>
       <p className={CLASE_KPI_TITULO}>{titulo}</p>
       <p data-testid={testid} className={CLASE_KPI_VALOR}>
         {valor}
@@ -104,10 +109,7 @@ function Marco({
   const haySiguiente = pagina.page < pagina.totalPages;
   const hayAnterior = pagina.page > 1;
   return (
-    <section
-      aria-label={titulo}
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label={titulo} className={CLASE_PANEL_RESULTADO}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink">{titulo}</h2>
@@ -126,20 +128,24 @@ function Marco({
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3 text-sm">
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {hayAnterior && (
           <Link href={construirHref(seleccion, { page: pagina.page - 1 })} className={BOTON}>
-            ← Anterior
+            Anterior
           </Link>
         )}
         {haySiguiente && (
           <Link href={construirHref(seleccion, { page: pagina.page + 1 })} className={BOTON}>
-            Siguiente →
+            Siguiente
           </Link>
         )}
-        <span className="text-ink-muted">
-          Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))} ·{" "}
-          {formatearEntero(pagina.total)} resultados
+        <span className="flex flex-wrap items-center gap-x-3 text-ink-muted">
+          <span className="tabular-nums">
+            Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {formatearEntero(pagina.total)} resultados
+          </span>
         </span>
       </div>
     </section>
@@ -150,10 +156,10 @@ function Marco({
 function ResumenCxC({ pagina }: { readonly pagina: Pagina<CxcAgingFila> }) {
   const saldoTotal = pagina.resumen.saldoTotal ?? "0.00";
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      <span>Total CxC: {formatearMonto(saldoTotal)}</span>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="font-medium tabular-nums">Total CxC: {formatearMonto(saldoTotal)}</span>
       {ORDEN_BUCKETS.map((b) => (
-        <span key={b} className="text-xs">
+        <span key={b} className={`text-xs tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
           {ETIQUETA_BUCKET_AGING[b]}: {formatearMonto(pagina.resumen[b] ?? "0.00")}
         </span>
       ))}
@@ -205,9 +211,16 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
     return (
       <Marco
         titulo="Cuentas por pagar"
-        resumen={`Saldo por pagar ${formatearMonto(
-          pagina.resumen.saldoTotal ?? "0.00",
-        )} · ${pagina.resumen.comprasAbiertas ?? "0"} compras abiertas`}
+        resumen={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="tabular-nums">
+              Saldo por pagar {formatearMonto(pagina.resumen.saldoTotal ?? "0.00")}
+            </span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {pagina.resumen.comprasAbiertas ?? "0"} compras abiertas
+            </span>
+          </span>
+        }
         pagina={pagina}
         seleccion={seleccion}
       >
@@ -250,7 +263,7 @@ export function PanelFinanciero(props: PanelFinancieroProps) {
   const varMonto = pagina.resumen.variacionMonto ?? "0.00";
   const signoMonto = varMonto.startsWith("-") ? "" : "+";
   return (
-    <section aria-label="Analítico comparativo" className="rounded-lg border border-line bg-surface p-5">
+    <section aria-label="Analítico comparativo" className={CLASE_PANEL_RESULTADO}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink">Analítico comparativo</h2>

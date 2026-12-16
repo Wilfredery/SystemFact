@@ -13,7 +13,7 @@
  * day-20 guidance are the SAME frozen strings the CSV carries (no drift).
  *
  * U1–U5 (FIS-6) — every DGII 606/607/608 panel renders a pending-tool-validation NOTICE: the exact
- * byte layout, encoding, the Tipo-Ingreso code table, the Cancelada→608 scope and the 606 cap are
+ * byte layout, encoding, the Tipo-Ingreso code table, the Cancelada/608 scope and the 606 cap are
  * research-UNVERIFIED and must be confirmed against the DGII Herramienta de Pre-Validación before a
  * file is relied on. The notice is honest about that (a generated file is "pre-validación pendiente"),
  * and the config seams (widths/encoding/tables) mean a tool finding never requires a logic change.
@@ -29,6 +29,10 @@ import {
 import type { SeleccionReporte } from "./url";
 import { construirHrefExportar, construirHrefExportarTxt } from "./url";
 import { formatearMonto } from "@/shared/ui/format";
+import {
+  CLASE_PANEL_EXPORTACION,
+  CLASE_PANEL_RESUMEN,
+} from "./estilos";
 
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
@@ -54,7 +58,7 @@ function FilaMonto({ etiqueta, monto }: { readonly etiqueta: string; readonly mo
   return (
     <div className="flex items-center justify-between gap-4 border-t border-line py-1.5 text-sm">
       <span className="text-ink-muted">{etiqueta}</span>
-      <span className="font-mono text-ink">{formatearMonto(monto)}</span>
+      <span className="font-medium tabular-nums text-ink">{formatearMonto(monto)}</span>
     </div>
   );
 }
@@ -68,10 +72,7 @@ export function PanelResumenITBIS({
   readonly seleccion: SeleccionReporte;
 }) {
   return (
-    <section
-      aria-label="Resumen ITBIS"
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label="Resumen ITBIS" className={CLASE_PANEL_RESUMEN}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">Resumen ITBIS del período</h2>
         <Link href={construirHrefExportar(seleccion)} className={BOTON}>
@@ -96,10 +97,7 @@ export function PanelCasillasIT1({
   readonly seleccion: SeleccionReporte;
 }) {
   return (
-    <section
-      aria-label="IT-1 casillas"
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label="IT-1 casillas" className={CLASE_PANEL_RESUMEN}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">IT-1 — casillas (resumen)</h2>
         <Link href={construirHrefExportar(seleccion)} className={BOTON}>
@@ -171,10 +169,7 @@ export function PanelDgiiTxt({
   if (info === null) return null;
   const partes = Number.isInteger(cantidadArchivos) && cantidadArchivos > 1 ? cantidadArchivos : 1;
   return (
-    <section
-      aria-label={info.titulo}
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label={info.titulo} className={CLASE_PANEL_EXPORTACION}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-semibold text-ink">{info.titulo}</h2>
         {partes === 1 ? (

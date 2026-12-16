@@ -28,15 +28,20 @@ import { formatearMonto } from "@/shared/ui/format";
 import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
+  CLASE_TABLA_CONTENEDOR,
   CLASE_TABLA_PRIMERA_CELDA,
   CLASE_TABLA_PRIMERA_CELDA_CUERPO,
-  CLASE_TABLA_REGION,
   CLASE_TABLA_TD,
   CLASE_TABLA_TD_R,
   CLASE_TABLA_TH,
   CLASE_TABLA_TH_R,
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
+import {
+  CLASE_KPI_TILE,
+  CLASE_PANEL_RESULTADO,
+  CLASE_SEPARADOR_PUNTEADO,
+} from "./estilos";
 
 const TH = CLASE_TABLA_TH;
 const TH_R = CLASE_TABLA_TH_R;
@@ -46,15 +51,15 @@ const TD_R = CLASE_TABLA_TD_R;
 const TD_FIJA = CLASE_TABLA_PRIMERA_CELDA_CUERPO;
 const BOTON =
   "inline-flex items-center rounded-md border border-line px-3 py-1.5 text-sm font-medium text-ink transition hover:bg-surface-muted disabled:opacity-40";
-const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
-const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold text-ink";
+const CLASE_KPI_TITULO = "text-xs font-semibold text-ink-muted";
+const CLASE_KPI_VALOR = "mt-1 text-2xl font-bold text-ink tabular-nums";
 
 /** REN-3 — the visible, non-dismissible in-panel cost-basis disclaimer (same string as the CSV note). */
 function AvisoLimitacion() {
   return (
     <p
       role="note"
-      className="mb-4 rounded-md border border-warn bg-warn-bg px-3 py-2 text-sm text-ink"
+      className="mb-4 rounded-md border border-warn bg-warn-bg px-3 py-2 text-sm text-warn"
     >
       {NOTA_LIMITACION_RENTABILIDAD}
     </p>
@@ -73,10 +78,7 @@ export function PanelRentabilidad({
   const r = pagina.resumen;
 
   return (
-    <section
-      aria-label="Rentabilidad por producto"
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label="Rentabilidad por producto" className={CLASE_PANEL_RESULTADO}>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink">Rentabilidad por producto</h2>
@@ -106,7 +108,7 @@ export function PanelRentabilidad({
       {pagina.filas.length === 0 ? (
         <p className="text-sm text-ink-muted">Sin resultados para el filtro seleccionado.</p>
       ) : (
-        <div className={CLASE_TABLA_REGION}>
+        <div className={CLASE_TABLA_CONTENEDOR}>
           <table className={CLASE_TABLA}>
             <thead className={CLASE_TABLA_CABECERA}>
               <tr>
@@ -156,20 +158,24 @@ export function PanelRentabilidad({
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3 text-sm">
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {hayAnterior && (
           <Link href={construirHref(seleccion, { page: pagina.page - 1 })} className={BOTON}>
-            ← Anterior
+            Anterior
           </Link>
         )}
         {haySiguiente && (
           <Link href={construirHref(seleccion, { page: pagina.page + 1 })} className={BOTON}>
-            Siguiente →
+            Siguiente
           </Link>
         )}
-        <span className="text-ink-muted">
-          Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))} ·{" "}
-          {formatearEntero(pagina.total)} productos
+        <span className="flex flex-wrap items-center gap-x-3 text-ink-muted">
+          <span className="tabular-nums">
+            Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {formatearEntero(pagina.total)} productos
+          </span>
         </span>
       </div>
       <p className="mt-4 text-xs text-ink-muted">Filtrado por período y sucursal</p>
@@ -190,12 +196,14 @@ function Kpi({
   readonly testid: string;
 }) {
   return (
-    <div className="rounded-lg border border-line p-4">
+    <div className={CLASE_KPI_TILE}>
       <p className={CLASE_KPI_TITULO}>{titulo}</p>
       <p data-testid={testid} className={CLASE_KPI_VALOR}>
         {valor}
       </p>
-      {subvalor !== undefined && <p className="text-sm text-ink-muted">{subvalor}</p>}
+      {subvalor !== undefined && (
+        <p className="text-sm text-ink-muted tabular-nums">{subvalor}</p>
+      )}
     </div>
   );
 }
