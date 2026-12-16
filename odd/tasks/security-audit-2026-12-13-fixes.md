@@ -74,6 +74,7 @@ Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtim
 - suscripciones/application/registrar-evento-paddle.ts:53-113 returns {ok:false} instead of throwing: partial commit leaves no open subscription; validate ends_at/canceled_at with Date.parse in mapeo-paddle.ts.
 - Subscription page: keep visible, show payment actions disabled with clear "not available in this version" wording (separate PR).
 
+> LOG 2026-12-16 (owner, after the UI identity arc shipped v0.83.2): CONFIRMED — the Paddle arc stays parked for a FUTURE VERSION upgrade (owner: "Leave the paddle things for a future version upgrade in the log"). Scope when reopened, unchanged: (1) proxy webhook exemption beside CSP_REPORT_PATH, (2) registrar-evento-paddle ledger write path + ends_at/canceled_at validation in mapeo-paddle.ts, (3) identity binding of custom_data.empresaCodigo to the purchaser, plus the suscripcion_select RLS is_bootstrap escape from run-5. Judgment Day on the design BEFORE any code. Until then the subscription page stays fully hidden (S1, ui-identity-arc.md) and no billing path is reachable.
 > LOG 2026-12-15 (security-audit run-5, owner): Paddle items stay parked for future features together with the
 > items above. Run-5 confirmed and added these Paddle-arc findings (full detail: run-5 FINAL-REPORT.md):
 > (a) the two bullets above re-confirmed by independent second check (X-0287ad4f4c proxy exemption;
