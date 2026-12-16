@@ -104,6 +104,16 @@ Implementado en `auth-service.ts` → `loginWithCredenciales`, en este orden:
    (credenciales, inactivo, conflicto de enlace) no escriben nada: no hay actor
    atribuible, y así el log tampoco sirve de canal de enumeración.
 
+   **Semilla de tema (PR-C, `sf-tema`):** en esa misma transacción de auditoría se
+   lee la fila `PREFERENCIA_USUARIO` del usuario (`app.current_usuario_id` fijado al
+   `usuarioId` autenticado; la lectura es self-only por RLS), sin viaje extra a la BD.
+   La Server Action `login` siembra la cookie `sf-tema` con el mismo contrato que
+   `guardarTemaUsuario` (path `/`, `httpOnly`, `sameSite: lax`, 1 año, `Secure` solo
+   en HTTPS) para que el tema guardado aplique en cualquier dispositivo antes del
+   primer guardado en Ajustes. Sin fila → no se siembra cookie (el navegador decide
+   con `prefers-color-scheme`). Un fallo de lectura se aísla con savepoint, se
+   registra en el log y devuelve `null`: jamás bloquea ni falla un login exitoso.
+
 `logout` resuelve la identidad por `sub` **antes** de cerrar la sesión y escribe una
 fila `LOGOUT` solo si esa identidad resolvió (un logout no atribuible no escribe nada).
 

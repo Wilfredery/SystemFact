@@ -75,37 +75,52 @@ jest.mock("@/lib/prisma", () => {
   const sucursal = { count: jest.fn() };
   // Tenant kill switch: the shared `EMPRESA.activa` primary-key lookup.
   const empresa = { findUnique: jest.fn() };
+  // PR-C: persisted per-user theme preference (self-only RLS).
+  const preferenciaUsuario = { findUnique: jest.fn() };
   const tx = {
     usuario,
     empresa,
+    preferenciaUsuario,
     movimientoAuditoria,
     sucursal,
     usuarioAceptacion: { findMany: jest.fn() },
     $executeRaw: jest.fn(),
+    $executeRawUnsafe: jest.fn(),
   };
   const prisma = { $transaction: jest.fn() };
-  return { prisma, __usuario: usuario, __empresa: empresa, __tx: tx, __sucursal: sucursal };
+  return {
+    prisma,
+    __usuario: usuario,
+    __empresa: empresa,
+    __preferenciaUsuario: preferenciaUsuario,
+    __tx: tx,
+    __sucursal: sucursal,
+  };
 });
 
 interface TxStub {
   usuario: UsuarioStub;
   empresa: { findUnique: jest.Mock };
+  preferenciaUsuario: { findUnique: jest.Mock };
   movimientoAuditoria: { create: jest.Mock };
   sucursal: { count: jest.Mock };
   usuarioAceptacion: { findMany: jest.Mock };
   $executeRaw: jest.Mock;
+  $executeRawUnsafe: jest.Mock;
 }
 
 const {
   prisma,
   __usuario: usuario,
   __empresa: empresaModel,
+  __preferenciaUsuario: preferenciaUsuarioModel,
   __tx: tx,
   __sucursal: sucursalModel,
 } = jest.requireMock("@/lib/prisma") as {
   prisma: { $transaction: jest.Mock };
   __usuario: UsuarioStub;
   __empresa: TxStub["empresa"];
+  __preferenciaUsuario: TxStub["preferenciaUsuario"];
   __tx: TxStub;
   __sucursal: TxStub["sucursal"];
 };
@@ -211,6 +226,13 @@ function loginFlowPins(executeRaw: jest.Mock): string[] {
     .map((pin) => pin.value);
 }
 
+/** Only the `app.current_usuario_id` pins (PREFERENCIA_USUARIO self-read RLS). */
+function usuarioGucPins(executeRaw: jest.Mock): string[] {
+  return gucPins(executeRaw)
+    .filter((pin) => pin.key === "app.current_usuario_id")
+    .map((pin) => pin.value);
+}
+
 /** The audit rows appended through the write port, in order. */
 function auditRows(): Record<string, unknown>[] {
   return tx.movimientoAuditoria.create.mock.calls.map(
@@ -257,6 +279,8 @@ beforeEach(() => {
   // Base state: the empresa is active, so every pre-existing flow is unchanged (S5).
   empresaModel.findUnique.mockResolvedValue({ activa: true });
   tx.$executeRaw.mockResolvedValue(0);
+  tx.$executeRawUnsafe.mockResolvedValue(0);
+  preferenciaUsuarioModel.findUnique.mockResolvedValue(null);
   tx.movimientoAuditoria.create.mockResolvedValue({ id: 1 });
   sucursalModel.count.mockResolvedValue(1);
   // Base state: the account has accepted every document at its CURRENT version, so
@@ -1013,6 +1037,7 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
       esAdmin: true,
       activeBranchCount: 2,
       pendientes: [],
+      temaPreferido: null,
     });
     // The count is scoped to the caller's empresa and ACTIVE rows only.
     expect(sucursalModel.count).toHaveBeenCalledWith({
@@ -1073,6 +1098,7 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
         esAdmin: true,
         activeBranchCount: 2,
         pendientes: null,
+        temaPreferido: null,
       });
       expect(errorSpy).toHaveBeenCalled();
     } finally {
@@ -1096,6 +1122,7 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
       esAdmin: false,
       activeBranchCount: 1,
       pendientes: [],
+      temaPreferido: null,
     });
   });
 
@@ -1109,6 +1136,176 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
     await loginWithCredenciales(asSupabase(supabase), "ana", "wrong");
 
     expect(sucursalModel.count).not.toHaveBeenCalled();
+    expect(preferenciaUsuarioModel.findUnique).not.toHaveBeenCalled();
+  });
+
+  describe("PR-C — theme preference read for the sf-tema cookie seed", () => {
+    it("reads the row in the SAME login transaction and returns OSCURO", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+      preferenciaUsuarioModel.findUnique.mockResolvedValue({ tema: "OSCURO" });
+
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+      expect(res).toMatchObject({
+        ok: true,
+        esAdmin: true,
+        activeBranchCount: 1,
+        pendientes: [],
+        temaPreferido: "OSCURO",
+      });
+      expect(preferenciaUsuarioModel.findUnique).toHaveBeenCalledWith({
+        where: { usuarioId: 42 },
+        select: { tema: true },
+      });
+      // Self-read RLS needs the user GUC pinned to the authenticating row.
+      expect(usuarioGucPins(tx.$executeRaw)).toEqual(["42"]);
+      // No extra transaction round trip: the read rides the existing audit tx.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(5);
+    });
+
+    it("returns CLARO when the stored row is CLARO", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+      preferenciaUsuarioModel.findUnique.mockResolvedValue({ tema: "CLARO" });
+
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+      expect(res).toMatchObject({ ok: true, temaPreferido: "CLARO" });
+    });
+
+    it("pins app.current_usuario_id INSIDE the same $transaction callback as the audit create and preference read", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+
+      const eventosPorTx = new Map<number, string[]>();
+      let txActual: number | null = null;
+      let siguienteTx = 0;
+      const registrar = (evento: string) => {
+        if (txActual === null) return;
+        const actuales = eventosPorTx.get(txActual) ?? [];
+        actuales.push(evento);
+        eventosPorTx.set(txActual, actuales);
+      };
+
+      prisma.$transaction.mockImplementation(
+        async (fn: (t: TxStub) => Promise<unknown>) => {
+          siguienteTx += 1;
+          const id = siguienteTx;
+          txActual = id;
+          try {
+            return await fn(tx);
+          } finally {
+            txActual = null;
+          }
+        },
+      );
+      tx.$executeRaw.mockImplementation(
+        async (strings: readonly string[], ...values: unknown[]) => {
+          const sentencia = strings.reduce(
+            (acc, chunk, i) =>
+              acc + chunk + (i < values.length ? String(values[i]) : ""),
+            "",
+          );
+          if (sentencia.includes("set_config('app.current_usuario_id'")) {
+            registrar(`pin-usuario:${values[0] === undefined ? "" : String(values[0])}`);
+          }
+          return 0;
+        },
+      );
+      tx.movimientoAuditoria.create.mockImplementation(async () => {
+        registrar("audit");
+        return { id: 1 };
+      });
+      preferenciaUsuarioModel.findUnique.mockImplementation(async () => {
+        registrar("pref");
+        return { tema: "OSCURO" };
+      });
+
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+      expect(res).toMatchObject({ ok: true, temaPreferido: "OSCURO" });
+
+      const txAuditoria = [...eventosPorTx.entries()].filter(([, eventos]) =>
+        eventos.includes("audit"),
+      );
+      expect(txAuditoria).toHaveLength(1);
+      const [idAuditoria, eventosAuditoria] = txAuditoria[0]!;
+      // Placement: audit create, user GUC pin and preference read all live in
+      // the SAME $transaction callback (no extra tx, no pre-tx pin).
+      expect(eventosAuditoria).toContain("pref");
+      expect(eventosAuditoria).toContain("pin-usuario:42");
+      expect(eventosAuditoria.indexOf("pin-usuario:42")).toBeLessThan(
+        eventosAuditoria.indexOf("pref"),
+      );
+      // The user GUC pin appears in that transaction only, nowhere else.
+      expect(
+        [...eventosPorTx.entries()]
+          .filter(([, eventos]) =>
+            eventos.some((evento) => evento.startsWith("pin-usuario:")),
+          )
+          .map(([id]) => id),
+      ).toEqual([idAuditoria]);
+    });
+
+    it("returns null when the user has no preference row (no cookie gets seeded)", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+      preferenciaUsuarioModel.findUnique.mockResolvedValue(null);
+
+      const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+      expect(res).toMatchObject({ ok: true, temaPreferido: null });
+      expect(preferenciaUsuarioModel.findUnique).toHaveBeenCalledTimes(1);
+    });
+
+    it("logs and still succeeds when the preference read fails (never blocks login)", async () => {
+      const supabase = supabaseWithUser({
+        id: SUB_A,
+        email: "ana@users.systemfact.internal",
+      });
+      usuario.findUnique
+        .mockResolvedValueOnce(fila)
+        .mockResolvedValueOnce({ authUserId: SUB_A });
+      preferenciaUsuarioModel.findUnique.mockRejectedValue(new Error("RLS denied"));
+      const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
+
+        expect(res).toMatchObject({
+          ok: true,
+          esAdmin: true,
+          activeBranchCount: 1,
+          pendientes: [],
+          temaPreferido: null,
+        });
+        expect(errorSpy).toHaveBeenCalled();
+        // The audit row still commits; the preference failure is isolated.
+        expect(tx.movimientoAuditoria.create).toHaveBeenCalledTimes(1);
+      } finally {
+        errorSpy.mockRestore();
+      }
+    });
   });
 });
 
