@@ -37,18 +37,23 @@ export function leerEntornoDemo(env: Record<string, string | undefined>): DemoEn
   };
 }
 
-const SEPARADOR_SUCURSAL = " · Sucursal ";
-
 function normalizar(texto: string): string {
   return texto.replace(/\s+/g, " ").trim();
 }
 
 /**
- * True when the app-shell header (`<empresa> · Sucursal <sucursal>`, rendered on
- * every `(app)` page) names exactly the expected empresa.
+ * True when the empresa name shown in the app-shell header's dedicated
+ * `empresa-nombre` element (rendered for every role on every `(app)` page,
+ * tinta-y-sello S4 structural header) is EXACTLY the expected demo empresa.
+ *
+ * Historia: the guard used to match the concatenated text
+ * `<empresa> · Sucursal <sucursal>` (startswith). The S4 identity header
+ * (PR #404) replaced that middle-dot string with structural elements, so the
+ * concatenated match went stale and the guard aborted the lane. The exact
+ * match on the dedicated element is STRONGER than the old startsWith.
  */
-export function cabeceraPerteneceAEmpresa(cabecera: string, esperada: string): boolean {
+export function empresaEsLaEsperada(nombreEnPantalla: string, esperada: string): boolean {
   const nombre = normalizar(esperada);
   if (nombre === "") return false;
-  return normalizar(cabecera).startsWith(`${nombre}${SEPARADOR_SUCURSAL}`);
+  return normalizar(nombreEnPantalla) === nombre;
 }
