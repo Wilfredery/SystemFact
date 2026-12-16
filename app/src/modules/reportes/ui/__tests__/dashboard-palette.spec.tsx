@@ -36,3 +36,30 @@ describe("dashboard — F0 tokens only (S6)", () => {
     expect(fuente).toMatch(/text-danger/);
   });
 });
+
+describe("dashboard page — tinta y sello identity contract (S4, PR #1)", () => {
+  const pagina = (): string => readFileSync(path.join(RAIZ, ARCHIVOS[0]), "utf8");
+
+  it("removes the duplicate branding inner header (no SF accent tile, no repeated brand)", () => {
+    const fuente = pagina();
+    expect(fuente).not.toContain("SystemFact");
+    expect(fuente).not.toContain(">SF<");
+  });
+
+  it("keeps the single sign-out affordance (the shell has none)", () => {
+    const fuente = pagina().replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(fuente.match(/Cerrar sesión/g) ?? []).toHaveLength(1);
+    expect(fuente.match(/action=\{logoutAction\}/g) ?? []).toHaveLength(1);
+  });
+
+  it("replaces the middle-dot greeting with structural spans (shell Sucursal-tag pattern)", () => {
+    const fuente = pagina();
+    expect(fuente).not.toContain("·");
+    expect(fuente).toContain("Sucursal {user.sucursal.nombre}");
+    expect(fuente).toContain("border-l-2 border-line");
+  });
+
+  it("keeps the empresa/sucursal <p> directly after the <h1> (prod session smoke contract)", () => {
+    expect(pagina()).toMatch(/<\/h1>\s*<p\b/);
+  });
+});

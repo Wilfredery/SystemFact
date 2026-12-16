@@ -2,9 +2,10 @@
  * `/dashboard` route — the REAL KPI dashboard replacing the provisional placeholder
  * (AC docs/15 §8.9; DB-1, DB-2).
  *
- * Server component (AGENTS.md "server components by default"). It keeps the session header
- * (name / empresa / sucursal + logout) and replaces the empty panel body with the role-aware
- * KPI tiles, fetched through `consultarDashboardAction` — the single thin adapter that owns
+ * Server component (AGENTS.md "server components by default"). The shell owns the branding
+ * header, so the dashboard renders only the greeting (empresa + Sucursal tag as structural
+ * spans), the single "Cerrar sesión" control and the role-aware KPI tiles, fetched through
+ * `consultarDashboardAction` — the single thin adapter that owns
  * the tenant transaction and the SERVER-side role gate (DB-2). The page itself queries NO
  * data: the use case decides (from the user's real DB roles) whether to widen company-wide
  * (Admin), pin to the assignment branch (Cobrador → CxC family only), or refuse
@@ -33,35 +34,34 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-sm font-bold text-accent-fg">
-            SF
-          </div>
-          <span className="text-lg font-semibold text-ink">
-            SystemFact
-          </span>
-        </div>
-
-        <form action={logoutAction}>
-          <button
-            type="submit"
-            className="flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium text-ink outline-none transition hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Cerrar sesión
-          </button>
-        </form>
-      </header>
-
+      {/* Tinta y sello (odd/tasks/ui-identity-arc.md S4, PR #1): the shell owns
+          the branding header (empresa + Sucursal tag), so the dashboard's
+          duplicate inner header is gone. The shell has NO sign-out affordance,
+          so this page keeps the single "Cerrar sesión" control. */}
       <main className="flex flex-1 flex-col items-start gap-6 px-6 py-10">
-        <div>
-          <h1 className="text-2xl font-semibold text-ink">
-            Hola, {user.nombre}
-          </h1>
-          <p className="text-ink-muted">
-            {user.empresa?.nombreComercial ?? "Empresa"}
-            {user.sucursal ? ` · ${user.sucursal.nombre}` : ""}
-          </p>
+        <div className="flex w-full flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold text-ink">
+              Hola, {user.nombre}
+            </h1>
+            <p className="flex flex-wrap items-center gap-x-2 text-ink-muted">
+              <span>{user.empresa?.nombreComercial ?? "Empresa"}</span>
+              {user.sucursal && (
+                <span className="border-l-2 border-line pl-2.5 text-xs font-semibold text-ink-muted">
+                  Sucursal {user.sucursal.nombre}
+                </span>
+              )}
+            </p>
+          </div>
+
+          <form action={logoutAction}>
+            <button
+              type="submit"
+              className="flex h-11 items-center justify-center rounded-lg border border-line px-4 text-sm font-medium text-ink outline-none transition hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Cerrar sesión
+            </button>
+          </form>
         </div>
 
         {resultado.ok ? (

@@ -101,17 +101,22 @@ describe("table classes — the shared recipe (S1, S3)", () => {
     expect(CLASE_TABLA).toContain("text-sm");
   });
 
+  it("uses border-separate + border-spacing-0 so dotted cell rules paint per cell (tinta y sello)", () => {
+    expect(CLASE_TABLA).toContain("border-separate");
+    expect(CLASE_TABLA).toContain("border-spacing-0");
+    expect(CLASE_TABLA).not.toContain("border-collapse");
+  });
+
   it("the header band is opaque but does NOT sticky-capture the table (no internal scroll region)", () => {
     expect(CLASE_TABLA_CABECERA).toContain("bg-surface");
     expect(CLASE_TABLA_CABECERA).not.toContain("sticky");
   });
 
-  it("styles headers once: small uppercase muted labels with a 2px hairline", () => {
+  it("styles headers once: sentence-case muted labels with a 2px hairline (no ALL-CAPS)", () => {
     expect(CLASE_TABLA_TH).toContain("px-4");
     expect(CLASE_TABLA_TH).toContain("text-xs");
-    expect(CLASE_TABLA_TH).toContain("font-semibold");
-    expect(CLASE_TABLA_TH).toContain("uppercase");
-    expect(CLASE_TABLA_TH).toContain("tracking-wide");
+    expect(CLASE_TABLA_TH).toContain("font-medium");
+    expect(CLASE_TABLA_TH).not.toContain("uppercase");
     expect(CLASE_TABLA_TH).toContain("text-ink-muted");
     expect(CLASE_TABLA_TH).toContain("border-b-2 border-line");
     expect(CLASE_TABLA_TH).toContain("whitespace-nowrap");
@@ -131,10 +136,17 @@ describe("table classes — the shared recipe (S1, S3)", () => {
     expect(CLASE_TABLA_TR).toContain("focus-within:outline-link");
   });
 
-  it("cells share the padding, middle alignment and hairline", () => {
+  it("cells share the padding, middle alignment and the dotted derived separator", () => {
     expect(CLASE_TABLA_TD).toContain("px-4");
     expect(CLASE_TABLA_TD).toContain("align-middle");
-    expect(CLASE_TABLA_TD).toContain("border-b border-line");
+    expect(CLASE_TABLA_TD).toContain("border-b");
+    expect(CLASE_TABLA_TD).toContain("border-dotted");
+    // Ratified contrast (same values as CxcBoardScreen): 70% ink-muted + line
+    // for the row rule (>=3:1 on --surface in both registries), never a new hex.
+    expect(CLASE_TABLA_TD).toContain(
+      "border-b-[color:color-mix(in_srgb,var(--ink-muted)_70%,var(--line))]",
+    );
+    expect(CLASE_TABLA_TD).not.toContain("border-b border-line");
     expect(CLASE_TABLA_TD_R).toContain("text-right");
     expect(CLASE_TABLA_TD_R).toContain("tabular-nums");
   });

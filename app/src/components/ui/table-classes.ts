@@ -11,7 +11,12 @@
  * plus hover confirmation and the alignment discipline (numbers right +
  * tabular, text left, actions right) stay.
  *
- * Token classes only: no raw Tailwind palette, no arbitrary color, no `dark:`
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4): `border-separate` with a
+ * dotted separator derived through color-mix from the registry (same values as
+ * `CxcBoardScreen`), sentence-case headers (no ALL-CAPS) and the restrained
+ * surface hierarchy — every list family inherits this one recipe.
+ *
+ * Token classes only: no raw Tailwind palette, no raw hex, no `dark:`
  * variant (the F0 system is light-only; `src/shared/ui/__tests__/palette-global.spec.ts`).
  */
 
@@ -32,16 +37,26 @@ export const CLASE_TABLA_CONTENEDOR =
  */
 export const CLASE_TABLA_REGION = "relative w-full overflow-x-auto";
 
-/** The table itself; the `w-full text-left text-sm` base keeps the fluid pins. */
-export const CLASE_TABLA = "w-full text-left text-sm border-collapse";
+/** The table itself; the `w-full text-left text-sm` base keeps the fluid pins.
+ *  Tinta y sello (S4): `border-separate border-spacing-0` so each cell paints
+ *  its own dotted separator (border-collapse drops separated cell rules). */
+export const CLASE_TABLA = "w-full text-left text-sm border-separate border-spacing-0";
 
 /** The header band: opaque over the table frame. NOT sticky — stickiness
  *  required the retired internal vertical scroll (owner correction above). */
 export const CLASE_TABLA_CABECERA = "bg-surface";
 
-/** Header cell: small uppercase muted label over a 2px hairline. */
+/**
+ * Dotted separator colors derived from the registry (the SAME values as the
+ * ratified tinta-sello board, `CxcBoardScreen`'s `--cxc-punteado`): row rule
+ * 70% ink-muted + line (>=3:1 on --surface in both registries), never a new hex.
+ */
+const PUNTEADO_FILA =
+  "border-b-[color:color-mix(in_srgb,var(--ink-muted)_70%,var(--line))]";
+
+/** Header cell: sentence-case muted label over the 2px hairline (no ALL-CAPS). */
 export const CLASE_TABLA_TH =
-  "px-4 py-2 text-left text-xs font-semibold uppercase tracking-wide text-ink-muted border-b-2 border-line whitespace-nowrap";
+  "px-4 py-2 text-left text-xs font-medium text-ink-muted border-b-2 border-line whitespace-nowrap";
 
 /** Header cell for a numeric column. */
 export const CLASE_TABLA_TH_R = `${CLASE_TABLA_TH} text-right tabular-nums`;
@@ -60,8 +75,8 @@ export const CLASE_TABLA_TH_R = `${CLASE_TABLA_TH} text-right tabular-nums`;
 export const CLASE_TABLA_TR =
   "bg-surface even:bg-surface-muted hover:bg-surface-raised focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-link";
 
-/** Body cell. */
-export const CLASE_TABLA_TD = "px-4 py-2 align-middle border-b border-line";
+/** Body cell: dotted separator derived from the registry (tinta y sello). */
+export const CLASE_TABLA_TD = `px-4 py-2 align-middle border-b border-dotted ${PUNTEADO_FILA}`;
 
 /** Body cell for a numeric column. */
 export const CLASE_TABLA_TD_R = `${CLASE_TABLA_TD} text-right tabular-nums`;
