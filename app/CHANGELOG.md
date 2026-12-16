@@ -1,3 +1,9 @@
+## [0.79.0](https://github.com/Wilfredery/SystemFact/compare/v0.78.0...v0.79.0) (2026-12-16)
+
+### Features
+
+* **dashboard:** primera familia del restyle tinta y sello — la receta compartida de tablas pasa a separadores punteados con `border-separate` y encabezados sin mayúsculas forzadas (16 listas la heredan), el dashboard pierde su encabezado de marca duplicado, saluda con elementos estructurales sin punto medio y presenta sus KPIs con cifras tabulares en paneles jerárquicos sobrios (odd/tasks/ui-identity-arc.md S4).
+
 ## [0.78.0](https://github.com/Wilfredery/SystemFact/compare/v0.77.0...v0.78.0) (2026-12-15)
 
 ### Features
