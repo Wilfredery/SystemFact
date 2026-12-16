@@ -1,3 +1,9 @@
+## [0.81.0](https://github.com/Wilfredery/SystemFact/compare/v0.80.0...v0.81.0) (2026-12-16)
+
+### Features
+
+* **cobros:** las subpantallas de cobros (estado de cuenta, detalle de factura, reimpresión de recibo) adoptan la identidad tinta y sello — chips de estado con punto de color y etiqueta para todos los estados (corrige el par PAGADA roto), títulos de documento en serif con el correlativo como elemento propio, separaciones estructurales sin punto medio y la regla de cabecera punteada derivada de tokens; el bloque de impresión fiscal queda intacto (odd/tasks/ui-identity-arc.md S4).
+
 ## [0.80.0](https://github.com/Wilfredery/SystemFact/compare/v0.79.0...v0.80.0) (2026-12-16)
 
 ### Features
