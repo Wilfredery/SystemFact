@@ -8,10 +8,11 @@
  * cannot resolve the tenant session, so the theme reaches first paint through
  * the small `sf-tema` cookie set by the theme Server Action (alongside the
  * durable PREFERENCIA_USUARIO row). The root layout reads ONLY the cookie (no
- * extra DB hop on every request); the DB row stays the durable copy. Seeding
- * the cookie from the DB after login is a documented follow-up (the login
- * action lives outside this PR's edit surfaces), so a user's saved theme
- * applies from their first save onward.
+ * extra DB hop on every request); the DB row stays the durable copy. The login
+ * action seeds the cookie from the persisted row (PR-C, S2 follow-up closed):
+ * a saved theme applies on any device from the first login, before any save.
+ * A user with no preference row yet gets no cookie — the browser's
+ * prefers-color-scheme stays in charge until the first explicit save.
  *
  * TOKENS_CLAROS mirrors the ratified `:root` light registry in globals.css
  * (locked byte-equal by tema.spec.ts): an explicit CLARO choice must win over

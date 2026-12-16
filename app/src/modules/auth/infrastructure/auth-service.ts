@@ -22,12 +22,20 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 // Leaf module on purpose, not the `tenant-runtime` barrel: `tenant-runtime`
 // imports `auth-identity`, which imports this file's collaborators. Importing
 // the leaf at every call site makes the cycle-avoidance explicit where the
 // dependency actually is instead of relying on the re-export.
 import { setLoginFlow } from "@/modules/tenant/infrastructure/login-flow";
+import {
+  abrirSavepoint,
+  liberarSavepoint,
+  revertarSavepoint,
+} from "@/modules/tenant/infrastructure/savepoint";
+import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { normalizarTema, type Tema } from "@/modules/ajustes/domain/tema";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import { aceptacionesDeUsuarioEnTx } from "@/modules/auth/infrastructure/aceptacion-repository";
 import {
@@ -88,6 +96,16 @@ export type AuthResult =
        * the caller keeps the plain landing and the layout gate still enforces.
        */
       pendientes: readonly DocumentoAceptable[] | null;
+      /**
+       * PR-C (odd/tasks/ui-identity-arc.md follow-up + the documented gap in
+       * ajustes/domain/tema.ts): the account's persisted theme preference read
+       * inside the SAME login transaction that records the LOGIN audit row
+       * (no extra round trip), used by the login Server Action to seed the
+       * sf-tema cookie pre-paint. `null` means no PREFERENCIA_USUARIO row (or a
+       * failed read, logged and ignored) so NO cookie is seeded and the
+       * browser's prefers-color-scheme stays in charge until the first save.
+       */
+      temaPreferido: Tema | null;
     }
   | { ok: false; code: AuthErrorCode; message: string; cuentaComoIntento: boolean };
 
@@ -110,6 +128,11 @@ export type AuthResult =
  * window (post-enlace), WITHOUT a second transaction and WITHOUT widening any
  * GUC (the count filters `empresaId` explicitly AND rides the pinned GUC).
  * Nothing else about the row changes: the count is read-only.
+ *
+ * PR-C: `leerTemaPreferido` makes this SAME transaction read the account's
+ * PREFERENCIA_USUARIO theme (self-read RLS via `app.current_usuario_id`, pinned
+ * to the anchor). The read is savepoint-isolated: a failure is logged and
+ * returns null so the audit row and the login result are never broken.
  *
  * A failure propagates (design.md: "failure propagates rather than silently
  * losing security evidence") — the caller surfaces it; we never swallow it.
@@ -154,11 +177,69 @@ export async function leerPendientesLogin(
   }
 }
 
+/**
+ * PR-C — reads the account's PREFERENCIA_USUARIO theme inside the login audit
+ * transaction so seeding the sf-tema cookie adds no extra DB round trip.
+ *
+ * RLS: PREFERENCIA_USUARIO is self-only via `app.current_usuario_id`, so the
+ * caller pins that GUC to the authenticating row's usuarioId before the read
+ * (migration 20261215230000).
+ *
+ * NEVER BREAKS LOGIN: the seed is a pre-paint convenience over the durable row,
+ * so a read failure is isolated with a savepoint (keeping the enclosing
+ * transaction usable), logged, and returned as null — the login verdict and the
+ * LOGIN audit row stand. No row -> null -> the action seeds no cookie.
+ */
+async function leerTemaPreferidoLoginEnTx(
+  tx: Prisma.TransactionClient,
+  usuarioId: number,
+): Promise<Tema | null> {
+  const SAVEPOINT = "sf_login_tema_leer";
+  const prismaTx = tx as unknown as PrismaTx;
+  const guarda = await abrirSavepoint(prismaTx, SAVEPOINT);
+  try {
+    await tx.$executeRaw`SELECT set_config('app.current_usuario_id', ${String(
+      usuarioId,
+    )}, true)`;
+    const fila = await tx.preferenciaUsuario.findUnique({
+      where: { usuarioId },
+      select: { tema: true },
+    });
+    if (guarda) await liberarSavepoint(prismaTx, SAVEPOINT);
+    if (fila === null) return null;
+    return normalizarTema(fila.tema);
+  } catch (error) {
+    if (guarda) {
+      try {
+        await revertarSavepoint(prismaTx, SAVEPOINT);
+      } catch (rollbackError) {
+        console.error(
+          "[auth.login] theme preference savepoint rollback failed",
+          rollbackError instanceof Error ? rollbackError.name : "unknown",
+        );
+      }
+    }
+    console.error(
+      "[auth.login] theme preference read unavailable; skipping sf-tema seed",
+      error instanceof Error ? error.name : "unknown",
+    );
+    return null;
+  }
+}
+
+export interface ResultadoAuditoriaSesion {
+  readonly sucursalesActivas: number | null;
+  readonly temaPreferido: Tema | null;
+}
+
 export async function registrarAuditoriaSesion(
   accion: "LOGIN" | "LOGOUT",
   anchor: { readonly empresaId: number; readonly usuarioId: number },
-  options: { readonly sucursalesActivasDeEmpresa?: boolean } = {},
-): Promise<number | null> {
+  options: {
+    readonly sucursalesActivasDeEmpresa?: boolean;
+    readonly leerTemaPreferido?: boolean;
+  } = {},
+): Promise<ResultadoAuditoriaSesion> {
   return prisma.$transaction(async (tx) => {
     await setLoginFlow(tx);
     await tx.$executeRaw`SELECT set_config('app.current_empresa_id', ${String(
@@ -176,7 +257,12 @@ export async function registrarAuditoriaSesion(
       idEntidad: String(anchor.usuarioId),
       sucursalId: null,
     });
-    return sucursalesActivas;
+    // PR-C: piggyback the preference read on this SAME login transaction.
+    const temaPreferido =
+      options.leerTemaPreferido === true
+        ? await leerTemaPreferidoLoginEnTx(tx, anchor.usuarioId)
+        : null;
+    return { sucursalesActivas, temaPreferido };
   });
 }
 
@@ -442,11 +528,12 @@ export async function loginWithCredenciales(
   // empresa's active-branch count for the post-login landing decision — the
   // count runs only AFTER credentials verified + sub bound + enlace ok, so it
   // is reached by the account holder only.
-  const activeBranchCount = await registrarAuditoriaSesion(
+  const sesionLogin = await registrarAuditoriaSesion(
     "LOGIN",
     { empresaId: usuario.empresaId, usuarioId: usuario.id },
-    { sucursalesActivasDeEmpresa: true },
+    { sucursalesActivasDeEmpresa: true, leerTemaPreferido: true },
   );
+  const activeBranchCount = sesionLogin.sucursalesActivas;
   if (activeBranchCount === null) {
     // Cannot happen with `sucursalesActivasDeEmpresa: true`; the guard keeps
     // the payload construction explicit instead of relying on the non-null
@@ -464,7 +551,13 @@ export async function loginWithCredenciales(
     usuarioId: usuario.id,
   });
 
-  return { ok: true, esAdmin, activeBranchCount, pendientes };
+  return {
+    ok: true,
+    esAdmin,
+    activeBranchCount,
+    pendientes,
+    temaPreferido: sesionLogin.temaPreferido,
+  };
 }
 
 /**

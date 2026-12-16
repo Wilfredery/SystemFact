@@ -1,9 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "@/lib/zod";
 import { createClient } from "@/lib/supabase/client";
+import { withSecureOnHttps } from "@/lib/supabase/cookie-options";
+import { NOMBRE_COOKIE_TEMA, type Tema } from "@/modules/ajustes/domain/tema";
 import { loginWithCredenciales } from "@/modules/auth/infrastructure/auth-service";
 import {
   AUTH_CAMPOS_REQUERIDOS,
@@ -33,6 +35,43 @@ const loginInputSchema = z.object({
   nombreUsuario: z.string().trim().min(1).max(255),
   password: z.string().min(1).max(255),
 });
+
+// Same sf-tema cookie contract as guardarTemaUsuario (ajustes/http/actions.ts):
+// path /, httpOnly, sameSite lax, 1-year maxAge, Secure only on HTTPS via
+// withSecureOnHttps. Duplicated here because the Ajustes constant is
+// module-private; keep the two in sync.
+const COOKIE_TEMA_MAX_AGE_SEGUNDOS = 60 * 60 * 24 * 365;
+
+/**
+ * PR-C — seeds the `sf-tema` cookie from the persisted PREFERENCIA_USUARIO row
+ * (read inside the login transaction) so a user's saved theme applies on ANY
+ * device before their first Ajustes save. No row -> no cookie (the browser's
+ * prefers-color-scheme stays in charge, unchanged default behavior).
+ *
+ * NEVER BREAKS LOGIN: this is a pre-paint convenience over the durable row, so
+ * failures are logged and the login continues to its landing redirect.
+ */
+async function sembrarCookieTemaLogin(
+  tema: Tema | null,
+  forwardedProto: string | null,
+): Promise<void> {
+  if (tema !== "CLARO" && tema !== "OSCURO") return;
+  try {
+    const cookieStore = await cookies();
+    cookieStore.set(NOMBRE_COOKIE_TEMA, tema, {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: COOKIE_TEMA_MAX_AGE_SEGUNDOS,
+      ...withSecureOnHttps({}, forwardedProto),
+    });
+  } catch (error) {
+    console.error(
+      "[auth.login] sf-tema cookie seed failed; login continues",
+      error instanceof Error ? error.name : "unknown",
+    );
+  }
+}
 
 /**
  * Logs a user in using `nombreUsuario` + password (ADR-014).
@@ -123,6 +162,14 @@ export async function login(
 
   // Honest typos must not follow the user into their next session (S6).
   await registrarExitoDeLogin(nombreUsuario, ip, almacenIntentosPrisma);
+
+  // PR-C seed: placed AFTER the auth verdict is final (never for a failed
+  // login). The preference was read inside the login transaction; no row ->
+  // temaPreferido null -> no cookie seeded.
+  await sembrarCookieTemaLogin(
+    result.temaPreferido,
+    cabeceras.get("x-forwarded-proto"),
+  );
 
   // The landing is decided HERE, in ONE redirect (design D2 + data-lifecycle S4):
   // when the account owes legal documents the destination is the acceptance page

@@ -14,6 +14,7 @@ jest.mock("next/navigation", () => ({
 
 jest.mock("next/headers", () => ({
   headers: jest.fn(),
+  cookies: jest.fn(),
 }));
 
 jest.mock("@/modules/auth/application/verificar-throttle-login", () => ({
@@ -31,7 +32,7 @@ jest.mock("@/modules/auth/infrastructure/login-attempt-repository", () => ({
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { loginWithCredenciales } from "@/modules/auth/infrastructure/auth-service";
 import {
   descartarIntentoDeLogin,
@@ -50,6 +51,8 @@ import {
 const loginWithCredencialesMock = loginWithCredenciales as unknown as jest.Mock;
 const redirectMock = redirect as unknown as jest.Mock;
 const headersMock = headers as unknown as jest.Mock;
+const cookiesMock = cookies as unknown as jest.Mock;
+const setCookieMock = jest.fn();
 const intentarAccesoMock = intentarAccesoDeLogin as unknown as jest.Mock;
 const descartarIntentoMock = descartarIntentoDeLogin as unknown as jest.Mock;
 const registrarExitoMock = registrarExitoDeLogin as unknown as jest.Mock;
@@ -70,6 +73,7 @@ describe("login — post-login landing branch (design D2)", () => {
     headersMock.mockResolvedValue(
       new Headers({ "x-forwarded-for": "203.0.113.7" }),
     );
+    cookiesMock.mockResolvedValue({ set: setCookieMock });
     intentarAccesoMock.mockResolvedValue({ permitido: true, intentoId: 11 });
   });
 
@@ -179,6 +183,7 @@ describe("login — brute-force throttle wiring (docs/22 T3)", () => {
     headersMock.mockResolvedValue(
       new Headers({ "x-forwarded-for": "203.0.113.7" }),
     );
+    cookiesMock.mockResolvedValue({ set: setCookieMock });
     intentarAccesoMock.mockResolvedValue({ permitido: true, intentoId: 11 });
   });
 
@@ -386,6 +391,7 @@ describe("login — C4 lenient username normalization (multi-company)", () => {
     (createClient as unknown as jest.Mock).mockResolvedValue({ auth: {} });
     redirectMock.mockImplementation(() => undefined);
     headersMock.mockResolvedValue(new Headers({ "x-forwarded-for": "203.0.113.7" }));
+    cookiesMock.mockResolvedValue({ set: setCookieMock });
     intentarAccesoMock.mockResolvedValue({ permitido: true, intentoId: 11 });
     loginWithCredencialesMock.mockResolvedValue({
       ok: true,
@@ -475,5 +481,135 @@ describe("login — C4 lenient username normalization (multi-company)", () => {
     expect(r.error).toBe("Debes indicar tu usuario y contraseña.");
     expect(intentarAccesoMock).not.toHaveBeenCalled();
     expect(loginWithCredencialesMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("login — sf-tema cookie seed from PREFERENCIA_USUARIO (PR-C)", () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    redirectMock.mockImplementation(() => undefined);
+    headersMock.mockResolvedValue(new Headers({ "x-forwarded-for": "203.0.113.7" }));
+    cookiesMock.mockResolvedValue({ set: setCookieMock });
+    intentarAccesoMock.mockResolvedValue({ permitido: true, intentoId: 11 });
+  });
+
+  it("sets sf-tema to OSCURO with the exact Ajustes cookie contract", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: "OSCURO",
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(setCookieMock).toHaveBeenCalledTimes(1);
+    expect(setCookieMock).toHaveBeenCalledWith("sf-tema", "OSCURO", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+    expect(redirectMock).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("sets sf-tema to CLARO when the stored preference is CLARO", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: "CLARO",
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(setCookieMock).toHaveBeenCalledWith("sf-tema", "CLARO", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  });
+
+  it("sets NO cookie when the user has no persisted preference row", async () => {
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: null,
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(setCookieMock).not.toHaveBeenCalled();
+    // The browser's prefers-color-scheme stays in charge, and login still lands.
+    expect(redirectMock).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("marks the cookie Secure on HTTPS exactly like guardarTemaUsuario", async () => {
+    headersMock.mockResolvedValue(
+      new Headers({ "x-forwarded-for": "203.0.113.7", "x-forwarded-proto": "https" }),
+    );
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: "OSCURO",
+    });
+
+    await login({ error: null }, formData("ana", "pw"));
+
+    expect(setCookieMock).toHaveBeenCalledWith("sf-tema", "OSCURO", {
+      path: "/",
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+      secure: true,
+    });
+  });
+
+  it("never seeds a cookie when the auth verdict is a failure", async () => {
+    // Even if a preference value were somehow attached to a refusal, the seed
+    // is placed AFTER the verdict and must not run.
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: false,
+      code: AUTH_CREDENCIALES_INVALIDAS,
+      message: messageFor(AUTH_CREDENCIALES_INVALIDAS),
+      cuentaComoIntento: true,
+      temaPreferido: "OSCURO",
+    });
+
+    const result = await login({ error: null }, formData("ana", "bad"));
+
+    expect(result).toEqual({ error: "Credenciales inválidas" });
+    expect(setCookieMock).not.toHaveBeenCalled();
+    expect(redirectMock).not.toHaveBeenCalled();
+  });
+
+  it("a cookie-seed failure logs and still lands the successful login", async () => {
+    setCookieMock.mockImplementation(() => {
+      throw new Error("cookies unavailable");
+    });
+    loginWithCredencialesMock.mockResolvedValue({
+      ok: true,
+      esAdmin: false,
+      activeBranchCount: 1,
+      pendientes: [],
+      temaPreferido: "OSCURO",
+    });
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      await login({ error: null }, formData("ana", "pw"));
+
+      expect(errorSpy).toHaveBeenCalled();
+      expect(redirectMock).toHaveBeenCalledWith("/dashboard");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
