@@ -276,7 +276,7 @@ describe("06b Resumen del día (S2)", () => {
   it("links back to the close with the wireframe anchor label", () => {
     renderizar();
 
-    const enlace = screen.getByRole("link", { name: "Ver cierre de caja →" });
+    const enlace = screen.getByRole("link", { name: "Ver cierre de caja" });
     expect(enlace).toHaveAttribute("href", "#caja-cierre");
   });
 });

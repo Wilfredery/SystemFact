@@ -41,14 +41,14 @@ import { TIPOS_COMPRA_FILTRO } from "./compras-filtros";
 export const TIPOS_COMPRA_FORMULARIO: readonly { valor: string; etiqueta: string }[] =
   TIPOS_COMPRA_FILTRO.filter((t) => t.valor !== "");
 
-/** The receipt NCF kind a purchase type is billed with (S1: mercancía → B01). */
+/** The receipt NCF kind a purchase type is billed with (S1: mercancía becomes B01). */
 export function tipoNcfParaCompra(tipoCompra: string): TipoNcfCompra {
   return tipoCompra === TIPO_COMPRA.MERCANCIA
     ? TIPO_NCF_COMPRA.B01
     : TIPO_NCF_COMPRA.B11;
 }
 
-/** Display text of the wireframe's "Formal → B01" / "Informal (B11)" concept. */
+/** Display text of the wireframe's formal (B01) / informal (B11) concept. */
 export function etiquetaComprobanteCompra(tipoCompra: string): string {
   return tipoNcfParaCompra(tipoCompra) === TIPO_NCF_COMPRA.B01
     ? "B01 — Formal"

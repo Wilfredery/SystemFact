@@ -240,7 +240,7 @@ test.describe("/caja (caja T5)", () => {
         exact: true,
       }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ver cierre de caja →" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ver cierre de caja" })).toBeVisible();
 
     // --- Exportar PDF: the link really answers a PDF (S4/S9) ----------------
     const exportar = page.getByRole("link", { name: "Exportar PDF" });

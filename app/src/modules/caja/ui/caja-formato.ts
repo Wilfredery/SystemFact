@@ -29,7 +29,7 @@ export const HINT_PROXIMAMENTE = "Próximamente";
  */
 export const RUTA_CIERRE_PDF = "/api/caja/cierre-pdf";
 
-/** The anchor target of the 06a section (S2: "Ver cierre de caja →"). */
+/** The anchor target of the 06a section (S2: "Ver cierre de caja"). */
 export const ANCLA_CIERRE = "caja-cierre";
 
 /** Stable test ids — the RTL specs and the panels share one literal home. */
@@ -66,9 +66,9 @@ export function esMontoNegativo(valor: string): boolean {
 }
 
 /**
- * A signed `Decimal(12,2)` string → Dominican display that KEEPS the sign in front of the currency
- * (`"-499.50"` → `"-RD$ 499.50"`). The shared `formatearMonto` returns negatives verbatim, so the
- * sign is split off here and the magnitude formatted by that single money helper.
+ * Formats a signed `Decimal(12,2)` string for Dominican display, KEEPING the sign in front of the
+ * currency (`"-499.50"` becomes `"-RD$ 499.50"`). The shared `formatearMonto` returns negatives
+ * verbatim, so the sign is split off here and the magnitude formatted by that single money helper.
  */
 export function formatearMontoConSigno(valor: string): string {
   const t = valor.trim();
@@ -91,15 +91,15 @@ export function etiquetaAlcance(alcance: {
 }
 
 /**
- * A `Pago.metodoPago` enum value → the wireframe row label (`EFECTIVO` → `Efectivo`). An unknown
- * value still renders readable (never hidden, never blank).
+ * Maps a `Pago.metodoPago` enum value to its wireframe row label (`EFECTIVO` becomes `Efectivo`).
+ * An unknown value still renders readable (never hidden, never blank).
  */
 export function etiquetaMetodo(metodo: string): string {
   const texto = metodo.replace(/_/g, " ").toLowerCase();
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
-/** The 06b "Margen %" cell: the DTO already carries one decimal (`"32.6"` → `"32.6%"`). */
+/** The 06b "Margen %" cell: the DTO already carries one decimal (`"32.6"` becomes `"32.6%"`). */
 export function formatearMargen(porcentaje: string): string {
   return `${porcentaje.trim()}%`;
 }

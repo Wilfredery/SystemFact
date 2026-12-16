@@ -21,7 +21,8 @@
 import type { consultarCxPAction } from "@/modules/reportes/http/actions.lectura";
 import { formatearMonto } from "@/shared/ui/format/money";
 import { formatearFechaSD } from "@/shared/ui/format/date";
-import { etiquetaEstadoCompra } from "./compras-filtros";
+import { ChipEstadoCompra } from "./ChipEstadoCompra";
+import { CLASE_PANEL_RESULTADO, CLASE_SEPARADOR_PUNTEADO } from "./estilos-compra";
 import {
   CLASE_TABLA,
   CLASE_TABLA_CABECERA,
@@ -65,14 +66,19 @@ export function CxpPanel({
   return (
     <section
       aria-label="Cuentas por pagar"
-      className="mt-10 rounded-lg border border-line p-5"
+      className={`mt-10 ${CLASE_PANEL_RESULTADO}`}
     >
       <div className="mb-3">
         <h2 className="text-lg font-semibold text-ink">
           Cuentas por pagar
         </h2>
-        <p className="text-sm text-ink-muted">
-          Saldo pendiente total: {formatearMonto(saldoTotal)} · {comprasAbiertas} compras abiertas
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink-muted">
+          <span className="tabular-nums">
+            Saldo pendiente total: {formatearMonto(saldoTotal)}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {comprasAbiertas} compras abiertas
+          </span>
         </p>
       </div>
 
@@ -112,7 +118,9 @@ export function CxpPanel({
                   <td className={TD_R}>{formatearMonto(f.total)}</td>
                   <td className={TD_R}>{formatearMonto(f.pagado)}</td>
                   <td className={`${TD_R} font-medium`}>{formatearMonto(f.saldoPendiente)}</td>
-                  <td className={TD}>{etiquetaEstadoCompra(f.estado)}</td>
+                  <td className={TD}>
+                    <ChipEstadoCompra estado={f.estado} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -134,8 +142,13 @@ export function CxpPanel({
             Siguiente
           </a>
         )}
-        <span className="text-ink-muted">
-          Página {pagina.page} de {totalPaginas} · {pagina.total} resultados
+        <span className="flex flex-wrap items-center gap-x-3 text-ink-muted">
+          <span className="tabular-nums">
+            Página {pagina.page} de {totalPaginas}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {pagina.total} resultados
+          </span>
         </span>
       </nav>
     </section>
