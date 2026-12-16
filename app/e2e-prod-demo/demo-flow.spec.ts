@@ -59,9 +59,12 @@ const run: {
 async function statementInvoiceIds(page: Page, clienteId: number): Promise<Set<number>> {
   await page.goto(`/cobros/estado-cuenta/${clienteId}`);
   await expect(page.getByText("Cargando estado de cuenta…")).toHaveCount(0, { timeout: SLOW });
-  await expect(
-    page.getByRole("heading", { name: new RegExp(`Estado de cuenta · Cliente #${clienteId}`) }),
-  ).toBeVisible({ timeout: SLOW });
+  await expect(page.getByRole("heading", { name: "Estado de cuenta" })).toBeVisible({
+    timeout: SLOW,
+  });
+  await expect(page.getByTestId("estado-cuenta-cliente")).toHaveText(`Cliente #${clienteId}`, {
+    timeout: SLOW,
+  });
   const testIds = await page
     .locator('[data-testid^="estado-cuenta-fila-"]')
     .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-testid") ?? ""));
@@ -73,7 +76,11 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
 
   test("the demo identity is bound to the expected empresa (guard, no writes)", async ({ page }) => {
     // The guard already ran inside the `page` fixture; this test is its report line.
-    await expect(page.getByTestId("app-shell-header")).toContainText("· Sucursal");
+    // Tinta y sello S4 (PR #404): the header renders the empresa in its own
+    // `empresa-nombre` element (the fixture guard already asserted the exact
+    // demo empresa) and the Sucursal as a separate tag — no middle dot.
+    await expect(page.getByTestId("empresa-nombre")).toBeVisible();
+    await expect(page.getByTestId("app-shell-header")).toContainText("Sucursal");
     expectNoCspOnPage(page, "the demo login -> dashboard journey");
   });
 
@@ -85,7 +92,7 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
     await openPos(page);
     await addProduct(page, product.name);
     await expect(
-      page.getByText("Cash (Consumidor Final)", { exact: true }),
+      page.getByText("Consumidor Final (predeterminado)", { exact: true }),
       "the default client must be Consumidor Final (cash)",
     ).toBeVisible();
     const draftId = await saveDraft(page);
@@ -113,7 +120,7 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
 
     await openPos(page);
     await page
-      .getByRole("combobox", { name: "Client selection" })
+      .getByRole("combobox", { name: "Selección de cliente" })
       .selectOption(String(credit.id));
     // Since v0.73.3 the credit TERM is admin-only: the demo sales role sees the plain
     // "Crédito" badge (credit derived, no days). The days are accepted when shown.
@@ -179,7 +186,7 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
 
     await openPos(page);
     // Board-02 S6: the drafts/confirmed-sells card is collapsed by default.
-    await page.getByRole("button", { name: /My drafts/ }).click();
+    await page.getByRole("button", { name: /Mis borradores/ }).click();
     await page.getByRole("button", { name: `Devolver venta ${sale!.ventaId}` }).click();
     await expect(
       page.getByRole("heading", { name: new RegExp(`Devolver venta #${sale!.ventaId}`) }),
@@ -204,9 +211,13 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
 
     // The estado de cuenta still renders the invoice after the credit note.
     await page.goto(`/cobros/estado-cuenta/${run.credit!.id}`);
-    await expect(
-      page.getByRole("heading", { name: new RegExp(`Estado de cuenta · Cliente #${run.credit!.id}`) }),
-    ).toBeVisible({ timeout: SLOW });
+    await expect(page.getByRole("heading", { name: "Estado de cuenta" })).toBeVisible({
+      timeout: SLOW,
+    });
+    await expect(page.getByTestId("estado-cuenta-cliente")).toHaveText(
+      `Cliente #${run.credit!.id}`,
+      { timeout: SLOW },
+    );
     expectNoCspOnPage(page, "the return journey");
   });
 });
