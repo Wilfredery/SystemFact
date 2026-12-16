@@ -1,3 +1,9 @@
+## [0.77.0](https://github.com/Wilfredery/SystemFact/compare/v0.76.0...v0.77.0) (2026-12-15)
+
+### Features
+
+* **ajustes:** fundamento de datos para la pantalla Ajustes — migración con las tablas `PREFERENCIA_USUARIO` (tema claro/oscuro por usuario, escritura RLS solo de la fila propia) y `PERSONALIZACION_EMPRESA` (color de marca y zonas por empresa, escritura solo-admin con equivalentes oscuros derivados por el servidor) más el dominio puro de validación de color con la aritmética WCAG del diseño aprobado por JD (par de acento por registro, banda muerta con ajuste y reporte, derivaciones oscuras, pisos de zona), cubierta por 40 tests (odd/tasks/ui-identity-arc.md S2-S3).
+
 ## [0.76.0](https://github.com/Wilfredery/SystemFact/compare/v0.75.0...v0.76.0) (2026-12-15)
 
 ### Features
