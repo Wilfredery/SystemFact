@@ -253,8 +253,13 @@ function authenticatedRoutePatterns(dir: string = APP_ROUTES_DIR): string[] {
  * is the expected deny-by-default, not a failure. Every other page renders for it
  * (the report pages answer with an in-page access message, not a redirect).
  */
-const DENIED_REDIRECTS: Readonly<Record<string, string>> = {
+const REDIRECCIONES_ESPERADAS: Readonly<Record<string, string>> = {
+  // Ownership: a non-admin never boards this screen.
   "/selector-empresa-sucursal": "/dashboard",
+  // S1 full hide (odd/tasks/ui-identity-arc.md): the subscription screen is
+  // unreachable this version for EVERY role — the deliberate redirect to the
+  // board, same contract the local CSP walker pins (e2e/csp-authenticated.spec.ts).
+  "/suscripcion": "/dashboard",
 };
 
 test.describe("CSP across the authenticated pages (S1)", () => {
@@ -294,14 +299,14 @@ test.describe("CSP across the authenticated pages (S1)", () => {
       await page.waitForTimeout(1_000);
 
       const landed = new URL(page.url()).pathname;
-      const deniedTarget = DENIED_REDIRECTS[pattern];
+      const destino = REDIRECCIONES_ESPERADAS[pattern];
       if (landed !== url) {
         expect(
           landed,
-          `${pattern} must render, or redirect to ${deniedTarget ?? "nothing (no redirect is expected)"}`,
-        ).toBe(deniedTarget);
+          `${pattern} must render, or redirect to ${destino ?? "nothing (no redirect is expected)"}`,
+        ).toBe(destino);
       }
-      visited.push(landed === url ? url : `${url} -> ${landed} (denied by role)`);
+      visited.push(landed === url ? url : `${url} -> ${landed} (redirected)`);
       for (const violation of cspViolationsOf(page).slice(before)) {
         findings.push(
           `${url}: ${violation.directive} (blocked: ${violation.blocked}, source: ${violation.source})`,
