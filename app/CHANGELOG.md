@@ -1,3 +1,9 @@
+## [0.80.0](https://github.com/Wilfredery/SystemFact/compare/v0.79.0...v0.80.0) (2026-12-16)
+
+### Features
+
+* **venta:** el POS adopta la identidad tinta y sello y todo su copy pasa a español — carrito con la receta compartida de tablas, chip de estado con punto y etiqueta, separaciones estructurales sin punto medio y dinero tabular; la cuadrícula 2xl de la tercera zona queda intacta (odd/tasks/ui-identity-arc.md S4).
+
 ## [0.79.0](https://github.com/Wilfredery/SystemFact/compare/v0.78.0...v0.79.0) (2026-12-16)
 
 ### Features
