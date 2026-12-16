@@ -1,3 +1,9 @@
+## [0.82.0](https://github.com/Wilfredery/SystemFact/compare/v0.81.0...v0.82.0) (2026-12-16)
+
+### Features
+
+* **reportes:** los reportes adoptan la identidad tinta y sello — jerarquía de paneles por rol en lugar de seis tarjetas idénticas, cifras tabulares en todas las magnitudes monetarias, resúmenes con separaciones estructurales punteadas sin punto medio y paginación sin flechas añadidas (odd/tasks/ui-identity-arc.md S4).
+
 ## [0.81.0](https://github.com/Wilfredery/SystemFact/compare/v0.80.0...v0.81.0) (2026-12-16)
 
 ### Features

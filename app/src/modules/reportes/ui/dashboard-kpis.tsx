@@ -31,7 +31,7 @@ const CLASE_TILE =
   "rounded-md border border-line bg-surface-muted p-4";
 const CLASE_TITULO = "text-xs font-semibold text-ink-muted";
 const CLASE_VALOR = "mt-1 text-2xl font-bold text-ink tabular-nums";
-const CLASE_SUB = "mt-1 text-xs text-ink-muted";
+const CLASE_SUB = "mt-1 text-xs text-ink-muted tabular-nums";
 
 // Fluid KPI reflow (owner request 2026-12-12): the tiles flow in ONE grid so
 // "Inventario valorizado" always sits beside "CxC — saldo pendiente" (2-col rows

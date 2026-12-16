@@ -43,6 +43,10 @@ import {
   CLASE_TABLA_TH_R,
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
+import {
+  CLASE_PANEL_RESULTADO,
+  CLASE_SEPARADOR_PUNTEADO,
+} from "./estilos";
 
 export type PanelOperativoProps =
   | {
@@ -84,7 +88,7 @@ function Marco({
   children,
 }: {
   readonly titulo: string;
-  readonly resumen: string;
+  readonly resumen: React.ReactNode;
   readonly pagina: Pagina<unknown>;
   readonly seleccion: SeleccionReporte;
   readonly children: React.ReactNode;
@@ -92,14 +96,11 @@ function Marco({
   const haySiguiente = pagina.page < pagina.totalPages;
   const hayAnterior = pagina.page > 1;
   return (
-    <section
-      aria-label={titulo}
-      className="rounded-lg border border-line bg-surface p-5"
-    >
+    <section aria-label={titulo} className={CLASE_PANEL_RESULTADO}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold text-ink">{titulo}</h2>
-          <p className="text-sm text-ink-muted">{resumen}</p>
+          <div className="text-sm text-ink-muted">{resumen}</div>
         </div>
         <Link href={construirHrefExportar(seleccion)} className={BOTON}>
           Exportar CSV
@@ -116,13 +117,13 @@ function Marco({
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3 text-sm">
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         {hayAnterior && (
           <Link
             href={construirHref(seleccion, { page: pagina.page - 1 })}
             className={BOTON}
           >
-            ← Anterior
+            Anterior
           </Link>
         )}
         {haySiguiente && (
@@ -130,12 +131,16 @@ function Marco({
             href={construirHref(seleccion, { page: pagina.page + 1 })}
             className={BOTON}
           >
-            Siguiente →
+            Siguiente
           </Link>
         )}
-        <span className="text-ink-muted">
-          Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))}{" "}
-          · {formatearEntero(pagina.total)} resultados
+        <span className="flex flex-wrap items-center gap-x-3 text-ink-muted">
+          <span className="tabular-nums">
+            Página {formatearEntero(pagina.page)} de {formatearEntero(Math.max(1, pagina.totalPages))}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {formatearEntero(pagina.total)} resultados
+          </span>
         </span>
       </div>
     </section>
@@ -152,9 +157,14 @@ export function PanelOperativo(props: PanelOperativoProps) {
     return (
       <Marco
         titulo="Ventas por período"
-        resumen={`Total neto ${formatearMonto(totalNeto)} · ${formatearEntero(
-          Number(ops),
-        )} operaciones confirmadas`}
+        resumen={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            <span className="tabular-nums">Total neto {formatearMonto(totalNeto)}</span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {formatearEntero(Number(ops))} operaciones confirmadas
+            </span>
+          </span>
+        }
         pagina={pagina}
         seleccion={seleccion}
       >
@@ -183,9 +193,16 @@ export function PanelOperativo(props: PanelOperativoProps) {
     return (
       <Marco
         titulo="Productos más / menos vendidos"
-        resumen={`Total ${formatearCantidad(pagina.resumen.totalUnidades ?? "0.000")} unidades · ${formatearMonto(
-          pagina.resumen.totalMonto ?? "0.00",
-        )}`}
+        resumen={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            <span className="tabular-nums">
+              Total {formatearCantidad(pagina.resumen.totalUnidades ?? "0.000")} unidades
+            </span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {formatearMonto(pagina.resumen.totalMonto ?? "0.00")}
+            </span>
+          </span>
+        }
         pagina={pagina}
         seleccion={seleccion}
       >
@@ -214,11 +231,22 @@ export function PanelOperativo(props: PanelOperativoProps) {
     return (
       <Marco
         titulo="Inventario valorizado por sucursal"
-        resumen={`Valor ${formatearMonto(pagina.resumen.valor ?? "0.00")} · ${formatearCantidad(
-          pagina.resumen.unidades ?? "0.000",
-        )} unidades · ${pagina.resumen.bajoStock ?? "0"} bajo stock · ${
-          pagina.resumen.agotados ?? "0"
-        } agotados`}
+        resumen={
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+            <span className="tabular-nums">
+              Valor {formatearMonto(pagina.resumen.valor ?? "0.00")}
+            </span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {formatearCantidad(pagina.resumen.unidades ?? "0.000")} unidades
+            </span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {pagina.resumen.bajoStock ?? "0"} bajo stock
+            </span>
+            <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+              {pagina.resumen.agotados ?? "0"} agotados
+            </span>
+          </span>
+        }
         pagina={pagina}
         seleccion={seleccion}
       >
@@ -254,11 +282,23 @@ export function PanelOperativo(props: PanelOperativoProps) {
   return (
     <Marco
       titulo="Estado de facturas"
-      resumen={`${pagina.resumen.totalFacturas ?? "0"} facturas · ${formatearMonto(
-        pagina.resumen.totalMonto ?? "0.00",
-      )} · Pendientes ${pagina.resumen.pendientes ?? "0"} · Parciales ${
-        pagina.resumen.parciales ?? "0"
-      } · Pagadas ${pagina.resumen.pagadas ?? "0"}`}
+      resumen={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
+          <span className="tabular-nums">{pagina.resumen.totalFacturas ?? "0"} facturas</span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            {formatearMonto(pagina.resumen.totalMonto ?? "0.00")}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            Pendientes {pagina.resumen.pendientes ?? "0"}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            Parciales {pagina.resumen.parciales ?? "0"}
+          </span>
+          <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+            Pagadas {pagina.resumen.pagadas ?? "0"}
+          </span>
+        </span>
+      }
       pagina={pagina}
       seleccion={seleccion}
     >
