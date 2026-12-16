@@ -1,3 +1,9 @@
+## [0.83.0](https://github.com/Wilfredery/SystemFact/compare/v0.82.0...v0.83.0) (2026-12-16)
+
+### Features
+
+* **caja,compra:** caja y compras adoptan la identidad tinta y sello — jerarquía de paneles por rol con cifras tabulares y enlace sin flecha en caja; chip de estado compartido (punto + etiqueta) y separaciones estructurales sin punto medio en compras; el anillo del banner y las cadenas de inquilino fijadas por tests quedan intactas (odd/tasks/ui-identity-arc.md S4).
+
 ## [0.82.0](https://github.com/Wilfredery/SystemFact/compare/v0.81.0...v0.82.0) (2026-12-16)
 
 ### Features
