@@ -91,9 +91,15 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
 
     await openPos(page);
     await addProduct(page, product.name);
+    // The default client = NO client selected (combobox value "") and the
+    // selector card showing the contado note. The <option> text itself is
+    // hidden inside a closed <select> — the visible state is what is asserted.
     await expect(
-      page.getByText("Consumidor Final (predeterminado)", { exact: true }),
-      "the default client must be Consumidor Final (cash)",
+      page.getByRole("combobox", { name: "Selección de cliente" }),
+      "the default client must be Consumidor Final (cash): nothing selected",
+    ).toHaveValue("");
+    await expect(
+      page.getByText("Consumidor Final — venta al contado (sin datos de crédito)"),
     ).toBeVisible();
     const draftId = await saveDraft(page);
     await confirmDraft(page, draftId, "B02");
