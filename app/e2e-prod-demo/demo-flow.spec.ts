@@ -123,8 +123,9 @@ test.describe("demo sales flow (S1: cash B02, credit B01 + partial cobro, return
       .getByRole("combobox", { name: "Selección de cliente" })
       .selectOption(String(credit.id));
     // Since v0.73.3 the credit TERM is admin-only: the demo sales role sees the plain
-    // "Crédito" badge (credit derived, no days). The days are accepted when shown.
-    await expect(page.getByText(/^Crédito( · \d+ días)?$/)).toBeVisible();
+    // "Crédito" badge (credit derived). Tinta y sello S4: the term, when the role can
+    // see it, is a separate sibling element — never dot-joined inside the badge.
+    await expect(page.getByText("Crédito", { exact: true })).toBeVisible();
     await addProduct(page, product!);
     const draftId = await saveDraft(page);
     run.creditSale = await confirmDraft(page, draftId, "B01");

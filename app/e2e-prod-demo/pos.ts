@@ -14,7 +14,7 @@ export const SLOW = 30_000;
 
 /**
  * Saving a draft that asks for more than the branch holds makes the app show its
- * own "requested X, available Y" warning, which is the only place a role without
+ * own "solicitado X, disponible Y" warning, which is the only place a role without
  * inventory access can read the branch stock. The probe draft is cancelled.
  * The probe total must still fit `Decimal(12,2)` (the app rejects a bigger one),
  * so the quantity is sized from the product price: about 900 million of money.
@@ -33,9 +33,9 @@ export async function openPos(page: Page): Promise<void> {
 
 /** Names of the products the search lists (empty search = first page of the catalog). */
 export async function listProductNames(page: Page): Promise<string[]> {
-  const card = page.getByLabel("Product search", { exact: true });
-  await page.getByLabel("Search products").fill("");
-  await page.getByRole("button", { name: "Search" }).click();
+  const card = page.getByLabel("Búsqueda de productos", { exact: true });
+  await page.getByLabel("Buscar productos").fill("");
+  await page.getByRole("button", { name: "Buscar" }).click();
   const names = card.locator("li p.font-medium");
   await expect(names.first(), "the product search must list at least one product").toBeVisible({
     timeout: SLOW,
@@ -45,58 +45,58 @@ export async function listProductNames(page: Page): Promise<string[]> {
 
 /** Search the product by name and add exactly that result to the cart. */
 export async function addProduct(page: Page, name: string): Promise<void> {
-  const card = page.getByLabel("Product search", { exact: true });
-  await page.getByLabel("Search products").fill(name);
-  await page.getByRole("button", { name: "Search" }).click();
+  const card = page.getByLabel("Búsqueda de productos", { exact: true });
+  await page.getByLabel("Buscar productos").fill(name);
+  await page.getByRole("button", { name: "Buscar" }).click();
   const result = card.locator("li").filter({ has: page.getByText(name, { exact: true }) });
-  await result.first().getByRole("button", { name: "Add" }).click();
+  await result.first().getByRole("button", { name: "Agregar" }).click();
 }
 
 /** Save the cart as a draft and return its id from the confirmation banner. */
 export async function saveDraft(page: Page): Promise<number> {
-  await page.getByRole("button", { name: "Save draft" }).click();
-  const banner = page.getByText(/Draft #\d+ saved/);
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
+  const banner = page.getByText(/Borrador #\d+ guardado/);
   await expect(banner).toBeVisible({ timeout: SLOW });
-  return Number((await banner.textContent())!.match(/Draft #(\d+) saved/)![1]);
+  return Number((await banner.textContent())!.match(/Borrador #(\d+) guardado/)![1]);
 }
 
 /**
  * Branch stock of a product, read through the UI: save a probe draft that asks for
- * far more than exists, read "available" from the insufficient-stock warning, then
+ * far more than exists, read "disponible" from the insufficient-stock warning, then
  * cancel the draft (CANCELADA: no NCF, no stock effect).
  */
 /**
- * Board-02 S6: the "My drafts" card is collapsed by default — expand it before
+ * Board-02 S6: the "Mis borradores" card is collapsed by default — expand it before
  * touching any draft row (warnings, cancel, confirm).
  */
 async function expandDrafts(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /My drafts/ }).click();
+  await page.getByRole("button", { name: /Mis borradores/ }).click();
 }
 
 export async function readAvailableStock(page: Page, product: string): Promise<Decimal> {
   await openPos(page);
   await addProduct(page, product);
-  const price = new Decimal(await page.getByLabel(`Unit price for ${product}`).inputValue());
+  const price = new Decimal(await page.getByLabel(`Precio unitario de ${product}`).inputValue());
   const probeQuantity = Decimal.min(99_999_999, PROBE_MONEY.div(price).floor());
-  await page.getByLabel(`Quantity for ${product}`).fill(probeQuantity.toFixed(0));
+  await page.getByLabel(`Cantidad de ${product}`).fill(probeQuantity.toFixed(0));
   const draftId = await saveDraft(page);
   await expandDrafts(page);
 
   const warning = page
     .getByRole("alert")
-    .filter({ hasText: "Insufficient stock" })
+    .filter({ hasText: "Stock insuficiente" })
     .getByRole("listitem")
-    .filter({ hasText: `${product}: requested` });
+    .filter({ hasText: `${product}: solicitado` });
   await expect(warning, "the probe draft must report the available stock").toBeVisible({
     timeout: SLOW,
   });
-  const available = (await warning.textContent())!.match(/available (\d+(?:\.\d+)?)/);
+  const available = (await warning.textContent())!.match(/disponible (\d+(?:\.\d+)?)/);
   if (available === null) {
     throw new Error(`The stock warning for "${product}" did not carry an available quantity.`);
   }
 
-  await page.getByRole("button", { name: `Cancel draft ${draftId}` }).click();
-  await expect(page.getByText(`Sale #${draftId} cancelled.`)).toBeVisible({ timeout: SLOW });
+  await page.getByRole("button", { name: `Cancelar borrador ${draftId}` }).click();
+  await expect(page.getByText(`Venta #${draftId} cancelada.`)).toBeVisible({ timeout: SLOW });
   return new Decimal(available[1]);
 }
 
@@ -116,9 +116,9 @@ export async function firstProductWithStock(
   );
 }
 
-/** Id and name of the first client the selector shows as CREDITO (derived from the UI). */
+/** Id and name of the first client the point of sale shows as Crédito (derived from the UI). */
 export async function firstCreditClient(page: Page): Promise<{ id: number; name: string }> {
-  const select = page.getByRole("combobox", { name: "Client selection" });
+  const select = page.getByRole("combobox", { name: "Selección de cliente" });
   const options = select.locator("option");
   await expect
     .poll(() => options.count(), { timeout: SLOW, message: "the client list must load" })
@@ -133,7 +133,7 @@ export async function firstCreditClient(page: Page): Promise<{ id: number; name:
   );
   for (const option of found) {
     await select.selectOption(option.value);
-    const credit = page.getByText("CREDITO", { exact: true });
+    const credit = page.getByText("Crédito", { exact: true });
     const isCredit = await expect(credit)
       .toBeVisible({ timeout: 1_500 })
       .then(
@@ -142,7 +142,7 @@ export async function firstCreditClient(page: Page): Promise<{ id: number; name:
       );
     if (isCredit) return { id: Number(option.value), name: option.name };
   }
-  throw new Error("The demo company shows no CREDITO client in the point of sale.");
+  throw new Error("The demo company shows no Crédito client in the point of sale.");
 }
 
 export type ConfirmedSale = {
@@ -169,7 +169,7 @@ export async function confirmDraft(
   ncfPrefix: "B01" | "B02",
 ): Promise<ConfirmedSale> {
   await expandDrafts(page);
-  await page.getByRole("button", { name: `Confirm draft ${draftId}` }).click();
+  await page.getByRole("button", { name: `Confirmar borrador ${draftId}` }).click();
 
   // Board-02 S5: a CONTADO confirm without an NCF warning navigates to the
   // receipt route; CREDITO (or a warned CONTADO) stays with the banner. The
@@ -193,17 +193,17 @@ export async function confirmDraft(
     return { ncf };
   }
 
-  const banner = page.getByText(/Sale #\d+ confirmed — invoice B\d+/);
+  const banner = page.getByText(/Venta #\d+ confirmada — factura B\d+/);
   await expect(banner, "the sale confirmation banner must appear").toBeVisible({
     timeout: SLOW,
   });
   const text = (await banner.textContent())!;
-  const ventaId = Number(text.match(/Sale #(\d+)/)![1]);
-  const ncf = text.match(/invoice (B\d+)/)![1];
+  const ventaId = Number(text.match(/Venta #(\d+)/)![1]);
+  const ncf = text.match(/factura (B\d+)/)![1];
   validarNcf(ncf, ncfPrefix);
 
   const row = page.getByTestId(`venta-fila-${ventaId}`);
-  await expect(row).toContainText("CONFIRMADA");
+  await expect(row).toContainText("Confirmada");
   await expect(row).toContainText(ncf);
   return { ventaId, ncf };
 }
