@@ -84,6 +84,19 @@ const RUTAS_FLUIDAS = new Set([
  */
 const RUTAS_REDIRECCION = new Map<string, string>([["/suscripcion", "/dashboard"]]);
 
+/**
+ * Settle window after `load` inside the screen walk. Hydration and the client
+ * effects that inject what CSP actually blocks (late inline/eval injections,
+ * RSC and Supabase fetches) land AFTER the load event, and
+ * `securitypolicyviolation` is reported asynchronously. There is no honest
+ * condition for "hydration finished": the app exposes no such signal, and
+ * Playwright's `networkidle` would hang the whole walk on a page that keeps a
+ * request open (the reason this spec never used it). So this ONE wait stays a
+ * bounded window by design; everything the walk ASSERTS is condition-based
+ * around it (`toHaveURL` / `not.toHaveCount` / `expect.poll`).
+ */
+const ASENTAR_VIOLACIONES_MS = 1_000;
+
 test.afterAll(async () => {
   await pool.end();
 });
@@ -141,16 +154,23 @@ test.describe("CSP across the authenticated pages (S5/S7)", () => {
       if (destinoRedireccion !== undefined) {
         const antes = violations.length;
         await page.goto(url, { waitUntil: "load" });
-        await page.waitForTimeout(1_000);
-        expect(
-          new URL(page.url()).pathname,
+        // CONDITION, not a delay: the redirect contract IS the URL. `goto`
+        // already followed the server redirect, and `toHaveURL` keeps polling
+        // through hydration so a late client-side hop still fails.
+        await expect(
+          page,
           `${pattern} must redirect to ${destinoRedireccion} (deliberate full-hide contract)`,
-        ).toBe(destinoRedireccion);
-        const mainDestino = await page.locator("main").count();
-        expect(
-          mainDestino,
+        ).toHaveURL((u) => u.pathname === destinoRedireccion);
+        // CONTENT assertion, condition-based (polls the count instead of
+        // reading it once after a sleep): a landing that hydrates into an EMPTY
+        // root reports no CSP violations either, so "no violations" alone is
+        // not coverage. No settle window here: the destination is walked as its
+        // own route WITH the window, and a violation reported later still lands
+        // in this walk's global `findings === []` assertion.
+        await expect(
+          page.locator("main"),
           `${pattern} must land on a rendered ${destinoRedireccion} <main> (an empty hydrated root = black screen)`,
-        ).toBeGreaterThan(0);
+        ).not.toHaveCount(0);
         visited.push(`${url} → ${destinoRedireccion}`);
         for (const violation of violations.slice(antes)) {
           findings.push(`${url}: ${describeViolation(violation)}`);
@@ -160,31 +180,43 @@ test.describe("CSP across the authenticated pages (S5/S7)", () => {
 
       const before = violations.length;
       await page.goto(url, { waitUntil: "load" });
-      // Hydration and client effects (late inline/eval injections, RSC and
-      // Supabase fetches) land after `load`; `networkidle` is not used because
-      // a page that keeps a request open would hang the whole walk.
-      await page.waitForTimeout(1_000);
+      // The ONE fixed wait left in this walk: the hydration window CSP
+      // violations need (see ASENTAR_VIOLACIONES_MS for why it has no honest
+      // condition). Every assertion below is condition-based.
+      await page.waitForTimeout(ASENTAR_VIOLACIONES_MS);
 
       expect(new URL(page.url()).pathname, `${pattern} must render, not redirect`).toBe(url);
       // CONTENT assertion (the /aceptar-terminos black-screen regression): a page
       // that hydrates into an EMPTY root reports no CSP violations, so "no
       // violations" alone reads as coverage it does not have. Every `(app)` screen
       // wraps itself in <main> (the AuthShell has none) — the prod smoke pins the
-      // same invariant on the pages it walks.
-      const mainCount = await page.locator("main").count();
-      expect(mainCount, `${pattern} must render its <main> (an empty hydrated root = black screen)`).toBeGreaterThan(0);
+      // same invariant on the pages it walks. Polls the count (auto-retry) rather
+      // than reading it once after the settle window.
+      await expect(
+        page.locator("main"),
+        `${pattern} must render its <main> (an empty hydrated root = black screen)`,
+      ).not.toHaveCount(0);
       // FLUID-WIDTH assertion (fluid-layout, odd/tasks/fluid-layout.md S5): list
       // and table screens use the available width — a re-introduced max-w cap
       // (the dead-space bug the owner flagged on 1920 monitors) fails here.
       // Document/form views (facturas, recibos, ajuste, the terms page) keep
-      // their intentional reading caps and are NOT in this set.
+      // their intentional reading caps and are NOT in this set. Polled on the
+      // computed style so a late stylesheet/chunk cannot decide the outcome.
       const ruta = new URL(page.url()).pathname;
       if (RUTAS_FLUIDAS.has(ruta)) {
-        const maxW = await page
-          .locator("main")
-          .first()
-          .evaluate((el) => getComputedStyle(el).maxWidth);
-        expect(maxW, `${pattern} is a list screen and must render FULL-WIDTH (got max-width: ${maxW})`).toBe("none");
+        await expect
+          .poll(
+            () =>
+              page
+                .locator("main")
+                .first()
+                .evaluate((el) => getComputedStyle(el).maxWidth),
+            {
+              message: `${pattern} is a list screen and must render FULL-WIDTH`,
+              timeout: 5_000,
+            },
+          )
+          .toBe("none");
       }
       visited.push(url);
       for (const violation of violations.slice(before)) {
