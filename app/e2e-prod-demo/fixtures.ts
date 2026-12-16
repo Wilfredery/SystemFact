@@ -20,7 +20,7 @@ import {
   watchCspViolations,
   type CspViolation,
 } from "../e2e-prod/csp-violations";
-import { cabeceraPerteneceAEmpresa, leerEntornoDemo } from "./demo-env";
+import { empresaEsLaEsperada, leerEntornoDemo } from "./demo-env";
 
 const violationsByPage = new WeakMap<Page, CspViolation[]>();
 
@@ -44,13 +44,18 @@ export async function assertDemoEmpresa(page: Page, empresaEsperada: string): Pr
   await expect(header, "the app-shell header must render after login").toBeVisible({
     timeout: 20_000,
   });
-  const cabecera = await header.innerText();
-  if (!cabeceraPerteneceAEmpresa(cabecera, empresaEsperada)) {
-    throw new Error(
-      "DEMO GUARD: the empresa shown in the UI is not the one named by DEMO_EMPRESA_NAME. " +
-        "Aborting before any write; this lane may only write into the demo company.",
-    );
-  }
+  // Tinta y sello S4 (PR #404): the empresa renders in its own dedicated
+  // element — assert EXACT equality on it (stronger than the old startsWith
+  // over the concatenated header text, which the structural header made stale).
+  const empresaEnPantalla = header.getByTestId("empresa-nombre");
+  await expect(empresaEnPantalla, "the empresa element must render in the header").toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(
+    empresaEnPantalla,
+    "DEMO GUARD: the empresa shown in the UI is not the one named by DEMO_EMPRESA_NAME. " +
+      "Aborting before any write; this lane may only write into the demo company.",
+  ).toHaveText(empresaEsperada, { timeout: 20_000 });
 }
 
 export const test = base.extend({

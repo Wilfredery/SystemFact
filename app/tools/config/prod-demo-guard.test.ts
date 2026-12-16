@@ -9,7 +9,7 @@
  */
 
 import {
-  cabeceraPerteneceAEmpresa,
+  empresaEsLaEsperada,
   leerEntornoDemo,
 } from "../../e2e-prod-demo/demo-env";
 
@@ -54,35 +54,33 @@ describe("leerEntornoDemo — credenciales y empresa esperada por entorno", () =
   });
 });
 
-describe("cabeceraPerteneceAEmpresa — guard de empresa antes de escribir", () => {
+describe("empresaEsLaEsperada — guard de empresa antes de escribir", () => {
   const esperada = "SistemaFact Demo";
 
-  it("acepta la cabecera del shell de la empresa demo", () => {
-    expect(
-      cabeceraPerteneceAEmpresa(`${esperada} · Sucursal Principal`, esperada),
-    ).toBe(true);
+  it("acepta el texto EXACTO del elemento empresa-nombre del shell", () => {
+    expect(empresaEsLaEsperada(esperada, esperada)).toBe(true);
   });
 
   it("tolera espacios y saltos de línea alrededor del texto", () => {
-    expect(
-      cabeceraPerteneceAEmpresa(`\n  ${esperada}  ·  Sucursal Principal \n`, esperada),
-    ).toBe(true);
+    expect(empresaEsLaEsperada("\n  " + esperada + "  \n", esperada)).toBe(true);
   });
 
   it("rechaza otra empresa", () => {
-    expect(
-      cabeceraPerteneceAEmpresa("Colmado Real SRL · Sucursal Principal", esperada),
-    ).toBe(false);
+    expect(empresaEsLaEsperada("Colmado Real SRL", esperada)).toBe(false);
   });
 
   it("rechaza una empresa cuyo nombre solo EMPIEZA igual", () => {
+    expect(empresaEsLaEsperada(esperada + " Dos", esperada)).toBe(false);
+  });
+
+  it("rechaza la cabecera concatenada antigua (el fallo observado en el lane): el elemento dedicado ya no lleva el punto medio", () => {
     expect(
-      cabeceraPerteneceAEmpresa(`${esperada} Dos · Sucursal Principal`, esperada),
+      empresaEsLaEsperada(esperada + " · Sucursal Principal", esperada),
     ).toBe(false);
   });
 
-  it("rechaza una cabecera vacía y un nombre esperado vacío", () => {
-    expect(cabeceraPerteneceAEmpresa("", esperada)).toBe(false);
-    expect(cabeceraPerteneceAEmpresa(" · Sucursal Principal", "")).toBe(false);
+  it("rechaza un nombre en pantalla vacío y un nombre esperado vacío", () => {
+    expect(empresaEsLaEsperada("", esperada)).toBe(false);
+    expect(empresaEsLaEsperada(esperada, "")).toBe(false);
   });
 });
