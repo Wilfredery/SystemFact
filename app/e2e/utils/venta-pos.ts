@@ -10,7 +10,7 @@
  * (`/venta/factura/<facturaId>`) when the sale is CONTADO **and** carries no NCF
  * warning; a CREDITO confirm (the user must read the due-date verdict) or an
  * NCF_UMBRAL_90 confirm (the warning banner must stay visible) stays on /venta
- * with the `Sale #N confirmed — invoice <NCF>` status banner. `guardarYConfirmar`
+ * with the `Venta #N confirmada — factura <NCF>` status banner. `guardarYConfirmar`
  * branches on that observed outcome instead of assuming the banner, so a spec
  * never depends on the screen the app has already navigated away from.
  */
@@ -54,7 +54,7 @@ const ASENTAR_BANNER_MS = 1_000;
  * with the app shell's own live region.
  */
 function bannerConfirmacion(page: Page) {
-  return page.getByRole("status").filter({ hasText: /Sale #\d+ confirmed/ }).first();
+  return page.getByRole("status").filter({ hasText: /Venta #\d+ confirmada/ }).first();
 }
 
 /** The invoice id the receipt route path carries. */
@@ -97,7 +97,7 @@ async function esperarDesenlace(page: Page): Promise<Desenlace> {
     if (Date.now() > limite) {
       throw new Error(
         `La confirmación no llegó a un estado observable en ${ESPERA_DESENLACE_MS / 1000}s: ` +
-          `ni la ruta del recibo (/venta/factura/<id>) ni el banner "Sale #N confirmed" ` +
+          `ni la ruta del recibo (/venta/factura/<id>) ni el banner "Venta #N confirmada" ` +
           `aparecieron (url=${page.url()}).`,
       );
     }
@@ -110,9 +110,9 @@ export async function buscarYAgregar(
   page: Page,
   producto: string,
 ): Promise<void> {
-  await page.getByLabel("Search products").fill(producto);
-  await page.getByRole("button", { name: "Search" }).click();
-  await page.getByRole("button", { name: "Add" }).first().click();
+  await page.getByLabel("Buscar productos").fill(producto);
+  await page.getByRole("button", { name: "Buscar" }).click();
+  await page.getByRole("button", { name: "Agregar" }).first().click();
 }
 
 /**
@@ -122,19 +122,19 @@ export async function buscarYAgregar(
  *     `/venta/factura/<facturaId>`; the NCF is read from the printed document
  *     (`factura-ncf`) and the VENTA id comes from the invoice's FK;
  *   - CREDITO / NCF warning → the POS status banner
- *     `Sale #N confirmed — invoice <NCF>`.
+ *     `Venta #N confirmada — factura <NCF>`.
  * The `pool` is used for those read-only id resolutions, never for assertions.
  */
 export async function guardarYConfirmar(
   page: Page,
   pool: Pool,
 ): Promise<VentaConfirmada> {
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "Guardar borrador" }).click();
 
   // Board-02 S6: the draft list is collapsed by default — expand it first.
-  await page.getByRole("button", { name: /My drafts/ }).click();
+  await page.getByRole("button", { name: /Mis borradores/ }).click();
 
-  const confirm = page.getByRole("button", { name: /Confirm draft \d+/ });
+  const confirm = page.getByRole("button", { name: /Confirmar borrador \d+/ });
   await confirm.waitFor();
   await confirm.click();
 
@@ -142,10 +142,10 @@ export async function guardarYConfirmar(
 
   if (desenlace === "banner") {
     const banner = bannerConfirmacion(page);
-    await expect(banner).toContainText(/Sale #\d+ confirmed/);
+    await expect(banner).toContainText(/Venta #\d+ confirmada/);
     const texto = (await banner.textContent())!;
     const ventaId = Number(texto.match(/#(\d+)/)![1]);
-    const ncf = texto.match(/invoice (B\d+)/)![1];
+    const ncf = texto.match(/factura (B\d+)/)![1];
     // The banner names the sale, not its invoice: resolve the FK (read only).
     const factura = await pool.query(
       `select id from "FACTURA" where "ventaId" = $1 order by id desc limit 1`,

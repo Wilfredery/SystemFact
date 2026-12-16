@@ -6,19 +6,22 @@
  * load/edit, cancel and the fase-5c CONFIRM control (single-shot: disabled while
  * a confirm is in flight so a double-click never consumes twice, R-V15).
  * CONFIRMADA rows render their NCF, the return control and — for admin
- * sessions only — a `Void sale` control that opens the mandatory-reason Dialog
- * (R-V24, D5); the Dialog submit routes to `cancelarVentaAction` and the row
- * leaves the list. CONFIRMADA rows lose ALL draft affordances (no edit, no
+ * sessions only — an `Anular venta` control that opens the mandatory-reason
+ * Dialog (R-V24, D5); the Dialog submit routes to `cancelarVentaAction` and the
+ * row leaves the list. CONFIRMADA rows lose ALL draft affordances (no edit, no
  * confirm, no draft-cancel — a confirmed sale is no longer a draft). In-place
  * edit is offered only for zero-discount drafts (see `PosScreen.cargarBorrador`
  * — a persisted `PORCENTAJE` discount is not recoverable, ADR-018).
+ *
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4): the status is an outlined
+ * chip pairing a color dot with its text label (same pattern as the cobros
+ * board), and row facts separate structurally instead of dot-joined strings.
  */
 
 import { useState } from "react";
 import { ESTADO_VENTA, type EstadoVenta } from "../domain/venta";
 import { DevolverButton } from "@/modules/devolucion/ui/DevolverButton";
 import { formatearFechaSD, formatearMonto } from "@/shared/ui/format";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -73,7 +76,7 @@ export function DraftList({
   // wireframe's clean state; the header toggles the row list.
   const [abierto, setAbierto] = useState(false);
   return (
-    <Card aria-label="My drafts">
+    <Card aria-label="Mis borradores">
       <CardHeader>
         <button
           type="button"
@@ -82,16 +85,20 @@ export function DraftList({
           aria-controls="my-drafts-list"
           className="flex w-full items-center justify-between rounded-md text-left text-ink outline-none hover:bg-surface-muted focus-visible:ring-3 focus-visible:ring-link/50"
         >
-          <CardTitle className="text-sm font-semibold">My drafts</CardTitle>
+          <CardTitle className="text-sm font-semibold">Mis borradores</CardTitle>
           <span className="text-xs text-ink-muted">
-            {items.length > 0 && !abierto ? `${items.length} row(s) — tap to expand` : abierto ? "▾" : "▸"}
+            {items.length > 0 && !abierto
+              ? `${items.length} ${items.length === 1 ? "fila" : "filas"} — toca para expandir`
+              : abierto
+                ? "▾"
+                : "▸"}
           </span>
         </button>
       </CardHeader>
       <CardContent id="my-drafts-list">
-        {cargando && <p className="text-sm text-ink-muted">Loading…</p>}
+        {cargando && <p className="text-sm text-ink-muted">Cargando…</p>}
         {!cargando && items.length === 0 && (
-          <p className="text-sm text-ink-muted">No saved drafts yet.</p>
+          <p className="text-sm text-ink-muted">Aún no hay borradores guardados.</p>
         )}
         {!cargando && items.length > 0 && abierto && (
           <ul className="divide-y divide-line">
@@ -106,32 +113,48 @@ export function DraftList({
                   className="flex items-center justify-between gap-4 py-2"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-ink">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                      <span>#{d.id}</span>
                       {esBorrador ? (
-                        <>#{d.id} · {d.clienteNombre} · {formatearMonto(d.total)}</>
+                        <>
+                          <span className="border-l border-line pl-2">{d.clienteNombre}</span>
+                          <span className="border-l border-line pl-2 tabular-nums">
+                            {formatearMonto(d.total)}
+                          </span>
+                        </>
                       ) : (
                         <>
-                          #{d.id} · <Badge variant="default">CONFIRMADA</Badge>
+                          <span
+                            data-testid={`venta-estado-${d.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-ink/55 bg-surface px-2 py-0.5 text-xs font-medium text-ink"
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="h-[7px] w-[7px] shrink-0 rounded-full bg-success-fg"
+                            />
+                            Confirmada
+                          </span>
                           {d.ncf !== null && (
-                            <span className="ml-1 font-mono text-xs text-ink-muted">
-                              NCF {d.ncf}
-                            </span>
+                            <span className="font-mono text-xs text-ink-muted">NCF {d.ncf}</span>
                           )}
                           {d.facturaId !== null && (
                             <a
                               href={`/venta/factura/${d.facturaId}`}
                               aria-label={`Ver factura ${d.ncf ?? ""}`.trim()}
-                              className="ml-1 text-xs text-link hover:underline"
+                              className="text-xs text-link hover:underline"
                             >
                               Ver factura
                             </a>
                           )}
-                          {" · "}{formatearMonto(d.total)}
+                          <span className="border-l border-line pl-2 tabular-nums">
+                            {formatearMonto(d.total)}
+                          </span>
                         </>
                       )}
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      {formatearFechaSD(d.fecha)} · {d.usuarioNombre}
+                    </div>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                      <span className="tabular-nums">{formatearFechaSD(d.fecha)}</span>
+                      <span className="border-l border-line pl-2">{d.usuarioNombre}</span>
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -143,28 +166,32 @@ export function DraftList({
                           size="pos"
                           onClick={() => onLoad(d.id)}
                           disabled={!editable || editandoId === d.id}
-                          aria-label={`Edit draft ${d.id}`}
-                          title={editable ? undefined : "Discounted drafts cannot be re-edited here"}
+                          aria-label={`Editar borrador ${d.id}`}
+                          title={
+                            editable
+                              ? undefined
+                              : "Los borradores con descuento no se pueden reeditar aquí"
+                          }
                         >
-                          {editandoId === d.id ? "Editing" : "Edit"}
+                          {editandoId === d.id ? "Editando" : "Editar"}
                         </Button>
                         <Button
                           type="button"
                           variant="destructive-outline"
                           size="pos"
                           onClick={() => onCancel(d.id)}
-                          aria-label={`Cancel draft ${d.id}`}
+                          aria-label={`Cancelar borrador ${d.id}`}
                         >
-                          Cancel
+                          Cancelar
                         </Button>
                         <Button
                           type="button"
                           size="pos"
                           onClick={() => onConfirm(d.id)}
                           disabled={confirmandoId === d.id}
-                          aria-label={`Confirm draft ${d.id}`}
+                          aria-label={`Confirmar borrador ${d.id}`}
                         >
-                          {confirmandoId === d.id ? "Confirming…" : "Confirm"}
+                          {confirmandoId === d.id ? "Confirmando…" : "Confirmar"}
                         </Button>
                       </>
                     ) : (
@@ -176,10 +203,10 @@ export function DraftList({
                             variant="destructive-outline"
                             size="pos"
                             onClick={() => onAnular(d.id)}
-                            aria-label={`Void sale ${d.id}`}
-                            title="Void the sale and annul (anular) its fiscal invoice"
+                            aria-label={`Anular venta ${d.id}`}
+                            title="Anula la venta y su factura fiscal (Formato 608)"
                           >
-                            Void sale
+                            Anular venta
                           </Button>
                         )}
                       </>

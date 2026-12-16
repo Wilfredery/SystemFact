@@ -112,7 +112,7 @@ function exitoConfirmar(ncfWarning?: "NCF_UMBRAL_90") {
 }
 
 async function expandirBorradores(): Promise<void> {
-  fireEvent.click(await screen.findByRole("button", { name: /My drafts/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Mis borradores/ }));
 }
 
 async function settle(): Promise<void> {
@@ -142,7 +142,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
   it("renders a single-shot confirm control for a BORRADOR draft and calls the action once", async () => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();
-    const confirm = await screen.findByRole("button", { name: "Confirm draft 3" });
+    const confirm = await screen.findByRole("button", { name: "Confirmar borrador 3" });
 
     // Controllable pending promise: the button must disable on FIRST click.
     let resolver: ((v: ReturnType<typeof exitoConfirmar>) => void) | null = null;
@@ -169,7 +169,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     mockConfirmar.mockResolvedValue(exitoConfirmar());
     await renderPos([BORRADOR_3]);
       await expandirBorradores();
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/venta/factura/77"));
   });
 
@@ -185,9 +185,9 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     });
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     // S2: the due date is SERVER-computed and printed as a plain string.
-    const strip = await screen.findByText(/Due date:/);
+    const strip = await screen.findByText(/Vencimiento:/);
     expect(strip.textContent).toContain("2026-03-16");
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -196,7 +196,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     mockConfirmar.mockResolvedValue(exitoConfirmar("NCF_UMBRAL_90"));
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     expect(await screen.findByText(/NCF_UMBRAL_90/)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -209,7 +209,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       error: { code: "NCF_AGOTADA", message: "El rango de secuencias NCF está agotado; no se puede confirmar la venta" },
     });
 
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("[NCF_AGOTADA]");
     expect(status.textContent).toContain("agotado");
@@ -217,7 +217,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     expect(status.textContent).not.toMatch(/at .*\.ts|Prisma|Error:/);
     // The control is clickable again (the server revalidated; nothing burned).
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Confirm draft 3" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Confirmar borrador 3" })).toBeEnabled(),
     );
   });
 
@@ -226,9 +226,9 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       await expandirBorradores();
     mockConfirmar.mockResolvedValue(exitoConfirmar("NCF_UMBRAL_90"));
 
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
 
-    const banner = await screen.findByRole("alert", { name: /NCF range/i });
+    const banner = await screen.findByRole("alert", { name: /rango NCF/i });
     expect(banner.textContent).toContain("90%");
     expect(banner.textContent).toContain("NCF_UMBRAL_90");
     // The success status still carries the invoice NCF (warning never blocks).
@@ -239,27 +239,27 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([CONFIRMADA_4], true);
       await expandirBorradores();
     // CONFIRMADA rows are not editable draft rows anymore: no draft controls.
-    expect(screen.queryByRole("button", { name: "Edit draft 4" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Confirm draft 4" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel draft 4" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Editar borrador 4" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Confirmar borrador 4" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar borrador 4" })).toBeNull();
 
     const row = await screen.findByTestId("venta-fila-4");
-    expect(row.textContent).toContain("CONFIRMADA");
+    expect(row.textContent).toContain("Confirmada");
     expect(row.textContent).toContain("B0200000101");
 
     mockCancelar.mockResolvedValue({ ok: true, data: { id: 4, estado: ESTADO_VENTA.CANCELADA } });
-    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anular venta 4" }));
 
     // R-V24: the control opens the mandatory-reason Dialog; nothing is voided yet.
     const dialog = await screen.findByRole("dialog");
-    expect(dialog.textContent).toContain("Void sale #4");
+    expect(dialog.textContent).toContain("Anular venta #4");
     expect(dialog.textContent).toContain("Formato 608");
     expect(mockCancelar).not.toHaveBeenCalled();
 
-    fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+    fireEvent.change(within(dialog).getByLabelText("Motivo de la anulación"), {
       target: { value: "  Customer rejected  " },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Void sale" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Anular venta" }));
     await waitFor(() =>
       expect(mockCancelar).toHaveBeenCalledWith({ id: 4, motivo: "Customer rejected" }),
     );
@@ -270,12 +270,12 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([CONFIRMADA_4], true);
       await expandirBorradores();
     await screen.findByTestId("venta-fila-4");
-    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anular venta 4" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Reason for voiding"), {
+    fireEvent.change(within(dialog).getByLabelText("Motivo de la anulación"), {
       target: { value: "Customer rejected" },
     });
-    const voidButton = within(dialog).getByRole("button", { name: "Void sale" });
+    const voidButton = within(dialog).getByRole("button", { name: "Anular venta" });
 
     // Controllable pending promise: the button must disable on FIRST click.
     let resolver: ((v: { ok: true; data: { id: number; estado: string } }) => void) | null = null;
@@ -299,9 +299,9 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([CONFIRMADA_4], true);
     await expandirBorradores();
     await screen.findByTestId("venta-fila-4");
-    fireEvent.click(screen.getByRole("button", { name: "Void sale 4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Anular venta 4" }));
     const dialog = await screen.findByRole("dialog");
-    const voidButton = within(dialog).getByRole("button", { name: "Void sale" });
+    const voidButton = within(dialog).getByRole("button", { name: "Anular venta" });
     expect(voidButton).toHaveClass("bg-danger", "text-danger-fg");
     expect(voidButton).not.toHaveClass("bg-accent");
   });
@@ -316,12 +316,12 @@ describe("POS confirm control (R-V14 5c slice)", () => {
   // DISTINCT Card+Badge surface (distinct heading + fixed copy + the server
   // message in the muted slot — never raw-code-only copy).
   it.each([
-    ["CLIENTE_EN_MORA", "Client has overdue invoices", "Sales on credit are blocked while the client keeps invoices past their due term."],
-    ["LIMITE_CREDITO_EXCEDIDO", "Credit limit exceeded", "This sale would exceed the client's authorized credit limit."],
-    ["CREDITO_NO_HABILITADO", "Credit not enabled for this client", "Sell cash instead: select a non-credit client or keep Consumidor Final, which stays un-gated."],
+    ["CLIENTE_EN_MORA", "Cliente con facturas vencidas", "Las ventas a crédito se bloquean mientras el cliente mantenga facturas vencidas."],
+    ["LIMITE_CREDITO_EXCEDIDO", "Límite de crédito excedido", "Esta venta excedería el límite de crédito autorizado del cliente."],
+    ["CREDITO_NO_HABILITADO", "Crédito no habilitado para este cliente", "Vende al contado: selecciona un cliente sin crédito o mantén Consumidor Final, que no tiene bloqueo."],
     // S2b: the restricted verdict for a caller outside ROLES_COBROS — ONE neutral
     // surface, no specific copy and no raw code on screen.
-    ["CREDITO_RECHAZADO", "Credit sale not authorized", "Your user cannot confirm sales on credit. Ask an administrator to confirm this sale."],
+    ["CREDITO_RECHAZADO", "Venta a crédito no autorizada", "Tu usuario no puede confirmar ventas a crédito. Solicita a un administrador que confirme esta venta."],
   ])("renders the distinct rejection surface for %s", async (code, titulo, texto) => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();
@@ -329,7 +329,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       ok: false,
       error: { code: code as string, message: `server message for ${code}` },
     } as never);
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     const status = await screen.findByRole("status");
     expect(within(status).queryByText(`[${code as string}]`)).toBeNull(); // never raw-code-only copy
     expect(within(status).getByText(titulo)).toBeInTheDocument();
@@ -346,7 +346,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       ok: false,
       error: { code: "NCF_AGOTADA", message: "El rango de secuencias NCF está agotado" },
     } as never);
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm draft 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
     const status = await screen.findByRole("status");
     expect(within(status).getByText("[NCF_AGOTADA]")).toBeInTheDocument();
   });

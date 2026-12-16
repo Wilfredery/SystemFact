@@ -22,7 +22,7 @@ import { calcularVuelto } from "./credito";
  *
  * EXPORTED for board 03 (S15): the cobros payment-confirmation modal reuses the
  * SAME row and wording, with `total` bound to the invoice's derived pending
- * balance, so "Exact" means "pay the whole receivable" on both surfaces and the
+ * balance, so "Exacto" means "pay the whole receivable" on both surfaces and the
  * amount shape stays one definition.
  */
 const MONTOS_RAPIDOS = [100, 200, 500, 1000, 2000, 5000] as const;
@@ -35,15 +35,15 @@ export function MontosRapidos({
   readonly total: string;
 }) {
   return (
-    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Quick amounts">
+    <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Montos rápidos">
       <Button
         type="button"
         variant="outline"
         size="sm"
-        aria-label="Quick amount exact total"
+        aria-label="Monto rápido exacto"
         onClick={() => onSeleccion(total)}
       >
-        Exact
+        Exacto
       </Button>
       {MONTOS_RAPIDOS.map((monto) => (
         <Button
@@ -51,7 +51,7 @@ export function MontosRapidos({
           type="button"
           variant="outline"
           size="sm"
-          aria-label={`Quick amount ${monto}`}
+          aria-label={`Monto rápido ${monto}`}
           onClick={() => onSeleccion(String(monto))}
         >
           RD${monto.toLocaleString("en-US")}
@@ -87,13 +87,13 @@ export function Totales({
   const vuelto = calcularVuelto(totales.total, dineroRecibido ?? "");
   const estado = vuelto.estado;
   return (
-    <Card aria-label="Totals">
+    <Card aria-label="Totales">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Totals</CardTitle>
+        <CardTitle className="text-sm font-semibold">Totales</CardTitle>
       </CardHeader>
       <CardContent>
         <Fila etiqueta="Subtotal" valor={totales.subtotal} />
-        <Fila etiqueta="Discount" valor={totales.descuento} />
+        <Fila etiqueta="Descuento" valor={totales.descuento} />
         <Fila etiqueta="Gravado" valor={totales.subtotalGravado} />
         <Fila etiqueta="Exento" valor={totales.subtotalExento} />
         <Fila etiqueta="ITBIS" valor={totales.itbis} />
@@ -106,36 +106,36 @@ export function Totales({
               value={dineroRecibido}
               onChange={(e) => onDineroRecibidoChange(e.target.value)}
               onFocus={() => onFocusDineroRecibido?.()}
-              aria-label="Money received"
+              aria-label="Monto recibido"
               placeholder="0.00"
               className="min-h-12 w-full text-right"
             />
             <MontosRapidos onSeleccion={onDineroRecibidoChange} total={totales.total} />
             {estado === "VUELTO" && (
               <div className="mt-2 flex items-center gap-2">
-                <span className="text-sm font-semibold text-ink">
+                <span className="text-sm font-semibold text-ink tabular-nums">
                   Vuelto {formatearMonto(vuelto.monto)}
                 </span>
-                <Badge variant="outline">Reference only</Badge>
+                <Badge variant="outline">Solo referencia</Badge>
               </div>
             )}
             {estado === "FALTA" && (
               <div className="mt-2 flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-ink">
+                  <span className="text-sm font-semibold text-ink tabular-nums">
                     Falta {formatearMonto(vuelto.monto)}
                   </span>
-                  <Badge variant="outline">Reference only</Badge>
+                  <Badge variant="outline">Solo referencia</Badge>
                 </div>
               </div>
             )}
             {(estado === "SIN_DATOS") && null}
             <p className="mt-1 text-xs text-ink-muted">
-              The sale records the full invoice total. Not a payment.
+              La venta registra el total completo de la factura. No es un pago.
             </p>
             {estado === "FALTA" && (
               <p className="text-xs text-ink-muted">
-                Shortfall shown as a reference; the confirmed sale always records the full total.
+                El faltante se muestra como referencia; la venta confirmada siempre registra el total completo.
               </p>
             )}
           </div>

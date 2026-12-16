@@ -151,7 +151,7 @@ export function PosScreen({
     if (targetKey.campo === "vuelto") {
       return {
         estado: "activo",
-        etiqueta: "Money received",
+        etiqueta: "Monto recibido",
         valor: dineroRecibido,
       };
     }
@@ -160,8 +160,8 @@ export function PosScreen({
       estado: "activo",
       etiqueta:
         targetKey.campo === "cantidad"
-          ? `Quantity — ${linea?.nombre ?? `#${targetKey.productoId}`}`
-          : `Unit price — ${linea?.nombre ?? `#${targetKey.productoId}`}`,
+          ? `Cantidad — ${linea?.nombre ?? `#${targetKey.productoId}`}`
+          : `Precio unitario — ${linea?.nombre ?? `#${targetKey.productoId}`}`,
       valor: linea?.[targetKey.campo] ?? "",
     };
   })();
@@ -256,8 +256,8 @@ export function PosScreen({
         kind: "ok",
         text:
           editandoId === null
-            ? `Draft #${r.data.id} saved. Review it in "My drafts".`
-            : `Draft #${r.data.id} updated.`,
+            ? `Borrador #${r.data.id} guardado. Revísalo en "Mis borradores".`
+            : `Borrador #${r.data.id} actualizado.`,
       });
       setLineas([]);
       setDescuento(DESCUENTO_CERO);
@@ -322,7 +322,7 @@ export function PosScreen({
     setDescuento(headerDescuento);
     setCliente({ id: d.clienteId, nombre: d.clienteNombre });
     setEditandoId(d.id);
-    setMensaje({ kind: "ok", text: `Editing draft #${d.id}.` });
+    setMensaje({ kind: "ok", text: `Editando borrador #${d.id}.` });
   }
 
   async function cancelarBorrador(id: number) {
@@ -331,7 +331,7 @@ export function PosScreen({
       setMensaje({ kind: "error", code: r.error.code, text: r.error.message });
       return;
     }
-    setMensaje({ kind: "ok", text: `Sale #${id} cancelled.` });
+    setMensaje({ kind: "ok", text: `Venta #${id} cancelada.` });
     void recargarBorradores();
   }
 
@@ -367,7 +367,7 @@ export function PosScreen({
     }
     setMensaje({
       kind: "ok",
-      text: `Sale #${id} voided — invoice annulled (Formato 608), stock restocked.`,
+      text: `Venta #${id} anulada — factura anulada (Formato 608), inventario reintegrado.`,
     });
     cerrarAnulacion();
     } finally {
@@ -387,7 +387,7 @@ export function PosScreen({
     if (r.ok) {
       setMensaje({
         kind: "ok",
-        text: `Sale #${r.data.id} confirmed — invoice ${r.data.ncf}.`,
+        text: `Venta #${r.data.id} confirmada — factura ${r.data.ncf}.`,
       });
       // Board 02 (S5 remediation, JD-A): route to the receipt ONLY for a cash
       // confirm WITHOUT an NCF warning — a CREDITO confirm must stay on screen
@@ -431,25 +431,25 @@ export function PosScreen({
   // (S3358). Same state → same label; no behavior change.
   let etiquetaBotonGuardar: string;
   if (guardando) {
-    etiquetaBotonGuardar = "Saving…";
+    etiquetaBotonGuardar = "Guardando…";
   } else if (editandoId === null) {
-    etiquetaBotonGuardar = "Save draft";
+    etiquetaBotonGuardar = "Guardar borrador";
   } else {
-    etiquetaBotonGuardar = `Update draft #${editandoId}`;
+    etiquetaBotonGuardar = `Actualizar borrador #${editandoId}`;
   }
 
   return (
     <main className="flex w-full flex-col gap-4 p-4 md:p-6 xl:px-8">
-      <h1 className="text-2xl font-semibold text-ink">
+      <h1 className="font-serif text-2xl font-normal text-ink">
         Punto de venta
       </h1>
       <p className="text-sm text-ink-muted">
-        Build a cart and save it as a draft, then confirm it to emit its fiscal
-        invoice (NCF). Payments arrive in a later phase.
+        Arma un carrito y guárdalo como borrador; luego confírmalo para emitir su
+        factura fiscal (NCF). Los pagos llegan en una fase posterior.
       </p>
 
       {mensaje !== null && mensaje.kind === "error" && mensaje.superficie ? (
-        <Card role="status" aria-live="polite" className="bg-danger/10" aria-label="Credit rejection">
+        <Card role="status" aria-live="polite" className="bg-danger/10" aria-label="Rechazo de crédito">
           <CardContent className="flex items-start gap-3 p-4">
             <Badge variant="destructive">{mensaje.superficie.titulo}</Badge>
             <div className="flex flex-col gap-1">
@@ -480,16 +480,16 @@ export function PosScreen({
       {avisoNcf !== null && (
         <Card
           role="alert"
-          aria-label="NCF range warning"
+          aria-label="Aviso de rango NCF"
           className="bg-warn-bg ring-warn"
         >
           <CardContent className="p-4">
             <Badge variant="outline">
-              NCF range at 90% — {avisoNcf}
+              Rango NCF al 90% — {avisoNcf}
             </Badge>
             <p className="mt-2 text-sm text-ink">
-              The current sequence range is nearly exhausted; request a new range
-              before confirmation becomes blocked.
+              El rango de secuencias actual está por agotarse; solicita un nuevo rango
+              antes de que se bloquee la confirmación.
             </p>
           </CardContent>
         </Card>
@@ -503,12 +503,12 @@ export function PosScreen({
         >
           <CardContent className="p-4">
             <Badge variant="destructive">
-              Insufficient stock (warning — the draft was still saved)
+              Stock insuficiente (aviso — el borrador se guardó igualmente)
             </Badge>
             <ul className="mt-2 list-inside list-disc text-sm text-ink">
               {warnings.map((w) => (
                 <li key={w.productoId} data-producto-id={w.productoId}>
-                  {w.nombre}: requested {w.requested}, available {w.available}
+                  {w.nombre}: solicitado {w.requested}, disponible {w.available}
                 </li>
               ))}
             </ul>
@@ -550,25 +550,29 @@ export function PosScreen({
             }
           />
           {/* Credit context strip (D6/R-V19): derived indicator — NO toggle
-              control exists anywhere. "Cash (Consumidor Final)" when no client
-              is selected; "Crédito · N días" when credit is derived; "Cash"
-              otherwise. Post-confirm CREDITO verdicts add the derived due date
-              as presentation-only text (ADR-017: nothing is persisted). */}
+              control exists anywhere. "Contado (Consumidor Final)" when no
+              client is selected; "Crédito" plus its term as a separate element
+              when credit is derived; "Contado" otherwise. Post-confirm CREDITO
+              verdicts add the derived due date as presentation-only text
+              (ADR-017: nothing is persisted). */}
           <div className="flex flex-wrap items-center gap-3">
-            <Badge
-              variant={forma === "CREDITO" ? "secondary" : "outline"}
-            >
-              {forma === "CREDITO"
-                ? perfil !== null && perfil.plazoCreditoDias !== null
-                  ? `Crédito · ${perfil.plazoCreditoDias} días`
-                  : "Crédito"
-                : cliente.id === null
-                  ? "Cash (Consumidor Final)"
-                  : "Cash"}
-            </Badge>
+            {forma === "CREDITO" ? (
+              <>
+                <Badge variant="secondary">Crédito</Badge>
+                {perfil !== null && perfil.plazoCreditoDias !== null && (
+                  <span className="border-l border-line pl-3 text-sm text-ink-muted">
+                    {perfil.plazoCreditoDias} días
+                  </span>
+                )}
+              </>
+            ) : (
+              <Badge variant="outline">
+                {cliente.id === null ? "Contado (Consumidor Final)" : "Contado"}
+              </Badge>
+            )}
             {veredicto !== null && veredicto.forma === "CREDITO" && (
               <span className="text-sm text-muted">
-                Due date: {veredicto.fechaVencimiento}
+                Vencimiento: {veredicto.fechaVencimiento}
               </span>
             )}
           </div>
@@ -599,7 +603,7 @@ export function PosScreen({
                   setMensaje(null);
                 }}
               >
-                Discard edit
+                Descartar edición
               </Button>
             )}
           </div>
@@ -617,12 +621,12 @@ export function PosScreen({
               message) — the display is visual feedback, not announcements. */}
           <div
             data-testid="pos-keypad-display"
-            aria-label="Keypad display"
+            aria-label="Visor del teclado"
             className="rounded-lg border border-line bg-surface-muted px-4 py-3"
           >
             {objetivoDisplay.estado === "sin-destino" ? (
               <p className="text-xs text-ink-muted">
-                The keypad has no target — add a product to the cart first.
+                El teclado no tiene destino — agrega un producto al carrito primero.
               </p>
             ) : (
               <>
@@ -652,35 +656,36 @@ export function PosScreen({
         onAnular={abrirAnulacion}
       />
 
-      {/* D5/R-V24: mandatory-reason void Dialog. Copy is design-frozen — the
-          "Formats the Anulada fiscal state" wording is rendered verbatim. */}
+      {/* D5/R-V24: mandatory-reason void Dialog. The fiscal wording keeps the
+          "Formato 608" reference; the rest of the copy is Spanish like every
+          other POS surface (owner decision d). */}
       <Dialog
         open={anulacion !== null}
         onOpenChange={(open) => {
           if (!open) cerrarAnulacion();
         }}
       >
-        <DialogContent aria-label="Void sale">
+        <DialogContent aria-label="Anular venta">
           <DialogHeader>
-            <DialogTitle>Void sale #{anulacion?.id ?? ""}</DialogTitle>
+            <DialogTitle>Anular venta #{anulacion?.id ?? ""}</DialogTitle>
             <DialogDescription>
-              This annuls invoice NCF {anulacion?.ncf ?? "—"} (Formats the Anulada
-              fiscal state - Formato 608) and restocks the sale. This cannot be
-              undone.
+              Esto anula la factura NCF {anulacion?.ncf ?? "—"} (estado fiscal
+              Anulada - Formato 608) y reintegra el inventario de la venta. No se
+              puede deshacer.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1">
-            <Label htmlFor="anulacion-motivo">Reason for voiding</Label>
+            <Label htmlFor="anulacion-motivo">Motivo de la anulación</Label>
             <Input
               id="anulacion-motivo"
-              aria-label="Reason for voiding"
+              aria-label="Motivo de la anulación"
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
             />
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={cerrarAnulacion}>
-              Keep sale
+              Conservar venta
             </Button>
             <Button
               type="button"
@@ -692,7 +697,7 @@ export function PosScreen({
                 void anularVenta(anulacion.id);
               }}
             >
-              Void sale
+              Anular venta
             </Button>
           </DialogFooter>
         </DialogContent>

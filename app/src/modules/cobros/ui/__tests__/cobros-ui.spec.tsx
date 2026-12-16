@@ -495,13 +495,13 @@ describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
     const monto = within(dialog).getByLabelText("Monto del pago factura 1");
     for (const valor of [100, 200, 500, 1000, 2000, 5000]) {
       expect(
-        within(dialog).getByRole("button", { name: `Quick amount ${valor}` }),
+        within(dialog).getByRole("button", { name: `Monto rápido ${valor}` }),
       ).toBeInTheDocument();
     }
     // A full abono is one tap: the exact amount IS the derived pending balance.
-    fireEvent.click(within(dialog).getByRole("button", { name: "Quick amount exact total" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Monto rápido exacto" }));
     expect(monto).toHaveValue("1000.00");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Quick amount 500" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Monto rápido 500" }));
     expect(monto).toHaveValue("500");
   });
 

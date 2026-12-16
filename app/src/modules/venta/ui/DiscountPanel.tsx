@@ -21,16 +21,16 @@ export function DiscountPanel({
 }) {
   const esPorcentaje = descuento.descuentoTipo === DESCUENTO_TIPO.PORCENTAJE;
   return (
-    <Card aria-label="Discount">
+    <Card aria-label="Descuento">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Header discount (admin)</CardTitle>
+        <CardTitle className="text-sm font-semibold">Descuento de cabecera (admin)</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex items-end gap-4">
           <label className="text-xs text-ink-muted">
-            <span>Type</span>
+            <span>Tipo</span>
             <select
-              aria-label="Discount type"
+              aria-label="Tipo de descuento"
               value={descuento.descuentoTipo}
               onChange={(e) =>
                 onChange({
@@ -40,16 +40,16 @@ export function DiscountPanel({
               }
               className="mt-1 min-h-11 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
             >
-              <option value={DESCUENTO_TIPO.PORCENTAJE}>Percentage</option>
-              <option value={DESCUENTO_TIPO.MONTO}>Amount</option>
+              <option value={DESCUENTO_TIPO.PORCENTAJE}>Porcentaje</option>
+              <option value={DESCUENTO_TIPO.MONTO}>Monto</option>
             </select>
           </label>
           <label className="text-xs text-ink-muted">
-            <span>Value</span>
+            <span>Valor</span>
             <Input
               type="text"
               inputMode="decimal"
-              aria-label="Discount value"
+              aria-label="Valor del descuento"
               value={descuento.descuentoValor}
               onChange={(e) =>
                 onChange({
@@ -62,8 +62,8 @@ export function DiscountPanel({
           </label>
         </div>
         <p className="mt-2 text-xs text-ink-muted">
-          {esPorcentaje ? "Percent of the gross subtotal" : "Fixed amount"}; capped by the{" "}
-          <code>DESC_MAX</code> parameter server-side.
+          {esPorcentaje ? "Porcentaje del subtotal bruto" : "Monto fijo"}; limitado en el
+          servidor por el parámetro <code>DESC_MAX</code>.
         </p>
       </CardContent>
     </Card>

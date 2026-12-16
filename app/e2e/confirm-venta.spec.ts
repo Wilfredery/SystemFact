@@ -10,7 +10,7 @@
  * Post-confirm surface (board 02, S5): the CASH test ends on the receipt route
  * `/venta/factura/<facturaId>` (PosScreen navigates for a CONTADO confirm with
  * no NCF warning); the CREDIT test stays on `/venta` with the
- * `Sale #N confirmed — invoice <NCF>` banner plus the row in "My drafts".
+ * `Venta #N confirmada — factura <NCF>` banner plus the row in "Mis borradores".
  *
  * PREREQUISITES (documented in SETUP-LOCAL.md — the "seed+DB caveat"):
  *   1. Local Postgres up (`docker compose up -d`) and `prisma migrate deploy`.
@@ -178,7 +178,7 @@ test.describe("confirm smoke (R-V15)", () => {
 
     await page.goto("/venta");
     await page.getByRole("heading", { name: "Punto de venta" }).waitFor();
-    await page.getByRole("combobox", { name: "Client selection" }).selectOption({
+    await page.getByRole("combobox", { name: "Selección de cliente" }).selectOption({
       label: CLIENTE_CREDITO_DEMO_NOMBRE,
     });
     await buscarYAgregar(page, E2E_PRODUCT);
@@ -186,10 +186,10 @@ test.describe("confirm smoke (R-V15)", () => {
     const { ventaId, ncf } = await guardarYConfirmar(page, pool);
     // A CREDITO confirm STAYS on /venta (board-02 S5: the due-date verdict must
     // be readable): the banner carries the emitted NCF and the row flips
-    // CONFIRMADA in "My drafts".
-    await expect(page.getByText(/Sale #\d+ confirmed — invoice B\d+/)).toBeVisible();
+    // Confirmada in "Mis borradores".
+    await expect(page.getByText(/Venta #\d+ confirmada — factura B\d+/)).toBeVisible();
     const row = page.getByTestId(`venta-fila-${ventaId}`);
-    await expect(row).toContainText("CONFIRMADA");
+    await expect(row).toContainText("Confirmada");
     await expect(row).toContainText(ncf);
 
     const venta = await pool.query(

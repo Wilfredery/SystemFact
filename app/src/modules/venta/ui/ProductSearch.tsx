@@ -32,17 +32,17 @@ export function ProductSearch({ onAdd }: { readonly onAdd: (p: ProductoOpcion) =
   }
 
   return (
-    <Card aria-label="Product search">
+    <Card aria-label="Búsqueda de productos">
       <CardHeader>
-        <CardTitle className="text-sm font-semibold">Find product</CardTitle>
+        <CardTitle className="text-sm font-semibold">Buscar producto</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={buscar} className="flex gap-2">
           <Input
             value={termino}
             onChange={(e) => setTermino(e.target.value)}
-            placeholder="Name or code"
-            aria-label="Search products"
+            placeholder="Nombre o código"
+            aria-label="Buscar productos"
             className="flex-1"
           />
           <Button
@@ -50,7 +50,7 @@ export function ProductSearch({ onAdd }: { readonly onAdd: (p: ProductoOpcion) =
             disabled={buscando}
             className="self-end"
           >
-            {buscando ? "Searching…" : "Search"}
+            {buscando ? "Buscando…" : "Buscar"}
           </Button>
         </form>
         {error !== null && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
@@ -60,8 +60,9 @@ export function ProductSearch({ onAdd }: { readonly onAdd: (p: ProductoOpcion) =
               <li key={p.id} className="flex items-center justify-between gap-4 py-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{p.nombre}</p>
-                  <p className="text-xs text-ink-muted">
-                    {p.codigo} · ITBIS {p.tasaItbis}%
+                  <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                    <span>{p.codigo}</span>
+                    <span className="border-l border-line pl-2">ITBIS {p.tasaItbis}%</span>
                   </p>
                 </div>
                 <Button
@@ -71,7 +72,7 @@ export function ProductSearch({ onAdd }: { readonly onAdd: (p: ProductoOpcion) =
                   onClick={() => onAdd(p)}
                   className="shrink-0 text-xs"
                 >
-                  Add
+                  Agregar
                 </Button>
               </li>
             ))}

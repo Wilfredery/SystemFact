@@ -125,7 +125,7 @@ async function renderPos(): Promise<void> {
   render(<PosScreen esAdmin={false} puedeDevolver />);
   await settle();
   // Board 02 (S6): the drafts list is collapsed by default; expand to reach rows.
-  fireEvent.click(await screen.findByRole("button", { name: /My drafts/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /Mis borradores/ }));
 }
 
 describe("Return-UI (fase-5d tasks 2.1–2.2)", () => {
@@ -331,7 +331,7 @@ describe("Return-UI (fase-5d tasks 2.1–2.2)", () => {
     });
     render(<PosScreen esAdmin={false} />);
     await settle();
-    fireEvent.click(await screen.findByRole("button", { name: /My drafts/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Mis borradores/ }));
     expect(await screen.findByTestId("venta-fila-7")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Devolver venta 7" })).toBeNull();
   });
