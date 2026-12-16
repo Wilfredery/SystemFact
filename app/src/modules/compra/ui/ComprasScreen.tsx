@@ -44,9 +44,11 @@ import {
   CLASE_TABLA_TH_R,
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
+import { ChipEstadoCompra } from "./ChipEstadoCompra";
 import { CompraFormulario } from "./CompraFormulario";
 import { CLASE_ALERTA_COMPRA, formatearFechaCompra } from "./compra-form-utils";
 import { ConfirmarCancelacionCompra } from "./ConfirmarCancelacionCompra";
+import { CLASE_PANEL_DETALLE, CLASE_SEPARADOR_PUNTEADO } from "./estilos-compra";
 import {
   DEBOUNCE_BUSQUEDA_MS,
   ESTADOS_COMPRA_FILTRO,
@@ -76,14 +78,6 @@ const CLASE_BOTON_INFO = buttonVariants({ variant: "info-outline" });
 const CLASE_BOTON_PRIMARIO = buttonVariants({ variant: "default" });
 const CLASE_BOTON_PELIGROSO = buttonVariants({ variant: "destructive-outline" });
 
-/** Badge tone per frozen purchase state (F0 tokens). */
-const CLASE_ESTADO: Record<string, string> = {
-  BORRADOR: "bg-surface-muted text-ink",
-  PENDIENTE: "bg-warn-bg text-warn",
-  RECIBIDA: "bg-success-bg text-success-fg",
-  CANCELADA: "bg-danger/10 text-danger",
-};
-
 export type ComprasInicial =
   | { readonly ok: true; readonly data: ListadoCompras }
   | { readonly ok: false; readonly message: string };
@@ -100,6 +94,12 @@ type FormularioAbierto =
   | { readonly modo: "crear" }
   | { readonly modo: "editar"; readonly compra: CompraDetalle }
   | null;
+
+/** Status banner: optional retention figures render as structural siblings. */
+type AvisoCompra = {
+  readonly texto: string;
+  readonly retenciones?: { readonly isr: string; readonly itbis: string };
+};
 
 export function ComprasScreen({
   inicial,
@@ -121,7 +121,7 @@ export function ComprasScreen({
   const [filtros, setFiltros] = useState<FiltrosCompras>(filtrosIniciales);
   const [texto, setTexto] = useState(filtrosIniciales.proveedorBusqueda);
   const [detalle, setDetalle] = useState<DetalleAbierto | null>(null);
-  const [mensaje, setMensaje] = useState<string | null>(null);
+  const [mensaje, setMensaje] = useState<AvisoCompra | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [procesando, setProcesando] = useState<number | null>(null);
   const [formulario, setFormulario] = useState<FormularioAbierto>(null);
@@ -194,11 +194,13 @@ export function ComprasScreen({
         setErrorAccion(r.error.message);
         return;
       }
-      setMensaje(
-        `Compra ${r.data.correlativoInterno} confirmada. Retención ISR ${formatearMonto(
-          r.data.retencionIsr,
-        )} · Retención ITBIS ${formatearMonto(r.data.retencionItbis)}.`,
-      );
+      setMensaje({
+        texto: `Compra ${r.data.correlativoInterno} confirmada.`,
+        retenciones: {
+          isr: r.data.retencionIsr,
+          itbis: r.data.retencionItbis,
+        },
+      });
       await refrescar();
     } catch {
       setErrorAccion(MENSAJE_FALLO_ACCION);
@@ -218,7 +220,7 @@ export function ComprasScreen({
         setErrorAccion(r.error.message);
         return;
       }
-      setMensaje(`Compra ${fila.correlativoInterno} recibida.`);
+      setMensaje({ texto: `Compra ${fila.correlativoInterno} recibida.` });
       await refrescar();
     } catch {
       setErrorAccion(MENSAJE_FALLO_ACCION);
@@ -249,7 +251,7 @@ export function ComprasScreen({
         setErrorCancelar(r.error.message);
         return;
       }
-      setMensaje(`Compra ${porCancelar.correlativoInterno} cancelada.`);
+      setMensaje({ texto: `Compra ${porCancelar.correlativoInterno} cancelada.` });
       setPorCancelar(null);
       await refrescar();
     } catch {
@@ -313,9 +315,19 @@ export function ComprasScreen({
       {mensaje !== null && (
         <p
           role="status"
-          className="rounded-md bg-success-bg px-4 py-2 text-sm text-success-fg"
+          className="flex flex-wrap items-center gap-x-3 rounded-md bg-success-bg px-4 py-2 text-sm text-success-fg"
         >
-          {mensaje}
+          <span>{mensaje.texto}</span>
+          {mensaje.retenciones !== undefined && (
+            <>
+              <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+                Retención ISR {formatearMonto(mensaje.retenciones.isr)}
+              </span>
+              <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+                Retención ITBIS {formatearMonto(mensaje.retenciones.itbis)}.
+              </span>
+            </>
+          )}
         </p>
       )}
 
@@ -410,13 +422,7 @@ export function ComprasScreen({
                   <td className={CLASE_TABLA_TD}>{etiquetaTipoCompra(c.tipoCompra)}</td>
                   <td className={`${CLASE_TABLA_TD} font-mono text-xs`}>{c.ncf ?? "—"}</td>
                   <td className={CLASE_TABLA_TD}>
-                    <span
-                      className={`rounded px-2 py-1 text-xs font-medium ${
-                        CLASE_ESTADO[c.estado] ?? ""
-                      }`}
-                    >
-                      {etiquetaEstadoCompra(c.estado)}
-                    </span>
+                    <ChipEstadoCompra estado={c.estado} />
                   </td>
                   <td className={CLASE_TABLA_TD}>{formatearFechaCompra(c.fecha)}</td>
                   <td className={CLASE_TABLA_TD_R}>{formatearMonto(c.total)}</td>
@@ -552,7 +558,7 @@ function DetalleCompra({
   return (
     <section
       aria-label={`Detalle de compra ${detalle.correlativo}`}
-      className="rounded-lg border border-line p-4"
+      className={CLASE_PANEL_DETALLE}
     >
       <div className="mb-3 flex items-center justify-between gap-4">
         <h2 className="text-lg font-semibold text-ink">

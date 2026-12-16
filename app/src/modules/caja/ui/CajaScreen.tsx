@@ -6,8 +6,8 @@
  * helpers in `caja-formato` own the display. That is why there is no date control anywhere — the
  * close is always TODAY in America/Santo_Domingo (S1), the date arrives already resolved.
  *
- * The two boards are rendered as SEPARATE sections (S2: never mixed), with "Ver cierre de caja →"
- * anchoring the summary back to the close. SERVER component by default (AGENTS.md): this projection
+ * The two boards are rendered as SEPARATE sections (S2: never mixed), with a "Ver cierre de caja"
+ * anchor leading the summary back to the close. SERVER component by default (AGENTS.md): this projection
  * has no hooks, no handlers and no browser APIs — no "use client", zero JS shipped for this view
  * (gga adjudication 2026-11-20; the board-06 spec's original "client island" wording was an
  * implementation choice, not an owner exception).
@@ -18,6 +18,12 @@
  *    no persistence to build here.
  *  - "Exportar PDF" is a plain LINK to the route handler (S4). A link degrades honestly until that
  *    route ships, and it stays keyboard-navigable and server-authoritative.
+ *
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4, T4 PR #5): the two boards use a role-based
+ * panel hierarchy mirroring the reportes vocabulary (module-local constants): the close (table
+ * + corte) is the muted result sheet with inner-surface KPI tiles, the compact sales/cost/margin
+ * rollup is the raised summary panel, every figure is tabular, and the back-to-close link is
+ * plain text without an appended arrow.
  */
 
 import Link from "next/link";
@@ -47,11 +53,16 @@ import {
   CLASE_TABLA_TR,
 } from "@/components/ui/table-classes";
 
-const CLASE_SECCION = "rounded-lg border border-line bg-surface p-5";
+/** 06a result board (table + corte): muted sheet so the inner table and tiles step forward. */
+const CLASE_SECCION_CIERRE = "rounded-md border border-line bg-surface-muted p-5";
+/** 06b compact rollup: raised summary panel, distinct from the close result sheet. */
+const CLASE_SECCION_RESUMEN = "rounded-md border border-line bg-surface-raised p-4";
+/** Nested KPI tile inside either panel (inner surface step, no shadow). */
+const CLASE_KPI_TILE = "rounded-md border border-line bg-surface p-4";
 const CLASE_TITULO = "text-lg font-semibold text-ink";
 const CLASE_SUBTITULO = "text-sm text-ink-muted";
 const CLASE_KPI_TITULO = "text-sm font-medium text-ink-muted";
-const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold text-ink";
+const CLASE_KPI_VALOR = "mt-1 text-2xl font-semibold tabular-nums text-ink";
 /** Negative Diferencia (JD-A round 1 HIGH): a dedicated constant WITHOUT
  *  text-ink — both are single-class colour utilities on the same element and
  *  text-ink wins in the compiled CSS, so appending text-danger to a string
@@ -74,7 +85,7 @@ function Kpi({
   readonly claseValor?: string;
 }) {
   return (
-    <div className="rounded-lg border border-line p-4">
+    <div className={CLASE_KPI_TILE}>
       <p className={CLASE_KPI_TITULO}>{titulo}</p>
       <p data-testid={testid} className={claseValor ?? CLASE_KPI_VALOR}>
         {valor}
@@ -130,7 +141,7 @@ export function CajaScreen({
         id={ANCLA_CIERRE}
         data-testid={CAJA_TESTID.cierre}
         aria-labelledby="caja-cierre-titulo"
-        className={CLASE_SECCION}
+        className={CLASE_SECCION_CIERRE}
       >
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <div>
@@ -218,7 +229,7 @@ export function CajaScreen({
 
         <div
           data-testid={CAJA_TESTID.corte}
-          className="mt-6 rounded-lg bg-surface-muted p-4"
+          className="mt-6 rounded-md border border-line bg-surface p-4"
         >
           <h3 className="text-sm font-semibold text-ink">
             Corte de caja
@@ -274,7 +285,7 @@ export function CajaScreen({
       <section
         data-testid={CAJA_TESTID.resumen}
         aria-labelledby="caja-resumen-titulo"
-        className={CLASE_SECCION}
+        className={CLASE_SECCION_RESUMEN}
       >
         <h2 id="caja-resumen-titulo" className={CLASE_TITULO}>
           Resumen del día — Ventas, costo y margen bruto
@@ -303,7 +314,7 @@ export function CajaScreen({
         </div>
         <p className="mt-4">
           <Link href={`#${ANCLA_CIERRE}`} className="text-sm font-medium text-link">
-            Ver cierre de caja →
+            Ver cierre de caja
           </Link>
         </p>
       </section>

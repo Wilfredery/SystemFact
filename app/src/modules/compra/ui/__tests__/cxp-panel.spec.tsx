@@ -102,7 +102,9 @@ describe("CxpPanel (S8)", () => {
     montar();
 
     const nav = screen.getByRole("navigation", { name: "Paginación cuentas por pagar" });
-    expect(within(nav).getByText("Página 1 de 2 · 30 resultados")).toBeInTheDocument();
+    expect(within(nav).getByText("Página 1 de 2")).toBeInTheDocument();
+    expect(within(nav).getByText("30 resultados")).toBeInTheDocument();
+    expect(nav.textContent ?? "").not.toContain("·");
     expect(within(nav).getByRole("link", { name: "Siguiente" })).toHaveAttribute(
       "href",
       "/compras?cxpPage=2",

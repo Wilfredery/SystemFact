@@ -12,7 +12,7 @@
  * session context — there is deliberately no branch selector), the lines editor
  * and the fiscal breakdown.
  *
- * S2: "Recibir mercancía al confirmar compra" chains confirm → receive. When the
+ * S2: "Recibir mercancía al confirmar compra" chains confirm then receive. When the
  * receipt is refused, the typed message is shown and the purchase stays visible:
  * the confirmation already happened, so nothing is rolled back or retried.
  *
@@ -49,6 +49,7 @@ import { Label } from "@/components/ui/label";
 import { NumericKeypad, type TeclaNumerica } from "@/components/ui/numeric-keypad";
 import { DEBOUNCE_BUSQUEDA_MS, etiquetaEstadoCompra } from "./compras-filtros";
 import { CLASE_ALERTA_COMPRA } from "./compra-form-utils";
+import { CLASE_SEPARADOR_ETIQUETA, CLASE_SEPARADOR_PUNTEADO } from "./estilos-compra";
 import {
   TIPOS_COMPRA_FORMULARIO,
   etiquetaComprobanteCompra,
@@ -347,8 +348,14 @@ export function CompraFormulario({
           </DialogHeader>
 
           {editando && (
-            <p className="text-sm text-ink-muted" data-testid="compra-estado">
-              {compra.correlativoInterno} · {etiquetaEstadoCompra(compra.estado)}
+            <p
+              className="flex flex-wrap items-center gap-x-2 text-sm text-ink-muted"
+              data-testid="compra-estado"
+            >
+              <span className="font-mono">{compra.correlativoInterno}</span>
+              <span className={CLASE_SEPARADOR_ETIQUETA}>
+                {etiquetaEstadoCompra(compra.estado)}
+              </span>
             </p>
           )}
 
@@ -639,10 +646,18 @@ export function CompraFormulario({
           )}
 
           {confirmada !== null && retenciones !== null && (
-            <p role="status" data-testid="compra-confirmada" className={CLASE_AVISO}>
-              Compra {confirmada} confirmada. Retención ISR{" "}
-              {formatearMonto(retenciones.isr)} · Retención ITBIS{" "}
-              {formatearMonto(retenciones.itbis)}.
+            <p
+              role="status"
+              data-testid="compra-confirmada"
+              className={`${CLASE_AVISO} flex flex-wrap items-center gap-x-3`}
+            >
+              <span>Compra {confirmada} confirmada.</span>
+              <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+                Retención ISR {formatearMonto(retenciones.isr)}
+              </span>
+              <span className={`tabular-nums ${CLASE_SEPARADOR_PUNTEADO}`}>
+                Retención ITBIS {formatearMonto(retenciones.itbis)}.
+              </span>
             </p>
           )}
 
