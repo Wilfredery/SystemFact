@@ -21,6 +21,11 @@
  * pago + Referencia + NumericKeypad inside the modal). No second payment path.
  *
  * F0 primitives + token classes only (S16): no raw palette, no `dark:` overrides.
+ *
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4, T4 PR #3): this IS a document
+ * identifier screen, so its title takes the ratified display-serif role, the
+ * invoice correlativo sits beside it as its own element (never dot-joined), and
+ * the overdue state is the family's outlined chip with a color dot and label.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +38,6 @@ import type {
 } from "@/modules/cobros/application/consultar-detalle-cxc";
 import { formatearFechaSD, formatearMonto } from "@/shared/ui/format";
 import { ModalRegistrarPago } from "./ModalRegistrarPago";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -145,9 +149,17 @@ export function DetalleFacturaScreen({ facturaId }: { readonly facturaId: number
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold text-ink">
-          Detalle de Factura {detalle.correlativoInterno}
-        </h1>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 className="font-serif text-2xl font-normal text-ink">
+            Detalle de factura
+          </h1>
+          <span
+            data-testid="detalle-factura-correlativo"
+            className="font-serif text-base tabular-nums text-ink-muted"
+          >
+            {detalle.correlativoInterno}
+          </span>
+        </div>
         <Link
           href="/cobros/cxc-board"
           className={buttonVariants({ variant: "outline", size: "sm" })}
@@ -197,10 +209,19 @@ function CabeceraFactura({ detalle }: { readonly detalle: DetalleCxcVista }) {
         </dl>
 
         {detalle.enMora && (
-          // Mora semantic (design-system gap #3): the --danger family, never a
-          // raw red palette and never a `dark:` override.
+          // Mora semantic (design-system gap #3): the --danger dot on the
+          // family's outlined ink chip, never a raw red palette.
           <div className="flex flex-wrap items-center gap-2" data-testid="detalle-mora">
-            <Badge variant="destructive">En Mora</Badge>
+            <span
+              data-testid="detalle-estado-mora"
+              className="inline-flex items-center gap-1.5 rounded-md border border-ink/55 bg-surface px-2 py-0.5 text-xs font-medium text-ink"
+            >
+              <span
+                aria-hidden="true"
+                className="h-[7px] w-[7px] shrink-0 rounded-full bg-danger"
+              />
+              En mora
+            </span>
             <span className="text-sm font-medium text-danger">
               {etiquetaDiasVencida(detalle.diasVencida)}
             </span>

@@ -16,6 +16,11 @@
  *
  * Client island for the fetch + the S15 collection modal only; it computes NO
  * money.
+ *
+ * Tinta y sello (odd/tasks/ui-identity-arc.md S4, T4 PR #3): the sub-screen
+ * aligns with the board — a serif document h1 with the client as a structural
+ * sibling, state chips that pair a color dot with their text label, and
+ * structural separations instead of middle-dot joins.
  */
 
 import { buttonVariants } from "@/components/ui/button";
@@ -34,11 +39,43 @@ const ETIQUETA_ESTADO: Record<EstadoPagoDerivado, string> = {
   PAGADA: "Pagada",
 };
 
-const CLASE_ESTADO: Record<EstadoPagoDerivado, string> = {
-  PENDIENTE: "bg-surface-raised text-ink",
-  PARCIAL: "bg-warn-bg text-warn",
-  PAGADA: "bg-success-bg text-ink",
+/**
+ * The state chip's dot tone, one token per derived state. The previous pill
+ * mapped PAGADA to `bg-success-bg text-ink`, breaking the ratified status pair
+ * (design/system.md: `text-success-fg` on `bg-success-bg`); every state now
+ * pairs a color dot with its text label, exactly like the board's chip.
+ */
+const CLASE_PUNTO_ESTADO: Record<EstadoPagoDerivado, string> = {
+  PENDIENTE: "bg-ink-muted",
+  PARCIAL: "bg-link",
+  PAGADA: "bg-success-fg",
 };
+
+/** Outlined ink chip pairing a color dot with its readable label (board pattern). */
+function ChipEstado({
+  facturaId,
+  enMora,
+  estadoPago,
+}: {
+  readonly facturaId: number;
+  readonly enMora: boolean;
+  readonly estadoPago: EstadoPagoDerivado;
+}) {
+  return (
+    <span
+      data-testid={`estado-cuenta-estado-${facturaId}`}
+      className="inline-flex items-center gap-1.5 rounded-md border border-ink/55 bg-surface px-2 py-0.5 text-xs font-medium text-ink"
+    >
+      <span
+        aria-hidden="true"
+        className={`h-[7px] w-[7px] shrink-0 rounded-full ${
+          enMora ? "bg-danger" : CLASE_PUNTO_ESTADO[estadoPago]
+        }`}
+      />
+      {enMora ? "En mora" : ETIQUETA_ESTADO[estadoPago]}
+    </span>
+  );
+}
 
 export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number }) {
   const [filas, setFilas] = useState<readonly SaldoCxCVista[]>([]);
@@ -108,9 +145,17 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
         @page { margin: 12mm; }
       `}</style>
       <header className="flex items-center justify-between">
-        <h1 className="text-lg font-semibold text-ink">
-          Estado de cuenta · Cliente #{clienteId}
-        </h1>
+        <div className="flex flex-wrap items-baseline gap-2">
+          <h1 className="font-serif text-2xl font-normal text-ink">
+            Estado de cuenta
+          </h1>
+          <span
+            data-testid="estado-cuenta-cliente"
+            className="border-l border-line pl-2 text-sm text-ink-muted"
+          >
+            Cliente #{clienteId}
+          </span>
+        </div>
         <div className="no-print flex items-center gap-2">
           {cuentas.length > 0 && (
             <button
@@ -146,7 +191,7 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
             className="text-sm text-ink"
           >
             Saldo total pendiente:{" "}
-            <span className="font-semibold">{formatearMonto(totalPend)}</span>
+            <span className="font-semibold tabular-nums">{formatearMonto(totalPend)}</span>
           </p>
           <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
             {cuentas.map((f) => {
@@ -158,19 +203,31 @@ export function EstadoDeCuentaScreen({ clienteId }: { readonly clienteId: number
                   className="px-4 py-3"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-ink">
-                        Factura #{f.facturaId} · Total {formatearMonto(f.total)}
-                      </p>
-                      <p className="text-xs text-ink-muted">
-                        Cobros aplicados {formatearMonto(f.cobrosAplicados)} · Pendiente{" "}
-                        {formatearMonto(f.saldoPendiente)} ·{" "}
-                        <span className={`rounded px-1.5 py-0.5 font-medium ${CLASE_ESTADO[f.estadoPago]}`}>
-                          {f.enMora ? "En mora" : ETIQUETA_ESTADO[f.estadoPago]}
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="flex flex-wrap items-baseline gap-2">
+                        <p className="text-sm font-medium text-ink">
+                          Factura #{f.facturaId}
+                        </p>
+                        <span className="border-l border-line pl-2 text-sm tabular-nums text-ink">
+                          Total {formatearMonto(f.total)}
                         </span>
-                        {" · Vence "}
-                        {formatearFechaSD(f.vencimiento)}
-                      </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                        <span className="tabular-nums">
+                          Cobros aplicados {formatearMonto(f.cobrosAplicados)}
+                        </span>
+                        <span className="border-l border-line pl-2 tabular-nums">
+                          Pendiente {formatearMonto(f.saldoPendiente)}
+                        </span>
+                        <ChipEstado
+                          facturaId={f.facturaId}
+                          enMora={f.enMora}
+                          estadoPago={f.estadoPago}
+                        />
+                        <span className="border-l border-line pl-2 tabular-nums">
+                          Vence {formatearFechaSD(f.vencimiento)}
+                        </span>
+                      </div>
                     </div>
                     {!pagada && (
                       <button
