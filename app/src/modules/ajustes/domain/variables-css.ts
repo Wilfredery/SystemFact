@@ -16,6 +16,7 @@ import {
   MINIMO_CONTRASTE_TEXTO,
   normalizarHex,
   validarParAcento,
+  type Zona,
 } from "./personalizacion";
 import { TOKENS_OSCUROS } from "./tema";
 
@@ -30,8 +31,10 @@ export interface PersonalizacionAlmacenada {
   readonly accentOscuroHex: string | null;
   readonly zonaHeaderHex: string | null;
   readonly zonaBodyHex: string | null;
+  readonly zonaSidebarHex: string | null;
   readonly zonaHeaderHexOscuro: string | null;
   readonly zonaBodyHexOscuro: string | null;
+  readonly zonaSidebarHexOscuro: string | null;
 }
 
 export interface ResumenAcento {
@@ -129,6 +132,13 @@ export function construirCssPersonalizacion(
       personalizacion.zonaBodyHex,
       personalizacion.zonaBodyHexOscuro,
     ));
+    ({ claro, oscuro } = agregarZona(
+      claro,
+      oscuro,
+      "--zone-sidebar",
+      personalizacion.zonaSidebarHex,
+      personalizacion.zonaSidebarHexOscuro,
+    ));
   }
 
   if (claro.length === 0 && oscuro.length === 0) return "";
@@ -179,7 +189,7 @@ export function resumenAcentoPredeterminado(): ResumenAcento {
  * Used when a row is saved/restored: derive the dark zone counterpart that is
  * guaranteed to be valid (defensive, derivarZonaOscura always finds one).
  */
-export function derivarZonaOscuraSegura(hexClaro: string, zona: "cabecera" | "cuerpo"): string | null {
+export function derivarZonaOscuraSegura(hexClaro: string, zona: Zona): string | null {
   const r = derivarZonaOscura(hexClaro, zona);
   return r.ok ? r.valor.hex : null;
 }

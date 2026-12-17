@@ -98,6 +98,7 @@ describe("globals.css ratified token registry (JD-B-001 lock)", () => {
     const actuales = extraerVariables(leerBloque(css, ":root {"));
     expect(actuales.get("--zone-header")).toBe("transparent");
     expect(actuales.get("--zone-body")).toBe("transparent");
+    expect(actuales.get("--zone-sidebar")).toBe("transparent");
   });
 
   it("the serif token maps to the bundled next/font variable", () => {

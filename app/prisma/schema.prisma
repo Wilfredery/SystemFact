@@ -989,8 +989,10 @@ model PersonalizacionEmpresa {
   accentOscuroHex     String?
   zonaHeaderHex       String?
   zonaBodyHex         String?
+  zonaSidebarHex      String?
   zonaHeaderHexOscuro String?
   zonaBodyHexOscuro   String?
+  zonaSidebarHexOscuro String?
   version             Int     @default(1) // optimistic locking
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Cascade)

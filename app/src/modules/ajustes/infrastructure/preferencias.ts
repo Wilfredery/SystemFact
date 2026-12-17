@@ -26,8 +26,10 @@ export interface PersonalizacionEmpresaFila {
   readonly accentOscuroHex: string | null;
   readonly zonaHeaderHex: string | null;
   readonly zonaBodyHex: string | null;
+  readonly zonaSidebarHex: string | null;
   readonly zonaHeaderHexOscuro: string | null;
   readonly zonaBodyHexOscuro: string | null;
+  readonly zonaSidebarHexOscuro: string | null;
   readonly version: number;
 }
 
@@ -37,8 +39,10 @@ export interface DatosPersonalizacionEmpresa {
   readonly accentOscuroHex: string | null;
   readonly zonaHeaderHex: string | null;
   readonly zonaBodyHex: string | null;
+  readonly zonaSidebarHex: string | null;
   readonly zonaHeaderHexOscuro: string | null;
   readonly zonaBodyHexOscuro: string | null;
+  readonly zonaSidebarHexOscuro: string | null;
 }
 
 export type ResultadoGuardadoPersonalizacion =
@@ -56,8 +60,10 @@ const SELECT_PERSONALIZACION = {
   accentOscuroHex: true,
   zonaHeaderHex: true,
   zonaBodyHex: true,
+  zonaSidebarHex: true,
   zonaHeaderHexOscuro: true,
   zonaBodyHexOscuro: true,
+  zonaSidebarHexOscuro: true,
   version: true,
 } as const;
 
@@ -153,7 +159,11 @@ export async function guardarPersonalizacionEmpresaEnTx(
     }
   }
 
-  if (versionEsperada !== null && existente.version !== versionEsperada) {
+  // A null expected version with an existing row means the client state is
+  // stale (another admin created the row after the page load): conflict and
+  // let the client reload + resend the version — NEVER a silent overwrite
+  // (the same asymmetry the row-absent branch enforces above).
+  if (versionEsperada === null || existente.version !== versionEsperada) {
     return { ok: false, conflicto: true };
   }
 
@@ -189,8 +199,10 @@ export async function restaurarPersonalizacionEmpresaEnTx(
       accentOscuroHex: null,
       zonaHeaderHex: null,
       zonaBodyHex: null,
+      zonaSidebarHex: null,
       zonaHeaderHexOscuro: null,
       zonaBodyHexOscuro: null,
+      zonaSidebarHexOscuro: null,
       version: { increment: 1 },
     },
   });

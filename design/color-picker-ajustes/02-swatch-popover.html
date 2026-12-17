@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color de la empresa — 02 swatch popover</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --ink-muted:#666666; --surface:#ffffff; --surface-muted:#f2f2f2;
+    --surface-raised:#e8e8e8; --line:#e0e0e0; --accent:#2e7d32; --accent-fg:#ffffff;
+    --warn:#856404; --warn-bg:#fff3cd; --link:#0066cc;
+    --success-bg:#e8f5e9; --success-fg:#1b5e20; --radius:6px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--surface);color:var(--ink);
+    font-family:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.45}
+  main{max-width:1120px;margin:0 auto;padding:20px 24px 48px}
+  h1{font-size:20px;margin:0 0 4px}
+  .crumb{color:var(--ink-muted);font-size:12px;margin:0 0 16px}
+  .tag{display:inline-block;border:1px solid var(--line);border-radius:999px;
+    padding:2px 10px;font-size:11px;color:var(--ink-muted);margin-left:8px;vertical-align:middle}
+  section.card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:16px}
+  .head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}
+  .head h2{font-size:15px;font-weight:700;margin:0}
+  .badge{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface-muted);
+    padding:2px 8px;font-size:11px;font-weight:600;color:var(--ink-muted)}
+  .head .spacer{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .status{border:1px solid var(--success-bg);border-radius:var(--radius);background:var(--success-bg);
+    color:var(--success-fg);font-size:11.5px;font-weight:600;padding:2px 8px;opacity:0;transition:opacity .2s}
+  .status.show{opacity:1}
+  .hint{color:var(--ink-muted);font-size:12px;margin:0 0 14px}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+  .swatch-btn{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;max-width:420px;
+    border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);
+    padding:6px 12px;cursor:pointer;text-align:left}
+  .swatch-btn:hover{background:var(--surface-muted)}
+  .swatch-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .swatch-dot{width:44px;height:44px;border-radius:var(--radius);border:1px solid rgba(0,0,0,.2);flex:none}
+  .swatch-btn .t1{font-size:13px;font-weight:700}
+  .swatch-btn .t2{font-size:11.5px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+  .swatch-btn .chev{margin-left:auto;color:var(--ink-muted);font-size:12px}
+  .pop-wrap{position:relative;max-width:420px}
+  .popover{position:absolute;z-index:20;top:8px;left:0;right:0;border:1px solid var(--line);
+    border-radius:var(--radius);background:var(--surface);box-shadow:0 8px 24px rgba(0,0,0,.14);padding:12px}
+  .popover[hidden]{display:none}
+  .sv{position:relative;height:170px;border-radius:var(--radius);border:1px solid var(--line);
+    background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,rgba(255,255,255,0)),#2e7d32;touch-action:none}
+  .sv-handle{position:absolute;width:18px;height:18px;border-radius:50%;border:2px solid #fff;
+    box-shadow:0 0 0 1px rgba(0,0,0,.55);transform:translate(-50%,-50%);background:transparent;cursor:pointer;padding:0}
+  .sv-handle:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .hue-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .hue{appearance:none;-webkit-appearance:none;flex:1;height:12px;border-radius:999px;border:1px solid var(--line);
+    background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);cursor:pointer;padding:0}
+  .hue::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+    background:#fff;border:2px solid var(--ink);cursor:pointer}
+  .hue::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--ink);cursor:pointer}
+  .hue:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .pick-meta{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .pick-swatch{width:38px;height:38px;border-radius:var(--radius);border:1px solid var(--line);flex:none}
+  .pick-meta label{font-size:11px;font-weight:600;color:var(--ink-muted);display:block}
+  .pick-meta input[type=text]{width:104px;min-height:40px;border:1px solid var(--line);border-radius:var(--radius);
+    padding:0 10px;font-size:13px;font-weight:600;letter-spacing:.04em;background:var(--surface);color:var(--ink)}
+  .pick-meta input[type=text]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .pop-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+  button{font-family:inherit}
+  .btn{min-height:44px;border-radius:var(--radius);border:1px solid var(--accent);background:var(--accent);
+    color:var(--accent-fg);font-weight:700;font-size:13px;padding:0 16px;cursor:pointer}
+  .btn:hover{background:#27692c}
+  .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .btn-ghost{min-height:44px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);
+    color:var(--ink);font-weight:600;font-size:13px;padding:0 14px;cursor:pointer}
+  .btn-ghost:hover{background:var(--surface-muted)}
+  .btn-ghost:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .zones h3{margin:0 0 8px;font-size:13px;font-weight:700}
+  .zones p.note{margin:0 0 10px;font-size:11.5px;color:var(--ink-muted)}
+  ul.zones-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--radius)}
+  .zone-row{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px}
+  .zone-row + .zone-row{border-top:1px solid var(--line)}
+  .zone-chip{width:38px;height:30px;border-radius:var(--radius);border:1px dashed var(--line);background:var(--surface)}
+  .zone-chip.set{border-style:solid}
+  .zone-name{font-size:13px;font-weight:600}
+  .zone-val{font-size:11.5px;color:var(--ink-muted);font-variant-numeric:tabular-nums}
+  .zone-actions{display:flex;gap:8px}
+  .btn-sm{min-height:40px;border-radius:var(--radius);border:1px solid var(--line);background:var(--surface);
+    color:var(--ink);font-weight:600;font-size:12.5px;padding:0 12px;cursor:pointer}
+  .btn-sm:hover{background:var(--surface-muted)}
+  .btn-sm:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  aside.side{display:flex;flex-direction:column;gap:16px}
+  .card h3{margin:0 0 8px;font-size:13px;font-weight:700}
+  .pv{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;display:grid;
+    grid-template-columns:132px minmax(0,1fr);height:210px;background:var(--surface)}
+  .pv-side{display:flex;flex-direction:column;gap:2px;padding:8px 6px}
+  .pv-side span{display:block;padding:7px 8px;border-radius:var(--radius);font-size:12px;color:var(--ink)}
+  .pv-side span.on{font-weight:700}
+  .pv-main{display:flex;flex-direction:column;min-width:0}
+  .pv-head{height:44px;flex:none;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 12px;gap:8px}
+  .pv-head b{font-size:13px}
+  .pv-head .pill{margin-left:auto;font-size:11px;border:1px solid rgba(0,0,0,.15);border-radius:999px;padding:2px 8px}
+  .pv-body{flex:1;padding:10px 12px;font-size:11.5px;color:var(--ink-muted)}
+  .pv-body .bar{height:8px;border-radius:999px;background:rgba(0,0,0,.08);margin:6px 0}
+  .contrast p{margin:0 0 6px;font-size:12px;color:var(--ink-muted);display:flex;justify-content:space-between;gap:8px}
+  .contrast p b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .pair{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px;color:var(--ink-muted)}
+  .pair .chip{min-height:30px;display:inline-flex;align-items:center;padding:0 10px;border-radius:var(--radius);
+    font-size:12px;font-weight:700;border:1px solid rgba(0,0,0,.2)}
+  .verdict{display:inline-flex;align-items:center;gap:6px;border-radius:var(--radius);
+    padding:4px 10px;font-size:12px;font-weight:600}
+  .verdict.ok{background:var(--success-bg);color:var(--success-fg);border:1px solid rgba(27,94,32,.35)}
+  .verdict.no{background:var(--warn-bg);color:var(--warn);border:1px solid rgba(133,100,4,.45)}
+  .foot-note{font-size:11.5px;color:var(--ink-muted);margin:8px 0 0}
+  @media (max-width:1023px){.grid{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion: reduce){.status{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Ajustes<span class="tag">02 · swatch popover</span></h1>
+  <p class="crumb">Dirección 2 — un botón-muestra grande abre el selector en un popover; la pantalla queda compacta, ideal para la pantalla chica.</p>
+
+  <section class="card" aria-labelledby="titulo-color">
+    <div class="head">
+      <h2 id="titulo-color">Color de la empresa</h2>
+      <span class="badge">Solo administradores</span>
+      <div class="spacer">
+        <span class="status" id="status" role="status">Guardado</span>
+        <button type="button" class="btn" id="guardar">Guardar color</button>
+      </div>
+    </div>
+    <p class="hint">Pulsa la muestra para abrir el selector; luego aplica el color a una zona con «Usar color».</p>
+
+    <div class="grid">
+      <div>
+        <button type="button" class="swatch-btn" id="swatchBtn" aria-expanded="false" aria-controls="pop">
+          <span class="swatch-dot" id="swatchDot" style="background:#2E7D32"></span>
+          <span>
+            <span class="t1">Elegir color de marca</span><br>
+            <span class="t2" id="swatchHex">#2E7D32</span>
+          </span>
+          <span class="chev" aria-hidden="true">▾</span>
+        </button>
+
+        <div class="pop-wrap">
+          <div class="popover" id="pop" role="dialog" aria-label="Selector de color" hidden>
+            <div class="sv" id="sv">
+              <button type="button" class="sv-handle" id="svHandle" role="slider"
+                aria-label="Sombra y saturación" aria-orientation="both"
+                aria-valuemin="0" aria-valuemax="100"></button>
+            </div>
+            <div class="hue-row">
+              <input type="range" class="hue" id="hue" min="0" max="360" step="1" value="145" aria-label="Tono">
+            </div>
+            <div class="pick-meta">
+              <span class="pick-swatch" id="pickSwatch" aria-hidden="true"></span>
+              <div>
+                <label for="hex">Código HEX</label>
+                <input type="text" id="hex" value="#2E7D32" maxlength="7" spellcheck="false" autocomplete="off">
+              </div>
+            </div>
+            <div class="pop-actions">
+              <button type="button" class="btn-ghost" id="cerrar">Cerrar</button>
+              <button type="button" class="btn" id="listo">Listo</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="zones" style="margin-top:16px">
+          <h3>Zonas de la empresa</h3>
+          <p class="note">«Usar color» pinta la zona con el color elegido; «Quitar» vuelve al predeterminado.</p>
+          <ul class="zones-list">
+            <li class="zone-row">
+              <span class="zone-chip set" data-chip="header" style="background:#E8F5E9"></span>
+              <div><span class="zone-name">Zona del encabezado</span><br>
+                <span class="zone-val" data-val="header">#E8F5E9</span></div>
+              <div class="zone-actions">
+                <button type="button" class="btn-sm" data-apply="header">Usar color</button>
+                <button type="button" class="btn-sm" data-clear="header">Quitar</button>
+              </div>
+            </li>
+            <li class="zone-row">
+              <span class="zone-chip" data-chip="body"></span>
+              <div><span class="zone-name">Zona del cuerpo</span><br>
+                <span class="zone-val" data-val="body">Predeterminado</span></div>
+              <div class="zone-actions">
+                <button type="button" class="btn-sm" data-apply="body">Usar color</button>
+                <button type="button" class="btn-sm" data-clear="body">Quitar</button>
+              </div>
+            </li>
+            <li class="zone-row">
+              <span class="zone-chip" data-chip="sidebar"></span>
+              <div><span class="zone-name">Zona del sidebar</span><br>
+                <span class="zone-val" data-val="sidebar">Predeterminado</span></div>
+              <div class="zone-actions">
+                <button type="button" class="btn-sm" data-apply="sidebar">Usar color</button>
+                <button type="button" class="btn-sm" data-clear="sidebar">Quitar</button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="card">
+          <h3>Vista previa</h3>
+          <div class="pv" aria-hidden="true">
+            <div class="pv-side" id="pvSide">
+              <span>Venta</span><span>Cobros</span><span>Inventario</span><span>Reportes</span>
+              <span class="on" id="pvActive">Ajustes</span>
+            </div>
+            <div class="pv-main">
+              <div class="pv-head" id="pvHead"><b>Facturas</b><span class="pill">Hoy</span></div>
+              <div class="pv-body" id="pvBody">
+                Resumen del día
+                <div class="bar" style="width:88%"></div>
+                <div class="bar" style="width:64%"></div>
+                <div class="bar" style="width:74%"></div>
+              </div>
+            </div>
+          </div>
+          <p class="foot-note">Se actualiza al elegir color o cambiar una zona.</p>
+        </div>
+        <div class="card contrast">
+          <h3>Contraste</h3>
+          <div class="pair">
+            <span>Texto sobre el color</span>
+            <span class="chip" id="pairChip">Texto</span>
+          </div>
+          <p><span>Sobre el color</span><b id="rFg">4.76:1</b></p>
+          <p><span>Sobre el fondo</span><b id="rBg">4.29:1</b></p>
+          <span class="verdict ok" id="verdict">✓ Contraste verificado</span>
+          <p class="foot-note">En oscuro el servidor deriva la variante ajustada cuando hace falta.</p>
+          <button type="button" class="btn-ghost" id="restaurar" style="width:100%;margin-top:10px">Restaurar valor predeterminado</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var ink=[43,43,43], white=[255,255,255], surface=[255,255,255];
+  var zones={header:"#E8F5E9",body:null,sidebar:null};
+  var state=hexToHsv("#2E7D32");
+  var sv=document.getElementById("sv"), handle=document.getElementById("svHandle");
+  var hue=document.getElementById("hue"), hexIn=document.getElementById("hex");
+  var swatch=document.getElementById("pickSwatch");
+  var swatchBtn=document.getElementById("swatchBtn"), pop=document.getElementById("pop");
+  function hexToRgb(h){h=h.replace("#","");if(h.length===3)h=h.split("").map(function(c){return c+c}).join("");var n=parseInt(h,16);return[(n>>16)&255,(n>>8)&255,n&255];}
+  function rgbToHex(r,g,b){return "#"+[r,g,b].map(function(x){return ("0"+x.toString(16)).slice(-2)}).join("").toUpperCase();}
+  function hexToHsv(h){var c=hexToRgb(h);return rgbToHsv(c[0],c[1],c[2]);}
+  function rgbToHsv(r,g,b){r/=255;g/=255;b/=255;var mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,h=0;
+    if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h*=60;if(h<0)h+=360;}
+    return [h,(mx===0?0:d/mx)*100,mx*100];}
+  function hsvToRgb(h,s,v){s/=100;v/=100;var c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,r=0,g=0,b=0;
+    if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}else if(h<240){g=x;b=c;}
+    else if(h<300){r=x;b=c;}else{r=c;b=x;}
+    return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];}
+  function lum(c){var f=function(x){x/=255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4);};
+    return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2]);}
+  function ratio(a,b){var l1=lum(a),l2=lum(b);return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);}
+  function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
+
+  function update(source){
+    var rgb=hsvToRgb(state[0],state[1],state[2]);
+    var hex=rgbToHex(rgb[0],rgb[1],rgb[2]);
+    if(source!=="hex")hexIn.value=hex;
+    if(source!=="hue")hue.value=String(Math.round(state[0]));
+    swatch.style.background=hex;
+    document.getElementById("swatchDot").style.background=hex;
+    document.getElementById("swatchHex").textContent=hex;
+    handle.style.left=state[1]+"%";handle.style.top=(100-state[2])+"%";
+    handle.setAttribute("aria-valuenow",String(Math.round(state[1])));
+    handle.setAttribute("aria-valuetext","Saturación "+Math.round(state[1])+"%, brillo "+Math.round(state[2])+"%");
+    sv.style.background="linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,rgba(255,255,255,0)),"+rgbToHex.apply(null,hsvToRgb(state[0],100,100));
+    ["header","body","sidebar"].forEach(function(z){
+      var chip=document.querySelector('[data-chip="'+z+'"]'),val=document.querySelector('[data-val="'+z+'"]');
+      if(zones[z]){chip.style.background=zones[z];chip.classList.add("set");val.textContent=zones[z].toUpperCase();}
+      else{chip.style.background="var(--surface)";chip.classList.remove("set");val.textContent="Predeterminado";}
+    });
+    document.getElementById("pvSide").style.background=zones.sidebar?zones.sidebar:"#f2f2f2";
+    document.getElementById("pvHead").style.background=zones.header?zones.header:"#ffffff";
+    document.getElementById("pvBody").style.background=zones.body?zones.body:"#ffffff";
+    var act=document.getElementById("pvActive");act.style.background=hex;
+    var fgWhite=ratio(rgb,white),fgInk=ratio(rgb,ink),fgHex=fgWhite>=fgInk?"#FFFFFF":"#2B2B2B";
+    act.style.color=fgHex;
+    var chipEl=document.getElementById("pairChip");chipEl.style.background=hex;chipEl.style.color=fgHex;
+    var rFg=Math.max(fgWhite,fgInk),rBg=ratio(rgb,surface);
+    document.getElementById("rFg").textContent=rFg.toFixed(2)+":1";
+    document.getElementById("rBg").textContent=rBg.toFixed(2)+":1";
+    var ok=rFg>=4.5&&rBg>=3;
+    var v=document.getElementById("verdict");
+    v.className="verdict "+(ok?"ok":"no");
+    v.textContent=ok?"✓ Contraste verificado":"! Contraste insuficiente";
+    return hex;
+  }
+
+  function openPop(){pop.hidden=false;swatchBtn.setAttribute("aria-expanded","true");hexIn.focus();}
+  function closePop(focusBack){pop.hidden=true;swatchBtn.setAttribute("aria-expanded","false");
+    if(focusBack)swatchBtn.focus();}
+  swatchBtn.addEventListener("click",function(){pop.hidden?openPop():closePop(true);});
+  document.getElementById("cerrar").addEventListener("click",function(){closePop(true);});
+  document.getElementById("listo").addEventListener("click",function(){closePop(true);});
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"&&!pop.hidden)closePop(true);
+  });
+  document.addEventListener("click",function(e){
+    if(!pop.hidden&&!pop.contains(e.target)&&e.target!==swatchBtn&&!swatchBtn.contains(e.target))closePop(false);
+  });
+
+  function svPoint(e){
+    var r=sv.getBoundingClientRect();
+    state[1]=clamp((e.clientX-r.left)/r.width*100,0,100);
+    state[2]=clamp(100-(e.clientY-r.top)/r.height*100,0,100);
+    update("sv");
+  }
+  sv.addEventListener("pointerdown",function(e){svPoint(e);sv.setPointerCapture(e.pointerId);});
+  sv.addEventListener("pointermove",function(e){if(sv.hasPointerCapture(e.pointerId))svPoint(e);});
+  handle.addEventListener("keydown",function(e){
+    var step=e.shiftKey?10:2,t=true;
+    if(e.key==="ArrowLeft")state[1]=clamp(state[1]-step,0,100);
+    else if(e.key==="ArrowRight")state[1]=clamp(state[1]+step,0,100);
+    else if(e.key==="ArrowUp")state[2]=clamp(state[2]+step,0,100);
+    else if(e.key==="ArrowDown")state[2]=clamp(state[2]-step,0,100);
+    else t=false;
+    if(t){e.preventDefault();update("sv");}
+  });
+  hue.addEventListener("input",function(){state[0]=Number(hue.value);update("hue");});
+  hexIn.addEventListener("input",function(){
+    var v=hexIn.value.trim();
+    if(/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v)){state=hexToHsv(v);update("hex");}
+  });
+  document.querySelectorAll("[data-apply]").forEach(function(btn){
+    btn.addEventListener("click",function(){zones[btn.dataset.apply]=rgbToHex.apply(null,hsvToRgb(state[0],state[1],state[2]));update("zone");});
+  });
+  document.querySelectorAll("[data-clear]").forEach(function(btn){
+    btn.addEventListener("click",function(){zones[btn.dataset.clear]=null;update("zone");});
+  });
+  document.getElementById("guardar").addEventListener("click",function(){
+    var s=document.getElementById("status");s.classList.add("show");
+    setTimeout(function(){s.classList.remove("show");},1800);
+  });
+  document.getElementById("restaurar").addEventListener("click",function(){
+    zones={header:null,body:null,sidebar:null};state=hexToHsv("#2E7D32");update("restore");
+  });
+  update();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "title": "Color de la empresa — selector de color, zonas y vista previa",
+  "brief": "Redesign of the 'Color de la empresa' panel in Ajustes: a real color picker (hue scale + shade square) replaces copy/paste HEX, one-click 'Usar color' applies the picked color to each zone, a third zone 'Zona del sidebar' paints the sidebar background, per-zone 'Quitar' clears, and a live preview card shows header + body + sidebar before saving. Three directions reviewed by the owner; direction 01 was chosen (see Log).",
+  "feature": "odd/tasks/ajustes-color-picker.md",
+  "artboards": [
+    {
+      "file": "01-picker-inline.html",
+      "title": "Picker inline",
+      "tradeoff": "Picker always visible: fastest to operate, zero clicks to start picking; the main column grows taller and scrolls at ≈1093×600",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "file": "02-swatch-popover.html",
+      "title": "Swatch popover",
+      "tradeoff": "Most compact screen: picker hidden behind a large swatch button until needed; one extra click per picking session",
+      "width": 1366,
+      "height": 900
+    },
+    {
+      "file": "03-zonas-first.html",
+      "title": "Zonas first",
+      "tradeoff": "Most informative: per-zone mini samples plus sticky preview; three columns crowd at ≈1093×600 and stack in two rows",
+      "width": 1366,
+      "height": 900
+    }
+  ]
+}

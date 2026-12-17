@@ -143,13 +143,16 @@ describe("guardarColorEmpresa (S3, admin-only, server-side)", () => {
       accentHex: "#1a6fb5",
       zonaHeaderHex: "#e8f5e9",
       zonaBodyHex: "",
+      zonaSidebarHex: "#e3f2fd",
       version: null,
     });
 
     const oscuro = derivarAcentoOscuro("#1A6FB5");
     const headerOscuro = derivarZonaOscura("#E8F5E9", "cabecera");
+    const sidebarOscuro = derivarZonaOscura("#E3F2FD", "sidebar");
     expect(oscuro.ok).toBe(true);
     expect(headerOscuro.ok).toBe(true);
+    expect(sidebarOscuro.ok).toBe(true);
 
     expect(guardarPersonalizacionEmpresaEnTx).toHaveBeenCalledWith(
       {},
@@ -160,8 +163,10 @@ describe("guardarColorEmpresa (S3, admin-only, server-side)", () => {
         accentOscuroHex: oscuro.ok ? oscuro.valor.hex : "",
         zonaHeaderHex: "#E8F5E9",
         zonaBodyHex: null,
+        zonaSidebarHex: "#E3F2FD",
         zonaHeaderHexOscuro: headerOscuro.ok ? headerOscuro.valor.hex : "",
         zonaBodyHexOscuro: null,
+        zonaSidebarHexOscuro: sidebarOscuro.ok ? sidebarOscuro.valor.hex : "",
       },
       null,
     );

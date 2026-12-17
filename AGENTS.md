@@ -7,6 +7,7 @@ These rules derive from the canonical engineering constitution in the project do
 ## Communication (owner rule, binding, permanent)
 - **Always answer the owner in English.** Give short, easy and practical answers. If the owner does not understand something, they will ask.
 - This overrides any persona or tool default about reply language. It applies to every session, forever.
+- **When the owner says they are on their phone** (pi-mobile over Tailscale), ask every question through the terminal directly — the harness's structured question tool (ask_user_question / ask_user_choice), which renders numbered options in the terminal — so the owner can pick an option by number from the phone and answer without the laptop. Never rely on long free-text replies while they are away from the machine.
 
 ## Standing orders and reminders (owner, 2026-11-07, binding)
 - **Production demo lane: the agent runs it itself** after a production deploy that touches sales, payments, returns or login (owner: "keep in mind to do it by yourself"): `gh workflow run prod-demo.yml --ref master -f confirm=WRITE-DEMO-DATA`. Read the real log lines and check the database counters before reporting. Each run consumes one B01, one B02 and one B04 for good, so run it once per relevant deploy, never on a schedule. Deploys themselves still need the owner's explicit approval. Details: `odd/tasks/prod-demo-lane.md`.

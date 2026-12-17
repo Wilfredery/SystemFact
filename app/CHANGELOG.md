@@ -1,3 +1,9 @@
+## [0.84.0](https://github.com/Wilfredery/SystemFact/compare/v0.83.2...v0.84.0) (2026-12-16)
+
+### Features
+
+* **ajustes:** el panel «Color de la empresa» adopta la dirección zonas-primero del canvas — selector HSV (cuadrado de sombra + escala de tono) que escribe en el campo HEX, tres zonas (encabezado, cuerpo, sidebar) con «Usar»/«Quitar» por zona y mini-muestra, columna sticky con vista previa en vivo del shell y lectura de contraste con el par vivo mientras se elige y el par del servidor tras guardar; el sidebar pinta el gancho `--zone-sidebar` validado con derivado oscuro (migración aditiva propia), y un estado viejo de versión ahora es conflicto tipado con recarga, nunca sobreescritura silenciosa (odd/tasks/ajustes-color-picker.md S1-S8).
+
 ## [0.83.2](https://github.com/Wilfredery/SystemFact/compare/v0.83.1...v0.83.2) (2026-12-16)
 
 ### Features
