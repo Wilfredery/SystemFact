@@ -80,3 +80,14 @@ background, and a live preview card. Owner approved scope on 2026-12-12 (see Log
   warnings), prisma validate ok, palette-global audit green after replacing border-white
   with an inline style. Slice boundary recorded at 4 commits (~927 lines); delivery shape:
   single PR, one reviewable chain.
+- L8 (2026-12-17, CI evidence): PR #429 opened; three runs observed. Run 1 failed E2E only
+  (2 findings: the old <details> collapse is gone by design — journey asserted the new zone
+  cards; and applying the mid-dark accent #1A6FB5 as a ZONE color was correctly REJECTED by
+  the server — zones must host ink text ≥4.5:1; journey now applies light #E3F2FD to the
+  sidebar zone, ee6dad2). Run 2 was 68/69: the last assertion expected an empty string after
+  restore, but the computed value is the ratified transparent default pinned by
+  globals-token-registry.spec (3da01d9). Run 3 (49941521956) GREEN: lint/types/schema,
+  production build, conventional commits, unit tests, version bump guard, prod dependency
+  audit, integration (Postgres+RLS), and E2E **69 passed, 0 failed, 0 skipped** (skip guard
+  ran). PR ready for the owner's merge decision; after merge, deploy approval + smoke
+  required (app/src changed; login/sales untouched → no demo lane run needed).
