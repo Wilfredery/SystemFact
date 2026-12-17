@@ -153,7 +153,9 @@ test.describe("/ajustes", () => {
             .trim(),
         ),
       )
-      .toBe("");
+      // After restore no override is emitted; the ratified :root default
+      // (globals.css, pinned by globals-token-registry.spec) answers.
+      .toBe("transparent");
     await expect(page.getByText("Contraste verificado")).toBeVisible();
   });
 
