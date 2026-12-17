@@ -42,11 +42,12 @@
      rule: --accent and --accent-fg are set TOGETHER, luminance-switched, and
      the accent must ALSO be validated against --surface for ring/link
      contrast (derive a surface-safe accent variant when a pale company accent
-     would fail). Both hooks are transparent by default (no-op over the paper
-     surface); Ajustes may override them with a validated color or a derived
-     tint. */
+     would fail). All three hooks are transparent by default (no-op over the
+     paper surface); Ajustes may override them with a validated color or a
+     derived tint. */
   --zone-header: transparent;
   --zone-body: transparent;
+  --zone-sidebar: transparent;
 }
 
 /* Dark registry — authored ONCE, applied via two pure-CSS triggers. */
@@ -126,6 +127,15 @@
   .zone-header-band {
     background-color: var(--surface);
     background-image: linear-gradient(var(--zone-header), var(--zone-header));
+  }
+
+  /* Sidebar rail consumes the per-empresa --zone-sidebar hook (color-picker
+     feature, 2026-12-16). Unlike the header band it sets NO background-color:
+     the rail keeps its existing Tailwind surfaces (bg-surface-muted on mobile,
+     bg-surface on desktop) and the gradient layer paints over them only when a
+     validated zone override exists — the transparent default stays a no-op. */
+  .zone-sidebar-band {
+    background-image: linear-gradient(var(--zone-sidebar), var(--zone-sidebar));
   }
 }
 

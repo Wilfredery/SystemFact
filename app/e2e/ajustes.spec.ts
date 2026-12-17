@@ -93,6 +93,9 @@ test.describe("/ajustes", () => {
 
     await page.getByRole("button", { name: "Usar #1A6FB5" }).click();
     await expect(colorInput).toHaveValue("#1A6FB5");
+    await page
+      .getByRole("button", { name: "Usar el color elegido en la zona del sidebar" })
+      .click();
     await page.getByRole("button", { name: "Guardar color" }).click();
     const alerta = await alertaDePantalla(page);
     await expect(alerta).toHaveText("Guardado");
@@ -102,6 +105,16 @@ test.describe("/ajustes", () => {
         page.evaluate(() =>
           getComputedStyle(document.documentElement)
             .getPropertyValue("--accent")
+            .trim()
+            .toUpperCase(),
+        ),
+      )
+      .toBe("#1A6FB5");
+    await expect
+      .poll(async () =>
+        page.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--zone-sidebar")
             .trim()
             .toUpperCase(),
         ),
@@ -122,6 +135,15 @@ test.describe("/ajustes", () => {
         ),
       )
       .toBe("#2E7D32");
+    await expect
+      .poll(async () =>
+        page.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue("--zone-sidebar")
+            .trim(),
+        ),
+      )
+      .toBe("");
     await expect(page.getByText("Contraste verificado")).toBeVisible();
   });
 

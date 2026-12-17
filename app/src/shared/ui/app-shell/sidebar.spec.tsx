@@ -44,6 +44,12 @@ function renderRail(pathname = "/dashboard") {
 }
 
 describe("SidebarNav — icon rail", () => {
+  it("the nav paints the per-empresa sidebar zone hook (zone-sidebar-band, transparent default = visual no-op)", () => {
+    renderRail();
+    const nav = screen.getByRole("navigation", { name: "Navegación principal" });
+    expect(nav.className).toContain("zone-sidebar-band");
+  });
+
   it("collapsed: the label is sr-only — the rail is ICON-ONLY, no clipped words peek out", () => {
     renderRail();
 
