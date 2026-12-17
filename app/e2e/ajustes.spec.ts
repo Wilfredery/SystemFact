@@ -50,7 +50,14 @@ test.describe("/ajustes", () => {
     await expect(page.locator("main h1")).toHaveText("Ajustes");
     await expect(page.locator("section[aria-labelledby='titulo-cuenta']")).toBeVisible();
     await expect(page.locator("section[aria-labelledby='titulo-color']")).toBeVisible();
-    await expect(page.locator("main details")).toHaveCount(1);
+    // Zonas-primero: the zone cards are first-class, not a collapsed <details>.
+    await expect(page.getByRole("heading", { name: "Zonas de la empresa" })).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Usar el color elegido en la zona del encabezado" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Usar el color elegido en la zona del sidebar" }),
+    ).toBeVisible();
     await expect(page.getByText("Usuario", { exact: true }).first()).toBeVisible();
     await expect(page.getByText("Rol", { exact: true }).first()).toBeVisible();
     // ADR-014: the synthetic email is never displayed.
@@ -91,11 +98,14 @@ test.describe("/ajustes", () => {
     await expect(colorInput).toBeVisible();
     await expect(page.getByText("Contraste verificado")).toBeVisible();
 
-    await page.getByRole("button", { name: "Usar #1A6FB5" }).click();
-    await expect(colorInput).toHaveValue("#1A6FB5");
+    // Zones must host ink text (>=4.5:1), so the journey applies a LIGHT hex
+    // to the sidebar zone; the mid-dark accent stays the company accent.
+    await colorInput.fill("#E3F2FD");
     await page
       .getByRole("button", { name: "Usar el color elegido en la zona del sidebar" })
       .click();
+    await page.getByRole("button", { name: "Usar #1A6FB5" }).click();
+    await expect(colorInput).toHaveValue("#1A6FB5");
     await page.getByRole("button", { name: "Guardar color" }).click();
     const alerta = await alertaDePantalla(page);
     await expect(alerta).toHaveText("Guardado");
@@ -119,7 +129,7 @@ test.describe("/ajustes", () => {
             .toUpperCase(),
         ),
       )
-      .toBe("#1A6FB5");
+      .toBe("#E3F2FD");
     await expect(page.getByText("Contraste verificado")).toBeVisible();
 
     await page.getByRole("button", { name: "Restaurar valor predeterminado" }).click();
