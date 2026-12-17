@@ -137,17 +137,9 @@ const ESTILO_TINTA_SELLO = `
         background-color: var(--surface);
         background-image: linear-gradient(var(--zone-body), var(--zone-body));
       }
-      /* KPI cards (owner 2026-12-13, replaces the receipt strip): one flex
-         row still — the 1093px viewport density pin survives — but each KPI
-         is its own bordered card with a larger figure. */
-      .cxc-board .cxc-recibo-cifra {
-        flex: 1 1 0;
-        min-width: 0;
-        padding: 10px 14px;
-        border: 1px solid var(--line);
-        border-radius: 0.5rem;
-        background-color: var(--surface-muted);
-      }
+      /* Header "tipografía pura" (owner 2026-12-17, artboard
+         design/cobros-header/02-tipografia-pura.html): the figures render as
+         inline data columns with dotted left separators — no cards. */
       .cxc-board .cxc-chip {
         display: inline-flex;
         align-items: center;
@@ -446,20 +438,22 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
     <main className="cxc-board w-full px-6 py-4 xl:px-10">
     <style>{ESTILO_TINTA_SELLO}</style>
     <div className="flex flex-col gap-3">
-      {/* Short-screen density (0.71.4, owner's effective 1093x600): title and the
-          KPI line share one row, search and receipt reprint share the next, so
-          the table starts high enough for its first Cobrar button to show
-          without a page scroll. Nothing was dropped, only re-laid. */}
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+      {/* Header "tipografía pura" (owner 2026-12-17, artboard
+          design/cobros-header/02-tipografia-pura.html): ONE row — serif title
+          left, the three figures inline right with dotted separators and NO
+          cards; the search/reprint row rides under a hairline border. The
+          1093px density pin survives: flex-wrap lets the figures drop under
+          the title instead of shrinking the table's start height. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
-          <h1 className="font-serif text-2xl font-normal text-ink">Cuentas por cobrar</h1>
-          <p className="text-xs text-ink-muted">
+          <h1 className="font-serif text-3xl font-normal text-ink">Cuentas por cobrar</h1>
+          <p className="mt-1 max-w-[34ch] text-sm text-ink-muted">
             Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.
           </p>
         </div>
         <ResumenTablero resumen={servida.resumen} />
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-t border-line pt-[18px]">
         <form
           role="search"
           aria-label="Buscar en cuentas por cobrar"
@@ -598,30 +592,37 @@ export function CxcBoardScreen({ vistaInicial = "TODAS" }: CxcBoardScreenProps) 
 /**
  * The global KPI strip (S11): Total pendiente / Facturas pendientes / En mora,
  * read straight from the server aggregate — the board never sums money here.
+ * Rendered "tipografía pura" (owner 2026-12-17, artboard 02): inline data
+ * columns with dotted left separators, no cards; the total pendiente is the
+ * hero figure (34px), the rest 26px, everything tabular and nowrap.
  */
 function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
   return (
     <section
       aria-label="Resumen de cuentas por cobrar"
-      className="flex flex-wrap gap-3 text-sm"
+      className="flex flex-wrap gap-x-6 gap-y-2 text-sm"
     >
-      <TarjetaKpi
+      <DatoKpi
         etiqueta="Total pendiente"
         valor={formatearMonto(resumen.totalPendiente)}
         testId="cxc-kpi-total-pendiente"
+        hero
       />
-      <TarjetaKpi
+      <DatoKpi
         etiqueta="Facturas pendientes"
         valor={String(resumen.facturasPendientes)}
         testId="cxc-kpi-facturas-pendientes"
       />
-      <TarjetaKpi
+      <DatoKpi
         etiqueta="En mora"
-        valor={
-          <span className="flex items-baseline gap-2">
-            <span>{resumen.enMora}</span>
-            <span className="text-sm font-semibold">{formatearMonto(resumen.saldoEnMora)}</span>
-          </span>
+        valor={String(resumen.enMora)}
+        detalle={
+          <>
+            <strong className="font-semibold text-danger">
+              {formatearMonto(resumen.saldoEnMora)}
+            </strong>{" "}
+            vencido
+          </>
         }
         testId="cxc-kpi-en-mora"
         peligro
@@ -630,28 +631,33 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
   );
 }
 
-function TarjetaKpi({
+function DatoKpi({
   etiqueta,
   valor,
+  detalle,
   testId,
   peligro = false,
+  hero = false,
 }: {
   readonly etiqueta: string;
-  readonly valor: ReactNode;
+  readonly valor: string;
+  readonly detalle?: ReactNode;
   readonly testId: string;
   readonly peligro?: boolean;
+  readonly hero?: boolean;
 }) {
   return (
-    <div className="cxc-recibo-cifra flex flex-col">
-      <span className="text-xs font-semibold text-ink-muted">{etiqueta}</span>
-      <span
+    <div className="border-l border-dotted border-ink-muted pl-8">
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{etiqueta}</p>
+      <p
         data-testid={testId}
-        className={`mt-1 text-2xl font-bold tabular-nums whitespace-nowrap ${
-          peligro ? "text-danger" : "text-ink"
-        }`}
+        className={`mt-1 whitespace-nowrap leading-tight font-bold tabular-nums ${
+          hero ? "text-[34px]" : "text-[26px]"
+        } ${peligro ? "text-danger" : "text-ink"}`}
       >
         {valor}
-      </span>
+      </p>
+      {detalle !== undefined && <p className="text-[13px] text-ink-muted">{detalle}</p>}
     </div>
   );
 }

@@ -247,7 +247,9 @@ describe("CxC board (R-C9 server page, buckets classified per page)", () => {
     const total = screen.getByTestId("cxc-kpi-total-pendiente").textContent ?? "";
     expect(total).toMatch(/1,600\.00/);
     expect(screen.getByTestId("cxc-kpi-facturas-pendientes").textContent).toBe("3");
-    const mora = screen.getByTestId("cxc-kpi-en-mora").textContent ?? "";
+    // The mora DATUM carries count + saldo: the count is the big figure, the
+    // saldo rides the detail line below it (artboard 02, owner 2026-12-17).
+    const mora = screen.getByTestId("cxc-kpi-en-mora").parentElement?.textContent ?? "";
     expect(mora).toContain("1");
     expect(mora).toMatch(/1,000\.00/);
     // The wireframe's ">30 días" wording is dropped (S11).
@@ -1270,7 +1272,7 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it("renders the summary as KPI cards with large tabular figures (owner 2026-12-13)", async () => {
+  it("renders the summary as inline typography (owner 2026-12-17, artboard 02)", async () => {
     mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
     const { container } = render(<CxcBoardScreen />);
     await settle();
@@ -1279,6 +1281,10 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
     // Density pin (0.71.4): still ONE flex row, not a grid.
     expect(resumen.className).toContain("flex");
     expect(resumen.className).not.toContain("grid-cols");
+    // Hero figure (total pendiente) is 34px; the other two 26px; all tabular,
+    // nowrap (owner 2026-12-13 fix) — no wrapped money at 1093px.
+    expect(screen.getByTestId("cxc-kpi-total-pendiente").className).toContain("text-[34px]");
+    expect(screen.getByTestId("cxc-kpi-facturas-pendientes").className).toContain("text-[26px]");
     for (const id of [
       "cxc-kpi-total-pendiente",
       "cxc-kpi-facturas-pendientes",
@@ -1286,18 +1292,17 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
     ]) {
       const valor = screen.getByTestId(id);
       expect(valor.className).toContain("tabular-nums");
-      // Readability (owner 2026-12-13): figures render at text-2xl, not the old 16px.
-      expect(valor.className).toContain("text-2xl");
-      // Each KPI sits in its own bordered card.
-      expect(valor.closest(".cxc-recibo-cifra")).not.toBeNull();
+      expect(valor.className).toContain("whitespace-nowrap");
+      // Tipografía pura: dotted left separators, no cards.
+      expect(valor.parentElement?.className).toContain("border-dotted");
     }
-    // The mora card keeps its danger tone; the other two stay neutral.
+    // The mora datum keeps its danger tone; the other two stay neutral.
     expect(screen.getByTestId("cxc-kpi-en-mora").className).toContain("text-danger");
     expect(screen.getByTestId("cxc-kpi-total-pendiente").className).not.toContain("text-danger");
 
     const css = cssDelTablero(container);
-    expect(css).toMatch(/\.cxc-recibo-cifra\s*\{[^}]*border:\s*1px solid var\(--line\)/);
-    // The receipt perforation motif is gone with the strip.
+    // The card CSS and the receipt perforation motif are both gone.
+    expect(css).not.toContain("cxc-recibo-cifra");
     expect(css).not.toMatch(/cxc-recibo::after/);
   });
 

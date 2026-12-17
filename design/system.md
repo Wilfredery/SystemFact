@@ -1,8 +1,8 @@
 # SystemFact design system
 
-Re-synced 2026-12-15: all 15 light + 15 dark token values verified byte-identical
-against `app/src/app/globals.css`; the delta since the 2026-12-12 sync is only the
-button-cursor base rule (ux-buttons S1, recorded below). Source of truth:
+Re-synced 2026-12-17: the 15 light + 15 dark token values remain byte-identical
+against `app/src/app/globals.css`; the delta since the 2026-12-15 sync is the
+per-empresa zone hooks (see section below). Source of truth:
 `app/src/app/globals.css` (the only ratified token registry — Penpot F0 board,
 design D1.3). Tailwind 4 CSS-first: utilities (`bg-accent`, `text-ink`,
 `border-line`, …) emit from `@theme inline`, referencing the runtime variables so
@@ -81,6 +81,16 @@ No shadow tokens. Component cards rely on borders (`border-line`), not shadows.
 
 No motion tokens. No transitions registered in globals.css; hover states are
 instant color/background changes.
+
+## Per-empresa zone hooks (re-sync 2026-12-17, color-picker feature)
+
+| Token | Value | Usage |
+| --- | --- | --- |
+| `--zone-header` | `transparent` | Header band override hook (`--zone-header` gradient over `--surface` in `.zone-header-band`) |
+| `--zone-body` | `transparent` | Body band override hook (consumed per-screen, e.g. cobros board) |
+| `--zone-sidebar` | `transparent` | Sidebar rail override hook (`.zone-sidebar-band` paints only when set) |
+
+Set SERVER-SIDE as validated hex values only (never raw CSS injection); `--accent`/`--accent-fg` move together as a luminance-switched pair. Transparent default is a visual no-op over the paper surface.
 
 ## Component rules
 

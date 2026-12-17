@@ -1,3 +1,9 @@
+## [0.84.2](https://github.com/Wilfredery/SystemFact/compare/v0.84.1...v0.84.2) (2026-12-17)
+
+### Bug Fixes
+
+* **cobros:** el encabezado de «Cuentas por cobrar» adopta la dirección «tipografía pura» del canvas (design/cobros-header/02-tipografia-pura.html, elección del dueño) — título serif y tres cifras en línea en UNA fila con separadores punteados y sin tarjetas; el total pendiente es la figura protagonista (34px), «En mora» conserva su tono de peligro con el saldo como detalle, la fila de búsqueda/impresión queda bajo un filete y las cifras siguen sin partirse en dos líneas (owner 2026-12-17).
+
 ## [0.84.1](https://github.com/Wilfredery/SystemFact/compare/v0.84.0...v0.84.1) (2026-12-17)
 
 ### Bug Fixes
