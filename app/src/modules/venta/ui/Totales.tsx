@@ -74,14 +74,11 @@ export function Totales({
   totales,
   dineroRecibido,
   onDineroRecibidoChange,
-  onFocusDineroRecibido,
 }: {
   readonly totales: TotalesVenta;
   /** F2 (D3/R-V22) optional vuelto slot: absent props = today's Totales shape. */
   readonly dineroRecibido?: string;
   readonly onDineroRecibidoChange?: (v: string) => void;
-  /** D4/R-V23: focusing the money input retargets the shared keypad. */
-  readonly onFocusDineroRecibido?: () => void;
 }) {
   const vueltoSlot = onDineroRecibidoChange !== undefined && dineroRecibido !== undefined;
   const vuelto = calcularVuelto(totales.total, dineroRecibido ?? "");
@@ -105,7 +102,6 @@ export function Totales({
               inputMode="decimal"
               value={dineroRecibido}
               onChange={(e) => onDineroRecibidoChange(e.target.value)}
-              onFocus={() => onFocusDineroRecibido?.()}
               aria-label="Monto recibido"
               placeholder="0.00"
               className="min-h-12 w-full text-right"

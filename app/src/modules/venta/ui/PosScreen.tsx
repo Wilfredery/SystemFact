@@ -50,12 +50,9 @@ import {
   quitarDelCarrito,
   editarDescuentoLinea,
   limpiarDescuentoLinea,
-  componerValor,
   type CarroLinea,
   type SeleccionCliente,
 } from "./carro";
-import type { TeclaNumerica } from "@/components/ui/numeric-keypad";
-import { NumericKeypad } from "@/components/ui/numeric-keypad";
 import { CartTable } from "./CartTable";
 import { ClienteSelector, type PerfilClienteSeleccion } from "./ClienteSelector";
 import { DiscountPanel } from "./DiscountPanel";
@@ -116,13 +113,6 @@ export function PosScreen({
   const [veredicto, setVeredicto] = useState<VeredictoCredito | null>(null);
   // D3/R-V22: money received is CLIENT STATE ONLY — never a payload field.
   const [dineroRecibido, setDineroRecibido] = useState("");
-  // D4/R-V23 (task 4.6): ONE keypad instance beside Totales; its edits map
-  // through `componerValor` onto the active target (a cart line's quantity or
-  // price, or the vuelto field). Default target: the first line's quantity.
-  type KeypadObjetivo =
-    | { campo: "vuelto" }
-    | { campo: "cantidad" | "precioUnitario"; productoId: number };
-  const [keypadObjetivo, setKeypadObjetivo] = useState<KeypadObjetivo | null>(null);
   // D5/R-V24: the anulación Dialog snapshots the row it acts on; `motivo` is the
   // mandatory UI-gated reason (server keeps `motivo` OPTIONAL — R-V16 frozen).
   const [anulacion, setAnulacion] = useState<{
@@ -134,59 +124,6 @@ export function PosScreen({
   // Concurrency: the void is fiscal (608) — disable on first click like the
   // draft confirm; the server revalidates anyway (AGENTS.md idempotency rule).
   const [anulandoId, setAnulandoId] = useState<number | null>(null);
-  const targetKey = keypadObjetivo === null
-    ? (lineas[0] !== undefined
-        ? { campo: "cantidad" as const, productoId: lineas[0].productoId }
-        : null)
-    : keypadObjetivo;
-  // Keypad display (owner report 2026-12-12): the shared keypad had NO visible
-  // surface of its own — a keypress landed silently inside a cart input, and
-  // with an empty cart (targetKey null) keys did nothing with zero feedback.
-  // The display states the active target and its live value on every render.
-  type ObjetivoDisplay =
-    | { estado: "sin-destino" }
-    | { estado: "activo"; etiqueta: string; valor: string };
-  const objetivoDisplay: ObjetivoDisplay = (() => {
-    if (targetKey === null) return { estado: "sin-destino" };
-    if (targetKey.campo === "vuelto") {
-      return {
-        estado: "activo",
-        etiqueta: "Monto recibido",
-        valor: dineroRecibido,
-      };
-    }
-    const linea = lineas.find((l) => l.productoId === targetKey.productoId);
-    return {
-      estado: "activo",
-      etiqueta:
-        targetKey.campo === "cantidad"
-          ? `Cantidad — ${linea?.nombre ?? `#${targetKey.productoId}`}`
-          : `Precio unitario — ${linea?.nombre ?? `#${targetKey.productoId}`}`,
-      valor: linea?.[targetKey.campo] ?? "",
-    };
-  })();
-  function aplicarTecla(tecla: TeclaNumerica): void {
-    if (targetKey === null) return;
-    if (targetKey.campo === "vuelto") {
-      setDineroRecibido((prev) => componerValor(prev, tecla, 2));
-      return;
-    }
-    setLineas((prev) =>
-      editarLinea(
-        prev,
-        targetKey.productoId,
-        targetKey.campo,
-        componerValor(
-          prev.find((l) => l.productoId === targetKey.productoId)?.[
-            targetKey.campo === "cantidad" ? "cantidad" : "precioUnitario"
-          ] ?? "",
-          tecla,
-          targetKey.campo === "cantidad" ? 3 : 2,
-        ),
-      ),
-    );
-  }
-
   const vista = useMemo(
     () => calcularVistaPrevia(lineas, descuento),
     [lineas, descuento],
@@ -516,10 +453,10 @@ export function PosScreen({
         </Card>
       )}
 
-      {/* Grid reflow (fluid-layout T5, artboard 04): two columns at lg (today's
-          look, keypad stacked under totals) and THREE zones at 2xl — forms |
-          cart+totals | cash keypad beside them. */}
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)_minmax(0,360px)]">
+      {/* Grid reflow (fluid-layout T5, artboard 04; keypad removed 2026-12-13
+          per owner decision): two columns — forms | cart+totals. The 2xl form
+          column keeps its fixed 400px cap so wide screens don't stretch it. */}
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]">
         <div className="flex flex-col gap-4 lg:col-start-1 lg:row-start-1">
           <ClienteSelector
             value={cliente}
@@ -533,8 +470,6 @@ export function PosScreen({
           <CartTable
             lineas={vista.porLinea}
             puedeDescontar={esAdmin}
-            keypadObjetivo={targetKey}
-            onSetKeypadTarget={setKeypadObjetivo}
             onCantidadChange={(id, v) =>
               setLineas((prev) => editarLinea(prev, id, "cantidad", v))
             }
@@ -580,7 +515,6 @@ export function PosScreen({
             totales={vista.totales}
             dineroRecibido={dineroRecibido}
             onDineroRecibidoChange={setDineroRecibido}
-            onFocusDineroRecibido={() => setKeypadObjetivo({ campo: "vuelto" })}
           />
           <div className="flex items-center gap-4">
             <Button
@@ -607,39 +541,6 @@ export function PosScreen({
               </Button>
             )}
           </div>
-        </div>
-        <div
-          data-testid="pos-keypad-zone"
-          className="flex flex-col gap-4 lg:col-start-2 lg:row-start-2 2xl:col-start-3 2xl:row-start-1"
-        >
-          {/* One keypad instance (D4): target picked by input focus or the
-              visible row affordance inside CartTable; edits recompose the value
-              with the same regexes the domain validates, re-running the preview.
-              The display above the keys mirrors the active target and value —
-              a keypress is never silent (owner report 2026-12-12). */}
-          {/* No role="status": the screen keeps ONE live region (the action
-              message) — the display is visual feedback, not announcements. */}
-          <div
-            data-testid="pos-keypad-display"
-            aria-label="Visor del teclado"
-            className="rounded-lg border border-line bg-surface-muted px-4 py-3"
-          >
-            {objetivoDisplay.estado === "sin-destino" ? (
-              <p className="text-xs text-ink-muted">
-                El teclado no tiene destino — agrega un producto al carrito primero.
-              </p>
-            ) : (
-              <>
-                <p className="text-xs font-medium text-ink-muted">
-                  {objetivoDisplay.etiqueta}
-                </p>
-                <p className="mt-1 text-right text-2xl font-semibold tabular-nums text-ink">
-                  {objetivoDisplay.valor === "" ? "—" : objetivoDisplay.valor}
-                </p>
-              </>
-            )}
-          </div>
-          <NumericKeypad onTecla={aplicarTecla} />
         </div>
       </div>
 
