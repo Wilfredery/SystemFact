@@ -1,3 +1,11 @@
+## [0.84.1](https://github.com/Wilfredery/SystemFact/compare/v0.84.0...v0.84.1) (2026-12-17)
+
+### Bug Fixes
+
+* **venta:** el teclado numérico en pantalla sale del POS por decisión del dueño — la entrada numérica queda en los inputs (teclado físico o táctil del sistema); el componente compartido NumericKeypad sigue sirviendo a cobros, compras e inventario, y la grilla vuelve a dos zonas con la columna de formularios limitada a 400px en 2xl (owner 2026-12-13).
+* **cobros:** el resumen de cuentas por cobrar pasa de tira-recibo a tres tarjetas KPI con cifras grandes (text-2xl) en una sola fila flex — se conserva la densidad del viewport de 1093px, el tono de peligro de «En mora» y los testids, y la figura ya no parte en dos líneas (whitespace-nowrap).
+* **inventario:** las cifras del resumen de inventario suben de text-2xl a text-3xl — misma tarjeta, mismo lugar, lectura sin forzar la vista en el viewport efectivo del dueño (owner 2026-12-13).
+
 ## [0.84.0](https://github.com/Wilfredery/SystemFact/compare/v0.83.2...v0.84.0) (2026-12-16)
 
 ### Features
