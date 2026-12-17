@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 0
+    },
+    "01-picker-inline.html": {
+      "x": 1520,
+      "y": 0
+    },
+    "02-swatch-popover.html": {
+      "x": 2912,
+      "y": 34
+    },
+    "03-zonas-first.html": {
+      "x": 4365,
+      "y": 40
+    }
+  }
+}

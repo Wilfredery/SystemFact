@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "03-zonas-first.html",
+  "handoffs": {
+    "03-zonas-first.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-12-16T21:49:38.219Z",
+      "startedAt": "2026-12-16T21:49:58.554Z",
+      "implementedAt": null,
+      "feature": "odd/tasks/ajustes-color-picker.md",
+      "note": "Implementing zonas-first panel in Next.js/TS: zonaSidebarHex migration, domain + actions, panel UI with picker/zones/preview, sidebar band CSS."
+    }
+  }
+}
