@@ -47,6 +47,7 @@ export interface GuardarColorEmpresaEntrada {
   readonly accentHex: string;
   readonly zonaHeaderHex: string | null;
   readonly zonaBodyHex: string | null;
+  readonly zonaSidebarHex: string | null;
   readonly version: number | null;
 }
 
@@ -107,8 +108,10 @@ function aDto(fila: PersonalizacionEmpresaFila): PersonalizacionEmpresaDto {
     accentOscuroHex: fila.accentOscuroHex,
     zonaHeaderHex: fila.zonaHeaderHex,
     zonaBodyHex: fila.zonaBodyHex,
+    zonaSidebarHex: fila.zonaSidebarHex,
     zonaHeaderHexOscuro: fila.zonaHeaderHexOscuro,
     zonaBodyHexOscuro: fila.zonaBodyHexOscuro,
+    zonaSidebarHexOscuro: fila.zonaSidebarHexOscuro,
     version: fila.version,
   };
 }
@@ -144,6 +147,8 @@ export async function guardarColorEmpresa(
   if (!cabecera.ok) return cabecera;
   const cuerpo = validarZonaConDerivado(entrada.zonaBodyHex, "cuerpo");
   if (!cuerpo.ok) return cuerpo;
+  const sidebar = validarZonaConDerivado(entrada.zonaSidebarHex, "sidebar");
+  if (!sidebar.ok) return sidebar;
 
   const datos: DatosPersonalizacionEmpresa = {
     accentHex: par.valor.accentHex,
@@ -151,8 +156,10 @@ export async function guardarColorEmpresa(
     accentOscuroHex: oscuro.valor.hex,
     zonaHeaderHex: cabecera.valor.hex,
     zonaBodyHex: cuerpo.valor.hex,
+    zonaSidebarHex: sidebar.valor.hex,
     zonaHeaderHexOscuro: cabecera.valor.hexOscuro,
     zonaBodyHexOscuro: cuerpo.valor.hexOscuro,
+    zonaSidebarHexOscuro: sidebar.valor.hexOscuro,
   };
 
   const guardado = await guardarPersonalizacionEmpresaEnTx(

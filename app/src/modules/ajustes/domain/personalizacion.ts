@@ -25,6 +25,9 @@
  *     2.14:1 and is rejected there); the server derives the dark counterpart
  *     by darkening until >=4.5:1 against dark --ink #E8E8E8 (cabecera ALSO
  *     >=4.5:1 against dark --ink-muted #A3A3A3). #243B2D passes at 9.86:1.
+ *   - The sidebar zone (Zona del sidebar, 2026-12-16) hosts nav labels, not
+ *     muted header text, so its floors mirror "cuerpo": light >=4.5:1 vs
+ *     ink only, dark derived vs dark ink only.
  */
 
 export const HEX_BLANCO = "#FFFFFF";
@@ -39,7 +42,7 @@ export const HEX_TEXTO_OSCURO = "#E8E8E8";
 export const REGISTROS_ACENTO = ["CLARO", "OSCURO"] as const;
 export type RegistroAcento = (typeof REGISTROS_ACENTO)[number];
 
-export const ZONAS = ["cabecera", "cuerpo"] as const;
+export const ZONAS = ["cabecera", "cuerpo", "sidebar"] as const;
 export type Zona = (typeof ZONAS)[number];
 
 /** Minimum contrast for text (WCAG AA normal text). */
@@ -412,7 +415,7 @@ export function derivarAcentoOscuro(hexClaro: string): ResultadoPersonalizacion<
  * #2B2B2B, and for the header zone ("cabecera") ALSO >=4.5:1 against light
  * --ink-muted #666666 (the header hosts the muted branch/user labels).
  * Rejection is direction-neutral; #9E9E9E passes ink 5.28:1 but fails muted
- * 2.14:1, so it is rejected for cabecera and accepted for cuerpo.
+ * 2.14:1, so it is rejected for cabecera and accepted for cuerpo and sidebar.
  */
 export function validarZonaClara(
   hex: string,
@@ -425,7 +428,7 @@ export function validarZonaClara(
   const contrasteTintaAtenuada = contraste(canon, HEX_TINTA_CLARA_ATENUADA);
   const cumple =
     contrasteTinta >= MINIMO_CONTRASTE_TEXTO &&
-    (zona === "cuerpo" || contrasteTintaAtenuada >= MINIMO_CONTRASTE_TEXTO);
+    (zona !== "cabecera" || contrasteTintaAtenuada >= MINIMO_CONTRASTE_TEXTO);
 
   if (!cumple) {
     return errorContraste(
@@ -448,7 +451,7 @@ export function validarZonaClara(
 
 function zonaOscuraCumple(hex: string, zona: Zona): boolean {
   const tinta = contraste(hex, HEX_TEXTO_OSCURO) >= MINIMO_CONTRASTE_TEXTO;
-  if (zona === "cuerpo") return tinta;
+  if (zona !== "cabecera") return tinta;
   return tinta && contraste(hex, HEX_TINTA_OSCURA_ATENUADA) >= MINIMO_CONTRASTE_TEXTO;
 }
 
@@ -466,6 +469,9 @@ function resultadoZonaOscura(hex: string, ajustado: boolean): ZonaOscuraDerivada
  * until it reaches >=4.5:1 against dark --ink #E8E8E8 (for "cabecera" ALSO
  * >=4.5:1 against dark --ink-muted #A3A3A3). #243B2D already passes at
  * 9.86:1 and is returned unchanged; #E8F5E9 must be darkened.
+ *
+ * The sidebar zone mirrors "cuerpo": dark ink floor only (nav labels are not
+ * muted text).
  */
 export function derivarZonaOscura(
   hexClaro: string,

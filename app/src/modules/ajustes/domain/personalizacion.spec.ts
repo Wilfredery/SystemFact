@@ -296,6 +296,21 @@ describe("validarZonaClara", () => {
       if (!resultado.ok) expect(resultado.error.codigo).toBe(ERROR_CONTRASTE_INSUFICIENTE);
     }
   });
+
+  it("accepts #9e9e9e for sidebar (ink floor only, like cuerpo) and canonicalizes it", () => {
+    const resultado = validarZonaClara("#9e9e9e", "sidebar");
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) throw new Error("expected ok");
+    expect(resultado.valor.hex).toBe("#9E9E9E");
+    expect(resultado.valor.zona).toBe("sidebar");
+    expect(resultado.valor.contrasteTinta).toBeCloseTo(5.28, 2);
+  });
+
+  it("rejects a too-dark light sidebar zone", () => {
+    const resultado = validarZonaClara("#243b2d", "sidebar");
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.error.codigo).toBe(ERROR_CONTRASTE_INSUFICIENTE);
+  });
 });
 
 describe("derivarZonaOscura", () => {
@@ -326,6 +341,14 @@ describe("derivarZonaOscura", () => {
     expect(resultado.valor.ajustado).toBe(true);
     expect(resultado.valor.contrasteTinta).toBeGreaterThanOrEqual(4.5);
     expect(resultado.valor.contrasteTintaAtenuada).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("#e8f5e9 (sidebar) derives a darker value passing the dark ink floor >=4.5:1", () => {
+    const resultado = derivarZonaOscura("#e8f5e9", "sidebar");
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) throw new Error("expected ok");
+    expect(resultado.valor.ajustado).toBe(true);
+    expect(resultado.valor.contrasteTinta).toBeGreaterThanOrEqual(4.5);
   });
 
   it("#243b2d passes as-is in cabecera (9.86:1 vs dark ink and 4.79:1 vs dark muted)", () => {

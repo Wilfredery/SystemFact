@@ -41,6 +41,7 @@ const zColorEmpresa = z.object({
   accentHex: z.string().trim().min(1).max(7),
   zonaHeaderHex: z.string().trim().max(7).nullish(),
   zonaBodyHex: z.string().trim().max(7).nullish(),
+  zonaSidebarHex: z.string().trim().max(7).nullish(),
   version: z.number().int().positive().nullish(),
 });
 
@@ -115,6 +116,7 @@ export async function guardarColorEmpresa(
         accentHex: parsed.data.accentHex,
         zonaHeaderHex: parsed.data.zonaHeaderHex ?? null,
         zonaBodyHex: parsed.data.zonaBodyHex ?? null,
+        zonaSidebarHex: parsed.data.zonaSidebarHex ?? null,
         version: parsed.data.version ?? null,
       });
       if (!result.ok) return error(result.codigo, result.mensaje);
