@@ -125,17 +125,18 @@ describe("PosScreen (R-V14)", () => {
     expect(screen.getByRole("heading", { name: "Punto de venta" })).toBeInTheDocument();
   });
 
-  it("the cash keypad zone sits BESIDE cart+totals at 2xl and UNDER the right column at lg (1366 keeps today's look)", async () => {
+  it("the grid stays TWO zones after the keypad removal (owner 2026-12-13): lg 2 cols, 2xl capped form column", async () => {
+    // The keypad zone/display testids must be gone with the on-screen keypad.
     const { container } = await renderPos(false);
-    const keypad = container.querySelector('[data-testid="pos-keypad-zone"]');
-    expect(keypad).not.toBeNull();
-    expect(keypad?.className).toContain("lg:col-start-2");
-    expect(keypad?.className).toContain("lg:row-start-2");
-    expect(keypad?.className).toContain("2xl:col-start-3");
-    expect(keypad?.className).toContain("2xl:row-start-1");
-    const grid = keypad?.parentElement;
+    expect(container.querySelector('[data-testid="pos-keypad-zone"]')).toBeNull();
+    expect(container.querySelector('[data-testid="pos-keypad-display"]')).toBeNull();
+    const forms = screen.getByRole("button", { name: "Guardar borrador" }).closest(
+      'div[class*="lg:col-start-2"]',
+    );
+    expect(forms).not.toBeNull();
+    const grid = forms?.parentElement;
     expect(grid?.className).toContain("lg:grid-cols-2");
-    expect(grid?.className).toContain("2xl:grid-cols-");
+    expect(grid?.className).toContain("2xl:grid-cols-[minmax(0,400px)_minmax(0,1fr)]");
   });
 
   it("the cart+totals zone spans the middle column and keeps the save row inside it", async () => {
@@ -594,10 +595,12 @@ describe("PosScreen vuelto panel (R-V22)", () => {
   });
 });
 
-// F2 slice D tasks 4.7 (D4/R-V23): ONE keypad instance, 13 48px buttons in
-// the "Numeric keypad" group, composition flows into the cart model and the
-// preview, BSP/CLR behave, and the vuelto input feeds the Totales slot.
-describe("PosScreen numeric keypad (R-V23)", () => {
+// Board 02 quick-amounts row (S2): exact payment = 1 tap. The row renders
+// inside the Totales money slot (where the wireframe draws "Monto recibido")
+// only when that slot exists, never when Totales is used without it.
+// (The on-screen numeric keypad was removed 2026-12-13 by owner decision -
+// keyboard/touch inputs cover number entry; the R-V23 keypad scope is retired.)
+describe("PosScreen Totales money slot", () => {
   beforeEach(() => {
     mockListar.mockResolvedValue({ ok: true as const, data: { items: [], total: 0, page: 1, limit: 25 } });
     mockClientes.mockResolvedValue({ ok: true as const, data: { items: [], total: 0, page: 1 } });
@@ -607,66 +610,6 @@ describe("PosScreen numeric keypad (R-V23)", () => {
 
   afterEach(cleanup);
 
-  it("exactly 13 keypad buttons exist inside the 'Numeric keypad' group, each h-12 48px", async () => {
-    await renderPos(false);
-    const grupo = screen.getByRole("group", { name: "Numeric keypad" });
-    const teclas = within(grupo).getAllByRole("button");
-    expect(teclas).toHaveLength(13);
-    for (const tecla of teclas) {
-      expect(tecla.className).toContain("h-12");
-    }
-    // DOM order reachable names include digits + actions (tab order is DOM order).
-    const nombres = teclas.map((b) => b.getAttribute("aria-label"));
-    expect(nombres).toEqual(["7", "8", "9", "4", "5", "6", "1", "2", "3", "0", ".", "BSP", "CLR"]);
-  });
-
-  it("keys a digit sequence onto the targeted cart-line quantity and recomputes the preview", async () => {
-    await renderPos(false);
-    await buscarYAgregar();
-    // Target: focus the quantity input (onFocus retargets the keypad).
-    const cantidad = screen.getByLabelText("Cantidad de Arroz");
-    const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
-    fireEvent.focus(cantidad);
-    // Start from the CLR-cleared state; composing "1" → "12" appends.
-    fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
-    fireEvent.click(grupo.getByRole("button", { name: "2" }));
-    await waitFor(() => expect(cantidad).toHaveValue("2"));
-    // Preview recomputed by the domain calculators: 2 × 10.00 → total 23.60.
-    expect(await screen.findByText("RD$ 23.60")).toBeInTheDocument();
-  });
-
-  it("BSP removes the last typed char and CLR clears the target", async () => {
-    await renderPos(false);
-    await buscarYAgregar();
-    const cantidad = screen.getByLabelText("Cantidad de Arroz");
-    const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
-    fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
-    fireEvent.click(grupo.getByRole("button", { name: "2" }));
-    fireEvent.click(grupo.getByRole("button", { name: "3" }));
-    await waitFor(() => expect(cantidad).toHaveValue("23"));
-    fireEvent.click(grupo.getByRole("button", { name: "BSP" }));
-    await waitFor(() => expect(cantidad).toHaveValue("2"));
-    fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
-    await waitFor(() => expect(cantidad).toHaveValue(""));
-  });
-
-  it("focus on the vuelto input retargets the keypad and its keys feed the Totales slot", async () => {
-    await renderPos(false);
-    await buscarYAgregar();
-    const recibido = screen.getByLabelText("Monto recibido");
-    fireEvent.focus(recibido);
-    const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
-    fireEvent.click(grupo.getByRole("button", { name: "1" }));
-    fireEvent.click(grupo.getByRole("button", { name: "0" }));
-    fireEvent.click(grupo.getByRole("button", { name: "." }));
-    fireEvent.click(grupo.getByRole("button", { name: "0" }));
-    fireEvent.click(grupo.getByRole("button", { name: "0" }));
-    await waitFor(() => expect(recibido).toHaveValue("10.00"));
-  });
-
-  // Board 02 quick-amounts row (S2): exact payment = 1 tap. The row renders
-  // inside the Totales money slot (where the wireframe draws "Monto recibido")
-  // only when that slot exists, never when Totales is used without it.
   describe("quick-amounts row (S2)", () => {
     it.each([100, 200, 500, 1000, 2000, 5000])(
       "tapping RD$%i sets the money-received slot to that amount",
@@ -686,54 +629,6 @@ describe("PosScreen numeric keypad (R-V23)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Monto rápido exacto" }));
       // One added unit (1 × 10.00 + ITBIS 1.80) — the 23.60 case above is qty=2.
       await waitFor(() => expect(recibido).toHaveValue("11.80"));
-    });
-  });
-
-  it("exactly ONE keypad instance exists on the screen", async () => {
-    await renderPos(false);
-    expect(screen.getAllByRole("group", { name: "Numeric keypad" })).toHaveLength(1);
-  });
-
-  // Keypad display (owner report 2026-12-12): a keypress is never silent — the
-  // display names the active target and mirrors its live value; with an empty
-  // cart it shows the explicit no-target state instead of dead keys.
-  describe("keypad display (owner report 2026-12-12)", () => {
-    it("names the targeted quantity and mirrors its live value", async () => {
-      await renderPos(false);
-      await buscarYAgregar();
-      fireEvent.focus(screen.getByLabelText("Cantidad de Arroz"));
-      const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
-      fireEvent.click(grupo.getByRole("button", { name: "CLR" }));
-      fireEvent.click(grupo.getByRole("button", { name: "2" }));
-      const display = screen.getByTestId("pos-keypad-display");
-      await waitFor(() =>
-        expect(within(display).getByText("Cantidad — Arroz")).toBeInTheDocument(),
-      );
-      await waitFor(() =>
-        expect(within(display).getByText("2")).toBeInTheDocument(),
-      );
-    });
-
-    it("mirrors the money-received target as keys are pressed", async () => {
-      await renderPos(false);
-      await buscarYAgregar();
-      fireEvent.focus(screen.getByLabelText("Monto recibido"));
-      const grupo = within(screen.getByRole("group", { name: "Numeric keypad" }));
-      fireEvent.click(grupo.getByRole("button", { name: "1" }));
-      const display = screen.getByTestId("pos-keypad-display");
-      await waitFor(() =>
-        expect(within(display).getByText("Monto recibido")).toBeInTheDocument(),
-      );
-      await waitFor(() =>
-        expect(within(display).getByText("1")).toBeInTheDocument(),
-      );
-    });
-
-    it("shows the explicit no-target state while the cart is empty", async () => {
-      await renderPos(false);
-      expect(screen.getByTestId("pos-keypad-display")).toHaveTextContent(
-        "no tiene destino",
-      );
     });
   });
 

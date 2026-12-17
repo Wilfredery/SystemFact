@@ -125,8 +125,6 @@ const COMPACTA = "px-3";
  *     a new hex;
  *   • border-separate + per-th bottom rule so the sticky header keeps its
  *     separator (JD-A-005);
- *   • the receipt strip's die-cut perforation band (band/troquel contrast
- *     3.6:1 light / 4.8:1 dark) with tokened colors;
  *   • hover vs selected row states kept distinct (JD-B-009).
  * Kept in an inline <style> (same convention as the cobros print screens) so
  * the locked token registry in globals.css stays untouched.
@@ -135,43 +133,20 @@ const ESTILO_TINTA_SELLO = `
       .cxc-board {
         --cxc-punteado: color-mix(in srgb, var(--ink-muted) 70%, var(--line));
         --cxc-punteado-fuerte: var(--ink-muted);
-        --cxc-perforado: color-mix(in srgb, var(--surface-raised) 25%, var(--ink-muted));
         --cxc-borde-control: color-mix(in srgb, var(--ink-muted) 70%, var(--line));
         background-color: var(--surface);
         background-image: linear-gradient(var(--zone-body), var(--zone-body));
       }
-      .cxc-board .cxc-recibo {
-        position: relative;
-        border: 1px solid var(--line);
-        border-bottom: 0;
-        border-radius: 0.375rem 0.375rem 0 0;
-        background-color: var(--surface-muted);
-      }
-      .cxc-board .cxc-recibo::after {
-        content: "";
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: -10px;
-        height: 10px;
-        background-color: var(--cxc-perforado);
-        background-image: radial-gradient(circle at 7px 5px, var(--surface) 0 3px, transparent 3.5px);
-        background-repeat: repeat-x;
-        background-size: 16px 10px;
-        pointer-events: none;
-      }
+      /* KPI cards (owner 2026-12-13, replaces the receipt strip): one flex
+         row still — the 1093px viewport density pin survives — but each KPI
+         is its own bordered card with a larger figure. */
       .cxc-board .cxc-recibo-cifra {
-        padding: 6px 12px 7px;
+        flex: 1 1 0;
         min-width: 0;
-      }
-      .cxc-board .cxc-recibo-cifra + .cxc-recibo-cifra {
-        border-left: 1px dotted var(--cxc-punteado);
-      }
-      .cxc-board .cxc-recibo-valor {
-        display: inline-flex;
-        align-items: baseline;
-        gap: 6px;
-        white-space: nowrap;
+        padding: 10px 14px;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        background-color: var(--surface-muted);
       }
       .cxc-board .cxc-chip {
         display: inline-flex;
@@ -628,7 +603,7 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
   return (
     <section
       aria-label="Resumen de cuentas por cobrar"
-      className="cxc-recibo flex flex-wrap gap-x-0 gap-y-0 text-sm"
+      className="flex flex-wrap gap-3 text-sm"
     >
       <TarjetaKpi
         etiqueta="Total pendiente"
@@ -643,10 +618,10 @@ function ResumenTablero({ resumen }: { readonly resumen: ResumenTableroCxc }) {
       <TarjetaKpi
         etiqueta="En mora"
         valor={
-          <>
+          <span className="flex items-baseline gap-2">
             <span>{resumen.enMora}</span>
-            <span>{formatearMonto(resumen.saldoEnMora)}</span>
-          </>
+            <span className="text-sm font-semibold">{formatearMonto(resumen.saldoEnMora)}</span>
+          </span>
         }
         testId="cxc-kpi-en-mora"
         peligro
@@ -671,7 +646,7 @@ function TarjetaKpi({
       <span className="text-xs font-semibold text-ink-muted">{etiqueta}</span>
       <span
         data-testid={testId}
-        className={`cxc-recibo-valor text-base font-bold tabular-nums ${
+        className={`mt-1 text-2xl font-bold tabular-nums whitespace-nowrap ${
           peligro ? "text-danger" : "text-ink"
         }`}
       >

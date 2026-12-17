@@ -458,7 +458,9 @@ function TarjetaKpi({
     <Card size="sm" data-testid={`inventario-kpi-${testid}`} className="gap-1">
       <CardHeader>
         <CardDescription>{etiqueta}</CardDescription>
-        <CardTitle className="text-2xl font-semibold tabular-nums">{valor}</CardTitle>
+        {/* Readability (owner 2026-12-13): the figure grows to text-3xl — same
+            card, same spot — so the ~1093px effective viewport doesn't squint. */}
+        <CardTitle className="text-3xl font-semibold tabular-nums">{valor}</CardTitle>
       </CardHeader>
     </Card>
   );

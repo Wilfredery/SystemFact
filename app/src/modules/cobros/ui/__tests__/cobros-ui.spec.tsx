@@ -1270,13 +1270,12 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}/);
   });
 
-  it("renders the summary as a receipt strip with the perforation motif and tabular figures", async () => {
+  it("renders the summary as KPI cards with large tabular figures (owner 2026-12-13)", async () => {
     mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
     const { container } = render(<CxcBoardScreen />);
     await settle();
 
     const resumen = screen.getByRole("region", { name: "Resumen de cuentas por cobrar" });
-    expect(resumen.className).toContain("cxc-recibo");
     // Density pin (0.71.4): still ONE flex row, not a grid.
     expect(resumen.className).toContain("flex");
     expect(resumen.className).not.toContain("grid-cols");
@@ -1285,15 +1284,21 @@ describe("CxC board — tinta y sello identity (S4, PR B)", () => {
       "cxc-kpi-facturas-pendientes",
       "cxc-kpi-en-mora",
     ]) {
-      expect(screen.getByTestId(id).className).toContain("tabular-nums");
+      const valor = screen.getByTestId(id);
+      expect(valor.className).toContain("tabular-nums");
+      // Readability (owner 2026-12-13): figures render at text-2xl, not the old 16px.
+      expect(valor.className).toContain("text-2xl");
+      // Each KPI sits in its own bordered card.
+      expect(valor.closest(".cxc-recibo-cifra")).not.toBeNull();
     }
+    // The mora card keeps its danger tone; the other two stay neutral.
+    expect(screen.getByTestId("cxc-kpi-en-mora").className).toContain("text-danger");
+    expect(screen.getByTestId("cxc-kpi-total-pendiente").className).not.toContain("text-danger");
 
     const css = cssDelTablero(container);
-    expect(css).toMatch(/\.cxc-recibo::after\s*\{[^}]*radial-gradient/);
-    expect(css).toContain("color-mix(in srgb, var(--surface-raised) 25%, var(--ink-muted))");
-    expect(css).toMatch(
-      /\.cxc-recibo-cifra \+ \.cxc-recibo-cifra\s*\{[^}]*border-left:\s*1px dotted/,
-    );
+    expect(css).toMatch(/\.cxc-recibo-cifra\s*\{[^}]*border:\s*1px solid var\(--line\)/);
+    // The receipt perforation motif is gone with the strip.
+    expect(css).not.toMatch(/cxc-recibo::after/);
   });
 
   it("sets the invoice correlativo in the serif token without adding a new navigation path", async () => {
