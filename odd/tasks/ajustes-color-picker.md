@@ -91,3 +91,25 @@ background, and a live preview card. Owner approved scope on 2026-12-12 (see Log
   audit, integration (Postgres+RLS), and E2E **69 passed, 0 failed, 0 skipped** (skip guard
   ran). PR ready for the owner's merge decision; after merge, deploy approval + smoke
   required (app/src changed; login/sales untouched → no demo lane run needed).
+- L9 (2026-12-17, deployment evidence, owner-approved): PR #429 MERGED (merge commit
+  `2625b53`), post-merge master CI green (run 49943525491), `check:legal-entity` 4/4 passed.
+  **Prod DB first**: the migration deploy exposed REAL registry drift — prod schema had the
+  Nov 18–Dec 14 migrations applied but `_prisma_migrations` lacked 8 rows (pago_referencia,
+  usuario_aceptacion, producto_margen_porcentaje, suscripcion, suscripcion_cierre,
+  evento_paddle_export, solicitud_cancelacion_tipo, login_intento_usuario_idx). Each
+  migration's FULL effect set was verified in prod via read-only Supabase MCP catalog
+  queries (tables, columns, constraints, indexes, policies, grants, triggers, functions,
+  and live data — e.g. USUARIO_ACEPTACION held 20 real consent rows) BEFORE `migrate
+  resolve --applied` marked each; then `migrate deploy` applied only
+  `20261216230000_ajustes_zona_sidebar`. Verified: 0 pending, both new columns present.
+  Operational notes for future deploys: prod pooler host is `aws-1` (aws-0 → ENOTFOUND
+  tenant; the diag script's failure classes separate host from auth errors); the owner
+  reset the DB password via Supabase dashboard (safe: the app runs on the separate
+  `systemfact_app` role); long PS one-liners wrap in the console and corrupt hostnames —
+  build DSNs from short variable lines. **Vercel deploy**: first attempt failed with a
+  transient API "Not authorized" (CLI authenticated; reads worked); the API-suggested
+  retry with `--yes` deployed cleanly — target production, aliased to
+  systemfact.vercel.app (deployment `dpl_8aDgLnqhbhPQ7W14Qw4cbnewThRW`, v0.84.0).
+  **Production smoke** (run 49948672733, manual dispatch, own environment): **12 tests
+  executed, 0 failed, 0 skipped** — including the /privacidad and /terminos legal-entity
+  checks on the live site. Feature closed.
