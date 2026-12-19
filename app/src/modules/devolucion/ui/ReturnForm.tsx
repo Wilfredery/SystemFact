@@ -26,14 +26,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { obtenerVentaAction } from "@/modules/venta/http/actions";
 import { devolverVentaAction } from "@/modules/devolucion/http/actions";
 import {
-  zDevolverVentaInput,
   VALIDATION_ERROR,
   CONEXION_FALLIDA,
   RESULTADO_INCIERTO,
   MENSAJE_FORMULARIO_INCOMPLETO,
   mensajeTransporte,
-  type DevolverVentaInputDto,
-} from "@/modules/devolucion/http/validations";
+} from "@/modules/devolucion/http/transport-errors";
+import type { DevolverVentaInputDto } from "@/modules/devolucion/http/validations";
 
 /** Restock type derived from the shared transport schema (no hand-copied enum). */
 type TipoReposicion = DevolverVentaInputDto["lineas"][number]["tipoReposicion"];
@@ -116,6 +115,12 @@ export function ReturnForm({
     // Single-flight guard: disabled button PLUS this early return, so a double
     // event in the same render cycle never burns a second B04 (R-V15 pattern).
     if (enCurso.current) return;
+    // Claim the single-flight flag BEFORE the async schema load: a double click
+    // while Zod's chunk downloads must never reach the server twice (B04 burn).
+    enCurso.current = true;
+    // Disable on the FIRST click, synchronously, before the async schema load.
+    setEnviando(true);
+    onOcupado?.(true);
     const candidatos = lineas
       .filter((l) => l.incluida)
       .map((l) => ({
@@ -124,8 +129,27 @@ export function ReturnForm({
         tipoReposicion: l.tipoReposicion,
       }));
     const cuerpo = { ventaId, motivo: motivo.trim(), lineas: candidatos };
+    // Zod is loaded on demand at submit time: a static import put ~89 KB gzip of
+    // Zod in the first-load JS of /venta (refactor audit B1).
+    let zDevolverVentaInput: typeof import("@/modules/devolucion/http/validations").zDevolverVentaInput;
+    try {
+      ({ zDevolverVentaInput } = await import("@/modules/devolucion/http/validations"));
+    } catch {
+      enCurso.current = false;
+      setEnviando(false);
+      onOcupado?.(false);
+      setMensaje({
+        kind: "error",
+        code: CONEXION_FALLIDA,
+        text: mensajeTransporte(CONEXION_FALLIDA),
+      });
+      return;
+    }
     const parsed = zDevolverVentaInput.safeParse(cuerpo);
     if (!parsed.success) {
+      enCurso.current = false;
+      setEnviando(false);
+      onOcupado?.(false);
       setMensaje({
         kind: "error",
         code: VALIDATION_ERROR,
@@ -133,9 +157,6 @@ export function ReturnForm({
       });
       return;
     }
-    enCurso.current = true;
-    setEnviando(true);
-    onOcupado?.(true);
     setMensaje(null);
     try {
       const r = await devolverVentaAction(parsed.data);

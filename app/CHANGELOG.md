@@ -1,3 +1,9 @@
+## [0.84.4](https://github.com/Wilfredery/SystemFact/compare/v0.84.3...v0.84.4) (2026-12-19)
+
+### Performance Improvements
+
+* **cobros,devolucion:** Zod sale del JavaScript de primera carga — los códigos y mensajes de transporte pasan a `transport-errors.ts` (sin Zod) y el esquema se carga bajo demanda al confirmar un pago o una devolución, con el botón deshabilitado desde el primer clic. Medido en build: `/venta` 183 → 94 KB gzip, `/cobros/cxc-board` 181 → 92 KB, `/cobros` 181 → 92 KB (odd/tasks/refactor-optimizacion.md B1).
+
 ## [0.84.3](https://github.com/Wilfredery/SystemFact/compare/v0.84.2...v0.84.3) (2026-12-19)
 
 ### Bug Fixes

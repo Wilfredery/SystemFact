@@ -60,7 +60,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { consultarSaldoCxcAction } from "@/modules/cobros/http/actions";
-import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/validations";
+import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/transport-errors";
 import type {
   ContadoresTableroCxc,
   ProximaAVencer,
