@@ -1,3 +1,9 @@
+## [0.84.11](https://github.com/Wilfredery/SystemFact/compare/v0.84.10...v0.84.11) (2026-12-19)
+
+### Performance Improvements
+
+* **db:** tres índices de facturación que `schema.prisma` ya declaraba y ninguna migración creaba — `SUSCRIPCION (empresaId, closedAt)`, `SOLICITUD_CANCELACION (empresaId)` (la tabla no tenía ningún índice) y `CONFIGURACION_PLATAFORMA (clave, vigenciaHasta)` —, aditivos con `IF NOT EXISTS`; revisados por Judgment Day (dos jueces ciegos, SEGURO) y comprobados en una base de prueba: las 46 migraciones aplican, los tres índices existen y el único drift que queda son los dos defaults conocidos de `PRODUCTO`. Debe aplicarse a producción con el lanzador de migraciones (odd/tasks/refactor-optimizacion.md).
+
 ## [0.84.10](https://github.com/Wilfredery/SystemFact/compare/v0.84.9...v0.84.10) (2026-12-19)
 
 ### Code Refactoring

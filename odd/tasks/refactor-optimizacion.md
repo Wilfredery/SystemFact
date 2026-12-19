@@ -34,6 +34,7 @@ Ranked. M = measured in pass 2. Each item = one PR, in order (S5).
 9. B9 (F6, S9, S10) housekeeping: drop useless "use client" (table, label, error-panel); PAGINA_MAXIMA placement; stale eslint-disable in csv-writer.ts:80.
 Refuted / no change: D2 NC/ND index (planner never uses it, single-tenant seed; re-evaluate multi-tenant), S4 paddle webhook (sanctioned, billing-feature A3), S5 auth actions (ADR-020), S6 DIAS_MORA=30 (owner decided), S8 es-DO formats (deliberate), D9 un-paged reports (deliberate).
 DO-NOT-TOUCH without Judgment Day: D5 (KPI JS reduce), D6 (NCF lock loop), D7 (stock lock loop), S6, fiscal/NCF/stock/money files from pass 1.
+NEW (Judgment Day, 2026-12-19): 3 billing indexes declared in schema without migration -> migration 20261219223000_indices_facturacion (v0.84.11); NO CI drift gate exists in .github (follow-up). B8: CxcBoardScreen split NOT done (worker died twice on network; low value, kept as optional). B9 housekeeping optional.
 Unverified: F1 post-hydration fetch, F2/F3 timings (need local Supabase auth), integration suites for B5, multi-tenant selectivity for D1/D2.
 
 ## Log
