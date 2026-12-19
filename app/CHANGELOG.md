@@ -1,3 +1,9 @@
+## [0.84.8](https://github.com/Wilfredery/SystemFact/compare/v0.84.7...v0.84.8) (2026-12-19)
+
+### Code Refactoring
+
+* **tenant,categoria,producto,proveedor:** el grupo de roles «solo Administrador» (`ROLES_ADMIN_ONLY`) se define una única vez en `tenant/domain/grupos-de-roles.ts` (módulo puro) y los `http/shared.ts` de tenant, categoría, producto y proveedor lo re-exportan en lugar de repetir la lista; mismo valor, sin cambio de comportamiento ni de autorización (odd/tasks/refactor-optimizacion.md B6). Los `resolverCtx` por módulo se dejan a propósito: son cuatro líneas y cada módulo los simula en sus pruebas.
+
 ## [0.84.7](https://github.com/Wilfredery/SystemFact/compare/v0.84.6...v0.84.7) (2026-12-19)
 
 ### Code Refactoring

@@ -19,7 +19,7 @@ export const ROLES_GESTION_PROVEEDORES = ["Administrador"];
 
 // Deactivation is a lifecycle decision with downstream purchase effects
 // (fase 4 CxP); the role matrix reserves it for Administrador.
-export const ROLES_ADMIN_ONLY = ["Administrador"];
+export { ROLES_ADMIN_ONLY } from "@/modules/tenant/domain/grupos-de-roles";
 
 export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };

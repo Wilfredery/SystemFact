@@ -5,7 +5,7 @@ export type ActionResult<T> =
   | { ok: false; error: { code: CategoriaErrorCode; message: string } };
 
 export const ROLES_GESTION_CATEGORIAS = ["Administrador", "Operador"];
-export const ROLES_ADMIN_ONLY = ["Administrador"];
+export { ROLES_ADMIN_ONLY } from "@/modules/tenant/domain/grupos-de-roles";
 
 export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };

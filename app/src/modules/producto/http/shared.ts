@@ -16,7 +16,7 @@ export const ROLES_GESTION_PRODUCTOS = ["Administrador"];
 
 // Deactivation is a lifecycle decision with fiscal history consequences;
 // REQ-PROD-013 reserves it for Admin only.
-export const ROLES_ADMIN_ONLY = ["Administrador"];
+export { ROLES_ADMIN_ONLY } from "@/modules/tenant/domain/grupos-de-roles";
 
 export function ok<T>(data: T): ActionResult<T> {
   return { ok: true, data };
