@@ -140,7 +140,7 @@ describe("PosScreen (R-V14)", () => {
   });
 
   it("the cart+totals zone spans the middle column and keeps the save row inside it", async () => {
-    const { container } = await renderPos(false);
+    await renderPos(false);
     const guardar = screen.getByRole("button", { name: "Guardar borrador" });
     const zonaCarrito = guardar.closest('div[class*="lg:col-start-2"]');
     expect(zonaCarrito).not.toBeNull();
