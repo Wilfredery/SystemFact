@@ -1,3 +1,9 @@
+## [0.84.15](https://github.com/Wilfredery/SystemFact/compare/v0.84.14...v0.84.15) (2026-12-19)
+
+### Bug Fixes
+
+* **db:** se fija `search_path = public, pg_temp` en las cuatro funciones de guarda (trigger) que el linter de Supabase marcaba como `function_search_path_mutable` — `usuario_login_flow_column_guard`, `empresa_activa_guard`, `empresa_codigo_immutable` y `usuario_nombre_prefijo_guard`. Son plpgsql `SECURITY INVOKER` que solo usan funciones de `pg_catalog`, columnas `NEW`/`OLD` y `public."EMPRESA"`, así que no cambia ninguna resolución de nombres; solo impide que un `search_path` de sesión manipulado las redirija. Migración aditiva e idempotente (`ALTER FUNCTION ... SET`), probada sobre una base nueva con las 47 migraciones y con la guarda de drift en verde; debe aplicarse a producción con el lanzador de migraciones (odd/tasks/refactor-optimizacion-r2.md R2-5).
+
 ## [0.84.14](https://github.com/Wilfredery/SystemFact/compare/v0.84.13...v0.84.14) (2026-12-19)
 
 ### Code Refactoring
