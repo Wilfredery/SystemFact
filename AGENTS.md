@@ -46,6 +46,11 @@ These rules derive from the canonical engineering constitution in the project do
 
 ## Security (non-negotiable)
 - **Multi-tenancy ALWAYS**: every context-aware query filters by `empresaId` (+ `sucursalId` where applicable). A query without that filter is a critical bug. #1 risk is cross-tenant data leakage.
+- **RLS policy form is measured, do not "optimize" it (2026-12-19)**: Supabase advisor `auth_rls_initplan` flags the
+  `current_setting(...)` policies (55). Measured on 1.2M rows under a non-superuser role: `(select current_setting(...))`
+  only helps full-tenant scans (33.8 ms vs 18.5 ms), is noise on paginated lists (0.055 vs 0.068 ms) and disables
+  parallel plans; production tables are under 2.3k rows. Rewriting 55 tenant-isolation policies is not worth the risk.
+  Re-measure only if a tenant table passes ~1M rows. See `odd/tasks/refactor-optimizacion-r2.md`.
 - **Server Actions MUST wrap DB access in `withTenantTransaction(ctx, fn)`**: the wrapper opens a Prisma transaction, sets the RLS GUCs (`app.current_empresa_id`, `app.current_sucursal_id`, `app.current_usuario_id`, `app.current_es_admin`) with `set_config(..., true)` as the first statement, and delegates to the callback. See `docs/19-directivas_desarrollo.md` §3.1 for the full convention. Enforced defense-in-depth by the project-local ESLint rule `systemfact/server-action-must-wrap-tenant` (wired in `app/eslint.config.mjs`, scoped to `src/**/actions.ts(x)`).
 - **Server-side authorization on every action**: verify role + company + assigned branch on the server. Hiding UI buttons is NOT security.
 - **Access identifier = `nombreUsuario`/unique code** (ADR-014): email is NEVER a credential. Supabase Auth uses internal synthetic emails (`<nombreUsuario>@users.systemfact.internal`), never exposed in UI.
@@ -167,6 +172,12 @@ These rules derive from the canonical engineering constitution in the project do
   all** — the lane must see what a visitor sees, and an opt-in flag is still a knob whose trigger
   would sit in a weaker-protected place than the secret it gates (`R1-workflow-env-conflation`).
   See `odd/tasks/prod-smoke.md`.
+- **Schema drift gate (2026-12-19)**: the integration job runs `pnpm check:schema-drift` right after `prisma migrate deploy`
+  (`prisma migrate diff --script`, classified by `app/tools/ci/schema-drift.ts`). It fails on ANY statement that is not
+  in the allowlist (today only the two known `PRODUCTO` DB defaults left by migration 20260902160000). A
+  `@@index`/column in `schema.prisma` with no migration, or the reverse, now breaks the build instead of drifting
+  silently (three billing indexes sat unmigrated for ten days). Fix by adding a migration in its own commit, never by
+  widening the allowlist.
 
 ### When production must be deployed and checked (2026-11-04, maintainer-approved)
 - Merging is **not** shipping: production is deployed by hand from Vercel. A merge that can change
@@ -206,6 +217,11 @@ These rules derive from the canonical engineering constitution in the project do
   never by deleting the dependency from `package.json` to make the audit quiet.
 - **Runtime versions have one source each**: Node lives in `engines.node`, the CI default
   (`setup-project` input `node-version`) and the Vercel project setting — change all three or none.
+- **Keep `pg` pinned at 8.x and do not bump `pg`, `@prisma/adapter-pg` or `@prisma/client` casually (2026-12-19)**:
+  production logs a `DeprecationWarning: Calling client.query() when the client is already executing a query`. It is a
+  known upstream Prisma adapter bug (prisma/orm #31409, #31112, #30925): harmless on pg 8 (the query is queued), but
+  pg 9 will refuse it. Not reproducible locally and not caused by our code (no `include` in production code). Before
+  any pg 9 / adapter upgrade, re-check those issues and run the integration suites plus the prod demo lane.
 - The guard is the **`audit` job in `ci-gate`** (`pnpm audit --prod --audit-level high`): a
   production-scope advisory blocks the merge and names the advisory plus the patched version. That
   is the protection against "a vulnerability in the future", not an automatic bump.
