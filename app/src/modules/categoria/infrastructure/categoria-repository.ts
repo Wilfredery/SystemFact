@@ -228,26 +228,8 @@ export async function tieneProductosActivos(
   return activos > 0;
 }
 
-/**
- * Role-based authorization lookup for category Server Actions (CAT-006).
- * Prisma access stays in infrastructure; only the boolean decision crosses
- * back into `http/`. Scoped to the tenant: id + empresaId must both match.
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: {
-      roles: { select: { rol: { select: { nombre: true } } } },
-    },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
 
 /**
  * MOVIMIENTO_AUDITORIA.valorAnterior / valorNuevo are VarChar(255) and Postgres

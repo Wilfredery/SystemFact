@@ -278,25 +278,8 @@ export async function leerClienteParaVentaEnTx(
   return row;
 }
 
-/**
- * Role-based authorization for venta Server Actions and the server-side discount
- * gate. Prisma access stays in infrastructure; only the boolean crosses back.
- * Same provenance as the compra/producto/cliente copies (centralization deferred
- * — YAGNI).
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: { roles: { select: { rol: { select: { nombre: true } } } } },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
 
 // --- writes ---
 

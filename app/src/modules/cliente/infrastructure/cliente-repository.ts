@@ -415,25 +415,8 @@ export async function tieneVentasNoCanceladas(
   return activas > 0;
 }
 
-/**
- * Role-based authorization lookup for the Server Actions (Phase 2). Prisma
- * access stays in infrastructure; only the boolean decision crosses into `http/`.
- * Tenant-scoped: user id + empresaId must both match. (Same helper shape as the
- * categoria/producto/proveedor modules; centralization deferred as a refactor.)
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: { roles: { select: { rol: { select: { nombre: true } } } } },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
 
 /**
  * Ley 172-13 (data-lifecycle S3): audit payloads record WHICH fields changed,

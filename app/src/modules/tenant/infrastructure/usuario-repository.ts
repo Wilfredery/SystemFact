@@ -144,24 +144,5 @@ export async function contarUsuariosEnTx(
   return tx.usuario.count({ where: buildWhere(ctx.empresaId, filtros) });
 }
 
-/**
- * Role-based authorization lookup for the Administración Server Actions
- * (S3): the same named-group gate compra/proveedor use. Prisma access stays in
- * infrastructure, only the boolean decision crosses into `http/`. Scoped to the
- * tenant: `id` and `empresaId` must both match, and an unknown user denies.
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: {
-      roles: { select: { rol: { select: { nombre: true } } } },
-    },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
