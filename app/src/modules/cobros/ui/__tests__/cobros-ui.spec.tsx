@@ -536,6 +536,7 @@ describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
     expect(submit).toBeDisabled();
     // Same-cycle second click must NOT fire a second collection (single-shot).
     fireEvent.click(submit);
+    await settle();
     expect(mockCobro).toHaveBeenCalledTimes(1);
     expect(mockCobro).toHaveBeenCalledWith({
       facturaId: 1,
@@ -919,6 +920,7 @@ describe("Detalle de factura (S13 per-invoice detail)", () => {
     fireEvent.click(submit);
     expect(submit).toBeDisabled();
     fireEvent.click(submit);
+    await settle();
     expect(mockCobro).toHaveBeenCalledTimes(1);
     expect(mockCobro).toHaveBeenCalledWith({
       facturaId: 12,

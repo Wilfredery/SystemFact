@@ -31,7 +31,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { obtenerDetalleCxcAction } from "@/modules/cobros/http/actions";
-import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/validations";
+import { CONEXION_FALLIDA, mensajeTransporte } from "@/modules/cobros/http/transport-errors";
 import type {
   DetalleCxcVista,
   PagoHistorialVista,

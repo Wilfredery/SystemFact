@@ -18,23 +18,14 @@ import { z } from "@/lib/zod";
 import { PAGINA_MAXIMA } from "@/lib/paginacion";
 import { VISTAS_TABLERO } from "../domain/vista-tablero";
 
-/** Stable transport codes (not part of the domain business catalog). */
-export const VALIDATION_ERROR = "VALIDATION_ERROR";
-export const SESION_INVALIDA = "SESION_INVALIDA";
-/** Client-side only: the action call itself failed (network, server crash). Same
- *  boundary convention as the devolucion/venta transport catalogs. */
-export const CONEXION_FALLIDA = "CONEXION_FALLIDA";
-
-const MENSAJES_TRANSPORTE: Record<string, string> = {
-  [VALIDATION_ERROR]: "Datos de entrada inválidos",
-  [SESION_INVALIDA]: "Sesión no válida o expirada",
-  [CONEXION_FALLIDA]:
-    "No se pudo cargar la información. Revise su conexión e intente de nuevo.",
-};
-
-export function mensajeTransporte(code: string): string {
-  return MENSAJES_TRANSPORTE[code] ?? "Error";
-}
+// Transport codes + messages live in the zod-free `transport-errors.ts` (client
+// screens import them without pulling Zod). Re-exported so server code keeps one path.
+export {
+  VALIDATION_ERROR,
+  SESION_INVALIDA,
+  CONEXION_FALLIDA,
+  mensajeTransporte,
+} from "./transport-errors";
 
 // A positive `Decimal(12,2)` money string: up to 10 integer digits + 2 decimals,
 // and NOT zero. The exact column precision is enforced here; the domain still

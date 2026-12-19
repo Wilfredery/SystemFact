@@ -34,13 +34,14 @@
  * Token classes only (S16): no raw palette, no `dark:` overrides.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { registrarCobroAction } from "@/modules/cobros/http/actions";
 import {
-  zRegistrarCobroInput,
   VALIDATION_ERROR,
-} from "@/modules/cobros/http/validations";
+  CONEXION_FALLIDA,
+  mensajeTransporte,
+} from "@/modules/cobros/http/transport-errors";
 import { hoyEnSD } from "@/modules/cobros/domain/fecha-cobro";
 import { METODO_PAGO } from "@/modules/cobros/domain/pago";
 import { formatearMonto } from "@/shared/ui/format";
@@ -89,6 +90,9 @@ export function ModalRegistrarPago({
   const [fechaCobro, setFechaCobro] = useState(fechaDeHoySD);
   const [referencia, setReferencia] = useState("");
   const [enviando, setEnviando] = useState(false);
+  // Synchronous single-flight flag: `enviando` is state (set after the async
+  // schema load), so a double click during that load needs a ref to be blocked.
+  const enCursoRef = useRef(false);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
   // The receipt number of the last committed collection (links to its reprint page).
   const [reciboEmitido, setReciboEmitido] = useState<number | null>(null);
@@ -117,19 +121,48 @@ export function ModalRegistrarPago({
   }
 
   async function enviar(): Promise<void> {
+    if (enCursoRef.current) return;
+    enCursoRef.current = true;
+    try {
+      await enviarUnaVez();
+    } finally {
+      enCursoRef.current = false;
+    }
+  }
+
+  async function enviarUnaVez(): Promise<void> {
     // Single-flight guard (belt-and-braces with the disabled button): a second
     // event in the SAME render cycle must never fire a second collection.
     if (enviando) return;
+    // Disable on the FIRST click (R-C7 non-droppable line), synchronously and
+    // BEFORE the async schema load below, so the button is already disabled when
+    // a second click can land.
+    setEnviando(true);
 
     // The reference rides the payload ONLY when it carries text: a blank field is
     // "no reference", not an empty-string column value.
     const conReferencia = referencia.trim();
+    // Zod is loaded on demand at submit time: a static import put ~89 KB gzip of
+    // Zod in the first-load JS of every cobros screen (refactor audit B1).
+    let zRegistrarCobroInput: typeof import("@/modules/cobros/http/validations").zRegistrarCobroInput;
+    try {
+      ({ zRegistrarCobroInput } = await import("@/modules/cobros/http/validations"));
+    } catch {
+      setEnviando(false);
+      setMensaje({
+        kind: "error",
+        code: CONEXION_FALLIDA,
+        text: mensajeTransporte(CONEXION_FALLIDA),
+      });
+      return;
+    }
     const parsed = zRegistrarCobroInput.safeParse(
       conReferencia === ""
         ? { facturaId, monto: monto.trim(), fechaCobro }
         : { facturaId, monto: monto.trim(), fechaCobro, referencia: conReferencia },
     );
     if (!parsed.success) {
+      setEnviando(false);
       setMensaje({
         kind: "error",
         code: VALIDATION_ERROR,
@@ -138,9 +171,6 @@ export function ModalRegistrarPago({
       return;
     }
 
-    // Disable on the FIRST click (R-C7 non-droppable line): flips `enviando` before
-    // the await so the button is already disabled when the second click can land.
-    setEnviando(true);
     setMensaje(null);
     const r = await registrarCobroAction(parsed.data);
     if (r.ok) {
