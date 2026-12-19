@@ -1,3 +1,9 @@
+## [0.84.5](https://github.com/Wilfredery/SystemFact/compare/v0.84.4...v0.84.5) (2026-12-19)
+
+### Performance Improvements
+
+* **db:** cinco índices de acceso aditivos en su propia migración (`20261219193500_indices_acceso`): `MOVIMIENTO_INVENTARIO(fecha, id)` para el listado cronológico (33x-281x), `CLIENTE(empresaId, nombre, id)` (6x-91x), `DETALLE_VENTA(productoId)` (2.6x-4.4x), `DETALLE_COMPRA(productoId)` (2.9x-7.9x) y `PAGO(empresaId, facturaId)` para el historial por factura (hasta 23x; no acelera la consulta canónica de saldo); el índice de NOTA_CREDITO/NOTA_DEBITO quedó refutado en la pasada 2 y no se agrega; `prisma migrate diff` contra una base creada desde todas las migraciones no reporta drift para ninguno de los cinco (odd/tasks/refactor-optimizacion.md B2).
+
 ## [0.84.4](https://github.com/Wilfredery/SystemFact/compare/v0.84.3...v0.84.4) (2026-12-19)
 
 ### Performance Improvements

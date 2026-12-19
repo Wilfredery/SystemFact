@@ -346,6 +346,9 @@ model Cliente {
   notasDebito  NotaDebito[]
 
   @@unique([empresaId, identificacionFiscal])
+  // B2 (odd/tasks/refactor-optimizacion.md, medido 2026-12-19): búsqueda y orden de
+  // clientes por nombre dentro de la empresa (6x-91x).
+  @@index([empresaId, nombre, id])
   // UK parcial implementada en SQL crudo (migración 20260901151853_partial_uk_sobre_activo):
   // solo registros con activo=true participan del constraint. Directiva §12: desactivar libera el código.
   // TODO migración: UK parcial ... (empresaId) WHERE esConsumidorFinal = true
@@ -499,6 +502,9 @@ model DetalleVenta {
   // and discounts are single cells in the detail (enforced at the boundary by
   // the HTTP zod refine and in the application by prepararLineasVenta).
   @@unique([ventaId, productoId], map: "DETALLE_VENTA_ventaId_productoId_key")
+  // B2 (odd/tasks/refactor-optimizacion.md, medido 2026-12-19): historial por producto
+  // (2.6x-4.4x). La unique de arriba lidera con ventaId y no sirve esta consulta.
+  @@index([productoId])
   @@map("DETALLE_VENTA")
 }
 
@@ -642,6 +648,9 @@ model Pago {
 
   @@unique([empresaId, correlativoRecibo]) // secuencia de recibo única por empresa (v4.1)
   @@unique([empresaId, idempotencyKey]) // R-C3: idempotencia de reembolso (nullable → múltiples NULL permitidos)
+  // B2 (odd/tasks/refactor-optimizacion.md, medido 2026-12-19): historial de pagos por
+  // factura dentro de la empresa (hasta 23x). No acelera la consulta canónica de saldo.
+  @@index([empresaId, facturaId])
   @@map("PAGO")
 }
 
@@ -715,6 +724,9 @@ model DetalleCompra {
   compra   Compra   @relation(fields: [compraId], references: [id], onDelete: Restrict)
   producto Producto @relation(fields: [productoId], references: [id], onDelete: Restrict)
 
+  // B2 (odd/tasks/refactor-optimizacion.md, medido 2026-12-19): historial por producto
+  // (2.9x-7.9x).
+  @@index([productoId])
   @@map("DETALLE_COMPRA")
 }
 
@@ -740,6 +752,9 @@ model MovimientoInventario {
   usuario     Usuario      @relation(fields: [usuarioId], references: [id], onDelete: Restrict)
 
   @@unique([inventarioId, idempotencyKey]) // idempotencia del ajuste manual (nullable → múltiples NULL permitidos)
+  // B2 (odd/tasks/refactor-optimizacion.md, medido 2026-12-19): listado cronológico de
+  // movimientos con desempate estable por id (33x-281x).
+  @@index([fecha, id])
   @@map("MOVIMIENTO_INVENTARIO")
 }
 
