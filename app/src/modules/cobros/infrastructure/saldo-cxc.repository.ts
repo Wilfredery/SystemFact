@@ -406,7 +406,7 @@ export async function contarSaldoCxcEnTx(
 /** How many "Próximas a vencer" entries the board's side panel shows (S12). */
 export const LIMITE_PROXIMAS_A_VENCER = 5;
 /** How many SD days BEFORE its due date an invoice still counts as "próxima". */
-export const DIAS_VENTANA_PROXIMAS_A_VENCER = 7;
+const DIAS_VENTANA_PROXIMAS_A_VENCER = 7;
 /** How far BACK an already-overdue invoice may be listed in the panel. */
 export const DIAS_VENTANA_VENCIDAS_PROXIMAS = 30;
 

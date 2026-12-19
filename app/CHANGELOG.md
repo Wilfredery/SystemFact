@@ -1,3 +1,9 @@
+## [0.84.10](https://github.com/Wilfredery/SystemFact/compare/v0.84.9...v0.84.10) (2026-12-19)
+
+### Code Refactoring
+
+* **ncf,reportes,venta,cobros:** se retiran cuatro símbolos muertos y se dejan de exportar dos constantes internas en zonas fiscales, tras revisión Judgment Day (dos jueces ciegos independientes: SEGURO en los seis puntos) — `esRangoAgotado` (el agotamiento de rango se aplica y prueba en `consumir-ncf.ts` con `NCF_AGOTADA`), `TIPO_RETENCION_ISR_POR_DEFECTO` (el default se aplica en `derivarTipoRetencionISR`), `leerFacturaDeVentaConfirmadaEnTx` (delegador sin llamadores), y se vuelven privadas `ESTADOS_COMPRA_606` y `DIAS_VENTANA_PROXIMAS_A_VENCER`; sin cambio de comportamiento (odd/tasks/refactor-optimizacion.md B7).
+
 ## [0.84.9](https://github.com/Wilfredery/SystemFact/compare/v0.84.8...v0.84.9) (2026-12-19)
 
 ### Code Refactoring

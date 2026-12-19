@@ -129,13 +129,6 @@ export function siguienteSecuencia(secuenciaActual: bigint): bigint {
   return secuenciaActual + 1n;
 }
 
-export function esRangoAgotado(input: {
-  readonly rangoFin: bigint;
-  readonly secuenciaActual: bigint;
-}): boolean {
-  return siguienteSecuencia(input.secuenciaActual) > input.rangoFin;
-}
-
 /**
  * R-N5 — SD calendar-day expiry. A range is expired when today's Santo Domingo
  * date is strictly after the `vigenciaFin` Santo Domingo date. The boundary day
