@@ -460,7 +460,7 @@ function TarjetaKpi({
         <CardDescription>{etiqueta}</CardDescription>
         {/* Readability (owner 2026-12-13): the figure grows to text-3xl — same
             card, same spot — so the ~1093px effective viewport doesn't squint. */}
-        <CardTitle className="text-3xl font-semibold tabular-nums">{valor}</CardTitle>
+        <CardTitle className="text-3xl font-semibold tabular-nums group-data-[size=sm]/card:text-3xl">{valor}</CardTitle>
       </CardHeader>
     </Card>
   );

@@ -295,7 +295,7 @@ export function ColorEmpresaPanel({
 
   const estilosZona = (zona: ZonaId): CSSProperties => {
     const hex = valorZona(zona);
-    return { background: hex ?? SUPERFICIE };
+    return { background: hex ?? "var(--surface)" };
   };
 
   return (
@@ -526,14 +526,14 @@ export function ColorEmpresaPanel({
                       {zona.id !== "sidebar" && (
                         <span
                           style={
-                            zona.id === "header" ? estilosZona(zona.id) : { background: SUPERFICIE }
+                            zona.id === "header" ? estilosZona(zona.id) : { background: "var(--surface)" }
                           }
                           className="flex-1"
                         />
                       )}
                       <span
                         style={
-                          zona.id === "body" ? estilosZona(zona.id) : { background: SUPERFICIE }
+                          zona.id === "body" ? estilosZona(zona.id) : { background: "var(--surface)" }
                         }
                         className="flex-1"
                       />
@@ -558,7 +558,7 @@ export function ColorEmpresaPanel({
                 <div
                   className="flex flex-col gap-0.5 p-2"
                   style={{
-                    background: valorZona("sidebar") ?? SUPERFICIE_ATENUADA,
+                    background: valorZona("sidebar") ?? "var(--surface-muted)",
                   }}
                 >
                   {["Venta", "Cobros", "Inventario"].map((item) => (
@@ -576,7 +576,7 @@ export function ColorEmpresaPanel({
                 <div className="flex min-w-0 flex-col">
                   <div
                     className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-2.5"
-                    style={{ background: valorZona("header") ?? SUPERFICIE }}
+                    style={{ background: valorZona("header") ?? "var(--surface)" }}
                   >
                     <b className="text-[12.5px] text-ink">Facturas</b>
                     <span className="ml-auto rounded-full border border-ink/15 px-2 py-0.5 text-[10.5px] text-ink-muted">
@@ -585,7 +585,7 @@ export function ColorEmpresaPanel({
                   </div>
                   <div
                     className="flex-1 p-2.5 text-[11px] text-ink-muted"
-                    style={{ background: valorZona("body") ?? SUPERFICIE }}
+                    style={{ background: valorZona("body") ?? "var(--surface)" }}
                   >
                     Resumen del día
                     <div className="my-1.5 h-2 w-[88%] rounded-full bg-ink/10" />

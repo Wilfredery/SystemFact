@@ -1,3 +1,10 @@
+## [0.84.3](https://github.com/Wilfredery/SystemFact/compare/v0.84.2...v0.84.3) (2026-12-19)
+
+### Bug Fixes
+
+* **ajustes:** en tema oscuro, el panel «Color de la empresa» ya no pinta blanco en las muestras, tiras de zona y vista previa cuando no hay color elegido — el respaldo usa los colores de superficie del tema en lugar de #FFFFFF (owner 2026-12-19).
+* **inventario:** las cifras del resumen ahora sí se ven en text-3xl — la regla `group-data-[size=sm]/card:text-sm` del componente Card ganaba sobre text-3xl, así que el aumento de 0.84.1 nunca se aplicaba (owner 2026-12-19).
+
 ## [0.84.2](https://github.com/Wilfredery/SystemFact/compare/v0.84.1...v0.84.2) (2026-12-17)
 
 ### Bug Fixes
