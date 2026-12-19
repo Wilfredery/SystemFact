@@ -24,13 +24,18 @@ import { consultarDashboardAction } from "@/modules/reportes/http/actions";
 import { DashboardKpis } from "@/modules/reportes/ui/dashboard-kpis";
 
 export default async function DashboardPage() {
-  const user = await getCurrentUserContext();
+  // Independent reads (the action resolves its own session), started together so the
+  // KPI query is not queued behind the user lookup (refactor audit B3, F3). An
+  // unauthenticated request still redirects exactly as before; the action's result is
+  // discarded in that case.
+  const [user, resultado] = await Promise.all([
+    getCurrentUserContext(),
+    consultarDashboardAction(),
+  ]);
 
   if (user === null) {
     redirect("/login");
   }
-
-  const resultado = await consultarDashboardAction();
 
   return (
     <div className="flex flex-1 flex-col">

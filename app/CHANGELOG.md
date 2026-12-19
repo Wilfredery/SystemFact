@@ -1,3 +1,9 @@
+## [0.84.6](https://github.com/Wilfredery/SystemFact/compare/v0.84.5...v0.84.6) (2026-12-19)
+
+### Performance Improvements
+
+* **layout,dashboard:** las lecturas independientes se ejecutan a la vez — el layout `(app)` lee la aceptación de términos y la personalización de la empresa en paralelo, y el dashboard arranca la consulta de KPIs junto con el contexto de usuario; menos viajes en serie antes de pintar, sin cambiar redirecciones ni datos consultados. Tiempos no medidos (sin pila de auth local); cubierto por pruebas de concurrencia (odd/tasks/refactor-optimizacion.md B3).
+
 ## [0.84.5](https://github.com/Wilfredery/SystemFact/compare/v0.84.4...v0.84.5) (2026-12-19)
 
 ### Performance Improvements

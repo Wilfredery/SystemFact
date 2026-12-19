@@ -34,18 +34,22 @@ export default async function GroupLayout({
 
   // Terms gate (data-lifecycle S4). A read failure is shown, never treated as "nothing
   // pending"; the shell stays so the user can still sign out, and login is not affected.
-  const aceptacion = await leerAceptacionPendiente(ctx);
-
+  // The terms read and the brand-color read are independent, so they run together
+  // (one fewer round trip before the shell paints; refactor audit B3, F2). Promise.all
+  // observes both promises, so a rejection never goes unhandled.
   // S3 per-empresa brand color: read the empresa row inside the tenant
   // transaction and inject ONLY normalized/validated CSS variables (the pure
   // projection drops any invalid stored value; never raw CSS). The root layout
   // owns <html>, so the theme class/cookie lives there; this layout applies the
   // company accent/zones the moment the tenant is known (server-rendered).
-  const personalizacion = await withTenantTransaction(
-    ctx,
-    (tx) => leerPersonalizacionParaLayout(tx, ctx.empresaId),
-    { suscripcion: "omitir" },
-  );
+  const [aceptacion, personalizacion] = await Promise.all([
+    leerAceptacionPendiente(ctx),
+    withTenantTransaction(
+      ctx,
+      (tx) => leerPersonalizacionParaLayout(tx, ctx.empresaId),
+      { suscripcion: "omitir" },
+    ),
+  ]);
   const cssEmpresa = construirCssPersonalizacion(personalizacion);
 
   // Server-side enforcement: redirect BEFORE any child renders, so protected server-rendered
