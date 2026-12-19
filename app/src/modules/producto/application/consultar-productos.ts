@@ -56,7 +56,7 @@ function buildError(
 }
 
 /** Resolves the screen's state filter, keeping the legacy boolean working. */
-export function resolverEstadoProducto(
+function resolverEstadoProducto(
   query: ConsultarProductosQuery,
 ): "activos" | "inactivos" | "todos" {
   if (query.estado !== undefined) return query.estado;

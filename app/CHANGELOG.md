@@ -1,3 +1,9 @@
+## [0.84.7](https://github.com/Wilfredery/SystemFact/compare/v0.84.6...v0.84.7) (2026-12-19)
+
+### Code Refactoring
+
+* **venta,producto,reportes:** se eliminan dos símbolos muertos confirmados por grep y knip (`ALL_GUARDADO_ERROR_CODES`, `esProductoExento`) y se dejan de exportar tres helpers que solo se usan dentro de su archivo (`messageForVentaGuardado`, `resolverEstadoProducto`, `resumenAPagina`); sin cambio de comportamiento. Se omiten a propósito los símbolos de NCF, DGII y saldo CxC (zonas que requieren revisión de dominio) y `src/lib/utils.ts` (alias de shadcn) (odd/tasks/refactor-optimizacion.md B7).
+
 ## [0.84.6](https://github.com/Wilfredery/SystemFact/compare/v0.84.5...v0.84.6) (2026-12-19)
 
 ### Performance Improvements

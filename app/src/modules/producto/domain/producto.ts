@@ -62,9 +62,3 @@ export function buildProductoItbis(itbis: ProductoItbis): ProductoItbis {
   return itbis;
 }
 
-/**
- * Indica si el producto está exento de ITBIS.
- */
-export function esProductoExento(itbis: ProductoItbis): boolean {
-  return itbis.tasa === "0";
-}
