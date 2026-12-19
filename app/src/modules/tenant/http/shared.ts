@@ -174,4 +174,4 @@ export type ConfiguracionAdministracionDto = ConfiguracionAdministracion;
  * place this exact role gate is written. The per-client export still reads its own
  * re-export from cliente/http/shared, which now points here.
  */
-export const ROLES_ADMIN_ONLY = ["Administrador"];
+export { ROLES_ADMIN_ONLY } from "../domain/grupos-de-roles";
