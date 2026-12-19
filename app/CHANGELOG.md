@@ -1,3 +1,9 @@
+## [0.84.9](https://github.com/Wilfredery/SystemFact/compare/v0.84.8...v0.84.9) (2026-12-19)
+
+### Code Refactoring
+
+* **tenant:** la consulta de autorización por rol `tieneRolPermitidoEnTx` pasa de ocho copias (venta, compra, cliente, producto, proveedor, categoría, inventario y tenant) a una única implementación en `tenant/infrastructure/roles-usuario.ts`; cada repositorio la re-exporta, así que ninguna ruta de importación ni mock de prueba cambia. Misma consulta (`id` + `empresaId`, usuario desconocido niega), sin cambio de comportamiento; verificada con las 9 suites de integración sobre Postgres real, idénticas antes y después (odd/tasks/refactor-optimizacion.md B5).
+
 ## [0.84.8](https://github.com/Wilfredery/SystemFact/compare/v0.84.7...v0.84.8) (2026-12-19)
 
 ### Code Refactoring

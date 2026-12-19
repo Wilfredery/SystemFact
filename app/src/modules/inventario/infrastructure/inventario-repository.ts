@@ -1268,25 +1268,5 @@ export async function registrarDevolucionEnTx(
   return resultados;
 }
 
-/**
- * Role authorization for the inventory actions, mirroring the producto /
- * categoria / proveedor repositories (third-party copy; centralization was
- * evaluated and deferred as YAGNI). Prisma access stays here; only the boolean
- * crosses back into `http/`. The user is resolved by id + empresaId so a
- * cross-tenant id collision can never authorize a role.
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: {
-      roles: { select: { rol: { select: { nombre: true } } } },
-    },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";

@@ -286,28 +286,8 @@ export async function tieneComprasNoCanceladas(
   return activas > 0;
 }
 
-/**
- * Role-based authorization lookup for supplier Server Actions (PRV-AUTH).
- * Prisma access stays in infrastructure; only the boolean decision crosses
- * back into `http/`. Scoped to the tenant: id + empresaId must both match.
- * Third copy of this ~15-line helper (categoria, producto, proveedor):
- * centralization was evaluated and deferred as a separate refactor (YAGNI).
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: {
-      roles: { select: { rol: { select: { nombre: true } } } },
-    },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
 
 /**
  * Append-only audit row for a supplier mutation (PRV-AUDIT). Runs inside the

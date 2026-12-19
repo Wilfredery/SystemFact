@@ -457,33 +457,8 @@ export async function tieneMovimientosActivos(
   return ventas > 0 || compras > 0;
 }
 
-/**
- * Role-based authorization lookup for a Server Action (REQ-PROD-007).
- *
- * Prisma access is isolated here (infrastructure) so the HTTP adapter never
- * touches the ORM directly: the action supplies the active transaction and the
- * allowed role names, and only the boolean decision crosses back into `http/`.
- * The role set comes from USUARIO_ROL → ROL; an unknown user is denied.
- *
- * The lookup is scoped to the tenant: both the usuario id and the empresaId
- * must match, so a cross-tenant id collision can never authorize a role
- * (USUARIO.empresaId is 1:1 — a user belongs to exactly one company).
- */
-export async function tieneRolPermitidoEnTx(
-  tx: PrismaTx,
-  usuarioId: number,
-  empresaId: number,
-  rolesPermitidos: readonly string[],
-): Promise<boolean> {
-  const usuario = await tx.usuario.findUnique({
-    where: { id: usuarioId, empresaId },
-    select: {
-      roles: { select: { rol: { select: { nombre: true } } } },
-    },
-  });
-  if (usuario === null) return false;
-  return usuario.roles.some((r) => rolesPermitidos.includes(r.rol.nombre));
-}
+// Single implementation lives in tenant/infrastructure/roles-usuario.ts (refactor audit B5).
+export { tieneRolPermitidoEnTx } from "@/modules/tenant/infrastructure/roles-usuario";
 
 export async function crearProductoEnTx(
   tx: PrismaTx,
