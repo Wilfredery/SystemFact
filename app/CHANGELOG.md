@@ -1,3 +1,9 @@
+## [0.84.14](https://github.com/Wilfredery/SystemFact/compare/v0.84.13...v0.84.14) (2026-12-19)
+
+### Code Refactoring
+
+* **cobros:** `CxcBoardScreen.tsx` pasa de 982 a 393 líneas — los subcomponentes (resumen, próximas a vencer, filtro de vistas, secciones y filas de cobro, reimpresor de recibo) y las constantes compartidas se mueven tal cual a `ui/cxc-board/`, sin cambio de marcado, clases, `data-testid` ni comportamiento; la entrada pública (`CxcBoardScreen`, `CxcBoardScreenProps`) y el efecto de montaje único con su `eslint-disable` quedan donde estaban, y ningún importador cambia. Mismas 22 suites / 234 pruebas antes y después, `tsc` limpio y 3 avisos de lint (igual que antes). Los repositorios de inventario y de saldo CxC no se dividen: son código de dinero/stock y el corte no tiene beneficio medido (odd/tasks/refactor-optimizacion.md B8).
+
 ## [0.84.13](https://github.com/Wilfredery/SystemFact/compare/v0.84.12...v0.84.13) (2026-12-19)
 
 ### Code Refactoring
