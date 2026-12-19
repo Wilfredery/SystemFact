@@ -234,7 +234,7 @@ export async function consultarCxcAging(
 }
 
 /** Flatten the Decimal bucket summary into the shared `Pagina.resumen` string map (EXP-2). */
-export function resumenAPagina(resumen: ResumenAging): Record<string, string> {
+function resumenAPagina(resumen: ResumenAging): Record<string, string> {
   const plano: Record<string, string> = {
     saldoTotal: resumen.saldoTotal,
     facturasAbiertas: String(resumen.facturasAbiertas),

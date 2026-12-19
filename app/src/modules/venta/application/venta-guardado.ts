@@ -41,30 +41,8 @@ export type VentaGuardadoErrorCode =
   | typeof DESC_MAX_FALTANTE
   | typeof CODIGO_TASA_ITBIS_CONFIG_FALTANTE;
 
-export const ALL_GUARDADO_ERROR_CODES: readonly VentaGuardadoErrorCode[] = [
-  // venta domain (R-V13)
-  "VENTA_NO_ENCONTRADO",
-  "VENTA_INMUTABLE",
-  "CONCURRENCIA_CONFLICTO",
-  "LINEAS_VACIAS",
-  "LINEA_INVALIDA",
-  "PRODUCTO_NO_ENCONTRADO",
-  "PRODUCTO_INACTIVO",
-  "TASA_ITBIS_VIGENCIA_FALTA",
-  "DESCUENTO_EXCEDE_MAXIMO",
-  "DESCUENTO_EXCEDE_BASE",
-  "DESCUENTO_INVALIDO",
-  "DESCUENTO_NO_AUTORIZADO",
-  "CLIENTE_NO_ENCONTRADO",
-  "CLIENTE_INACTIVO",
-  // venta-config (R-C1)
-  DESC_MAX_FALTANTE,
-  // shared config (feature itbis-tasas-config, S15)
-  CODIGO_TASA_ITBIS_CONFIG_FALTANTE,
-];
-
 /** Default user copy for any composed save error code. */
-export function messageForVentaGuardado(code: VentaGuardadoErrorCode): string {
+function messageForVentaGuardado(code: VentaGuardadoErrorCode): string {
   if (code === DESC_MAX_FALTANTE) return messageForVentaConfig(code);
   if (code === CODIGO_TASA_ITBIS_CONFIG_FALTANTE) {
     return MENSAJE_TASA_ITBIS_CONFIG_FALTANTE;
