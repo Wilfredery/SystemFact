@@ -1,3 +1,9 @@
+## [0.84.12](https://github.com/Wilfredery/SystemFact/compare/v0.84.11...v0.84.12) (2026-12-19)
+
+### Build System
+
+* **ci:** nueva guarda de drift entre migraciones y `schema.prisma` — el job de integración, tras aplicar las migraciones, ejecuta `pnpm check:schema-drift` (`prisma migrate diff --script`) y falla ante cualquier sentencia fuera de la lista permitida (`app/tools/ci/schema-drift.ts`; la única permitida son los dos defaults conocidos de `PRODUCTO`). Tres índices declarados en el schema estuvieron diez días sin migración porque nada comparaba ambos. Con prueba unitaria (6 casos) y comprobada de punta a punta en una base de prueba: limpia sale 0, con un índice menos sale 1 y lo nombra (odd/tasks/refactor-optimizacion.md).
+
 ## [0.84.11](https://github.com/Wilfredery/SystemFact/compare/v0.84.10...v0.84.11) (2026-12-19)
 
 ### Performance Improvements
