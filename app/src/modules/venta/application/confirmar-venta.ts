@@ -58,7 +58,6 @@ import {
   confirmarVentaFlipEnTx,
   leerClienteParaElegibilidadEnTx,
   leerFacturaAutomaticaDeEmpresaEnTx,
-  leerFacturaDeVentaEnTx,
   leerStockSucursalEnTx,
   leerVentaParaConfirmarEnTx,
   asignarCorrelativoFacturaEnTx,
@@ -422,19 +421,4 @@ export async function confirmarVenta(
     },
   };
   return warnings.length > 0 ? { ...resultado, warnings } : resultado;
-}
-
-/**
- * Read a confirmed sale's existing invoice for the HTTP/UI projection. Not part of
- * the confirm transaction; a convenience for callers that must show the invoice.
- */
-export async function leerFacturaDeVentaConfirmadaEnTx(
-  tx: PrismaTx,
-  ctx: TenantCtx,
-  ventaId: number,
-): Promise<
-  | { readonly id: number; readonly ncf: string; readonly tipoNcf: string; readonly correlativoInterno: string; readonly total: string }
-  | null
-> {
-  return leerFacturaDeVentaEnTx(tx, ctx, ventaId);
 }

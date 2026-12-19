@@ -75,9 +75,6 @@ export const TIPO_RETENCION_ISR = {
   ALQUILER: 2,
 } as const;
 
-/** The documented safe D17 default when nothing is configured for the class. */
-export const TIPO_RETENCION_ISR_POR_DEFECTO = TIPO_RETENCION_ISR.NINGUNA;
-
 /**
  * Resolve the 606 D17 ISR-retention type code from the (optional) DB `mapa` keyed on `tipoCompra`,
  * falling back to a pure `tipoCompra` classification: an ISR was actually withheld
@@ -154,7 +151,7 @@ export function derivarItbis606(params: {
  * ONLY — BORRADOR/PENDIENTE/CANCELADA are excluded. A pure predicate the repository AND the unit
  * tests share (the "Draft purchase excluded" scenario). Kept as a frozen set, never free strings.
  */
-export const ESTADOS_COMPRA_606 = ["RECIBIDA", "PAGADA"] as const;
+const ESTADOS_COMPRA_606 = ["RECIBIDA", "PAGADA"] as const;
 export function correspondeA606(estado: string): boolean {
   return (ESTADOS_COMPRA_606 as readonly string[]).includes(estado);
 }
