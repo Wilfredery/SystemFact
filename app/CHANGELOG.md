@@ -1,3 +1,9 @@
+## [0.84.13](https://github.com/Wilfredery/SystemFact/compare/v0.84.12...v0.84.13) (2026-12-19)
+
+### Code Refactoring
+
+* **lint:** se limpian cuatro avisos reales del linter sin cambio de comportamiento — la constante `SUPERFICIE_ATENUADA` y la variable `accentRgb` sin uso en el panel de color de la empresa, una directiva `eslint-disable` obsoleta en `csv-writer.ts` y una variable `container` sin uso en una prueba del POS; los avisos pasan de 7 a 3 (dos en artefactos de cobertura generados y uno en la guarda de versión de CI, que se deja a propósito). Se omite quitar las directivas `"use client"` sin interactividad: no ahorran nada porque todos sus importadores ya son cliente (odd/tasks/refactor-optimizacion.md B9).
+
 ## [0.84.12](https://github.com/Wilfredery/SystemFact/compare/v0.84.11...v0.84.12) (2026-12-19)
 
 ### Build System

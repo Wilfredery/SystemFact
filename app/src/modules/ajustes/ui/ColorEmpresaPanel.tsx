@@ -43,7 +43,6 @@ interface Hsv {
 const TINTA_CLARA = "#2B2B2B";
 const BLANCO = "#FFFFFF";
 const SUPERFICIE = "#FFFFFF";
-const SUPERFICIE_ATENUADA = "#F2F2F2";
 
 const SUGERENCIAS = [
   { hex: "#2E7D32", fg: "#FFFFFF" },
@@ -166,7 +165,6 @@ export function ColorEmpresaPanel({
 
   const guardando = estado === "guardando";
   const accentHex = hsvAHex(hsv);
-  const accentRgb = hexARgb(accentHex);
 
   // Live contrast estimate for the picked color. Same pure WCAG functions the
   // server uses (domain is shared); the SERVER remains the authority for the

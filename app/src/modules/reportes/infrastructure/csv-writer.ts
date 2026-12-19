@@ -77,7 +77,6 @@ const NUMERO_DECIMAL_ESTRICTO = /^-?\d+(\.\d+)?$/;
  * (audit PR-7 S3). `\s` stays in the class so every case the old `trimStart` covered
  * (non-breaking and other Unicode spaces) is still covered.
  */
-// eslint-disable-next-line no-control-regex
 const PREFIJO_IGNORABLE = /^[\s\x00-\x20\x7F\uFEFF]+/;
 
 /**
