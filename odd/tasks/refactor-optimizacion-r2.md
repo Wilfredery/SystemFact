@@ -14,7 +14,7 @@ Owner request (verbatim): "Do a process again to improve, check, correct and fix
 | R2-2 | 46 unindexed FKs (advisor INFO) | Prod stats: all tables < 2.3k rows; app never deletes parents (soft deactivate); child lookups by parent already covered by uniques/B2 indexes | NO ACTION; revisit if tables grow |
 | R2-3 | 11 "unused index" notices | They are the indexes created today (no traffic yet) + the 2 partial uniques | DO NOT DROP |
 | R2-4 | ROL has 2 permissive SELECT policies (advisor) | 6 findings, one table | NO ACTION (part of RLS, same as R2-1) |
-| R2-5 | 4 trigger functions with mutable search_path (usuario_login_flow_column_guard, empresa_activa_guard, empresa_codigo_immutable, usuario_nombre_prefijo_guard) | All plpgsql triggers, NOT SECURITY DEFINER (migrations 20261114130000, 20261121200000, 20261122100000) so run with caller privileges; advisor WARN is generic | CANDIDATE: one migration `ALTER FUNCTION ... SET search_path = public, pg_temp` (low risk, hygiene); needs independent verifier + owner running the prod migrate launcher |
+| R2-5 (DONE v0.84.15 pending prod apply) | 4 trigger functions with mutable search_path (usuario_login_flow_column_guard, empresa_activa_guard, empresa_codigo_immutable, usuario_nombre_prefijo_guard) | All plpgsql triggers, NOT SECURITY DEFINER (migrations 20261114130000, 20261121200000, 20261122100000) so run with caller privileges; advisor WARN is generic | CANDIDATE: one migration `ALTER FUNCTION ... SET search_path = public, pg_temp` (low risk, hygiene); needs independent verifier + owner running the prod migrate launcher |
 | R2-6 | Leaked-password protection disabled (Auth) | Supabase Pro feature | NO ACTION; belongs to the existing "move to paid plan" pending item |
 | R2-7 | pg "client already executing a query" DeprecationWarning, 9 error-level lines/24h in Vercel logs | Known upstream bug prisma/orm #31409 #31112 #30925 (adapter-pg 7.10 + pg>=8.19); NOT reproducible locally (8 patterns); harmless on pg 8.23 (queued); pg 9 will refuse | NO CODE CHANGE; keep pg pinned 8.x, do not bump pg/adapter until upstream fixed; record in AGENTS.md |
 | R2-8 | AGENTS.md CI section lacks the schema-drift gate added in v0.84.12 (docs rule: document new commands) | grep: no mention of check:schema-drift in AGENTS.md/docs | CANDIDATE: docs-only PR (no deploy) |
@@ -30,3 +30,6 @@ Owner request (verbatim): "Do a process again to improve, check, correct and fix
 
 ## Log
 L1 (owner 2026-12-19): "Do a process again to improve, check, correct and fix just in case refactor and optimize the project"
+
+## Follow-up noted by the R2-5 verifier (not done, out of scope)
+Two older trigger functions have no pinned search_path and were NOT listed by the advisor: `systemfact_audit_readonly` (20260918) and `systemfact_usuario_auth_user_id_no_null` (20260930). Candidate for a future sweep once the advisor or a review flags them.
