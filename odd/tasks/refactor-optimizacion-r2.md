@@ -18,7 +18,7 @@ Owner request (verbatim): "Do a process again to improve, check, correct and fix
 | R2-6 | Leaked-password protection disabled (Auth) | Supabase Pro feature | NO ACTION; belongs to the existing "move to paid plan" pending item |
 | R2-7 | pg "client already executing a query" DeprecationWarning, 9 error-level lines/24h in Vercel logs | Known upstream bug prisma/orm #31409 #31112 #30925 (adapter-pg 7.10 + pg>=8.19); NOT reproducible locally (8 patterns); harmless on pg 8.23 (queued); pg 9 will refuse | NO CODE CHANGE; keep pg pinned 8.x, do not bump pg/adapter until upstream fixed; record in AGENTS.md |
 | R2-8 | AGENTS.md CI section lacks the schema-drift gate added in v0.84.12 (docs rule: document new commands) | grep: no mention of check:schema-drift in AGENTS.md/docs | CANDIDATE: docs-only PR (no deploy) |
-| R2-9 | AdministracionScreen.tsx 1279 lines (UI) | wc -l; same shape as CxcBoardScreen | OPTIONAL: verbatim split like B8 (needs deploy + demo lane) |
+| R2-9 (DONE v0.84.16: 1279 -> 474 lines, 43 suites/665 tests identical) | AdministracionScreen.tsx 1279 lines (UI) | wc -l; same shape as CxcBoardScreen | OPTIONAL: verbatim split like B8 (needs deploy + demo lane) |
 | R2-10 | Authz coverage | 80 server actions: 0 real gaps (17 heuristic hits verified: reportes delegate to shared helper + use-case role gate; own-user prefs; session reads). 7 route handlers: session + tenant tx; reportes exports delegate to use-case gate; csp-report public by design; paddle webhook signature + bootstrap | OK |
 | R2-11 | Invariants | no money as number, no manual date math, no empty catch, no analytics scripts (ADR-022 holds), 1 intentional console.log (csp-report.ts:211) | OK |
 
