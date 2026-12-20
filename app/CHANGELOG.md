@@ -1,3 +1,9 @@
+## [0.84.16](https://github.com/Wilfredery/SystemFact/compare/v0.84.15...v0.84.16) (2026-12-19)
+
+### Code Refactoring
+
+* **tenant:** `AdministracionScreen.tsx` pasa de 1279 a 474 líneas — los diálogos y tablas (acción de usuario, usuarios con sus acciones, sucursal, sucursales, empresas, roles) y el panel de configuración, junto con las constantes y los tipos compartidos, se mueven tal cual a `ui/administracion/`, sin cambio de marcado, clases ni comportamiento; el archivo de entrada conserva `AdministracionScreen` y reexporta los tipos públicos (`UsuariosInicial`, `SucursalesInicial`, `ConfiguracionInicial`, `RolesInicial`), así que ningún importador cambia. Mismas 43 suites / 665 pruebas antes y después, `tsc` limpio y 3 avisos de lint (igual que antes) (odd/tasks/refactor-optimizacion-r2.md R2-9).
+
 ## [0.84.15](https://github.com/Wilfredery/SystemFact/compare/v0.84.14...v0.84.15) (2026-12-19)
 
 ### Bug Fixes
