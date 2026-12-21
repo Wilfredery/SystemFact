@@ -1,0 +1,214 @@
+/**
+ * Recibo80 layout — pure unit tests (factura-print-80mm.md T1, S3).
+ * Assertions are on ROW STRUCTURE (kinds + text), never on rendered HTML.
+ */
+
+import {
+  asignarMarcadoresTasa,
+  construirRecibo80Layout,
+  envolverTexto,
+  type Recibo80Entrada,
+  type Recibo80Fila,
+} from "./recibo80";
+import { DENOMINACION_POR_TIPO } from "./ncf-denominacion";
+
+function entrada(over: Partial<Recibo80Entrada> = {}): Recibo80Entrada {
+  return {
+    tipoNcf: "B02",
+    ncf: "B0200000001",
+    ncfVigenciaFin: "2027-12-31",
+    estado: "VIGENTE",
+    fechaEmision: "2026-12-21T15:30:00.000Z",
+    empresa: {
+      nombreComercial: "Colmado Demo",
+      rnc: "101010101",
+      direccionFiscal: "Calle 1, Santo Domingo",
+      telefono: "809-555-0000",
+    },
+    sucursal: { nombre: "Sucursal Centro", direccion: "Av. Principal 5", telefono: "809-555-1111" },
+    cliente: { nombre: "Consumidor Final", identificacionFiscal: null, esConsumidorFinal: true },
+    usuarioNombre: "Maria",
+    lineas: [
+      { productoNombre: "Arroz", cantidad: "2", precioUnitario: "65.00", tasaItbis: "18.00", itbisLinea: "19.52", subtotalLinea: "130.00", codigo: "A1" },
+      { productoNombre: "Pan", cantidad: "1", precioUnitario: "10.00", tasaItbis: "18.00", itbisLinea: "1.80", subtotalLinea: "10.00", codigo: null },
+      { productoNombre: "Agua", cantidad: "3", precioUnitario: "5.00", tasaItbis: "0.00", itbisLinea: "0.00", subtotalLinea: "15.00", codigo: "W" },
+    ],
+    desgloseItbis: [
+      { tasa: "18.00", itbis: "21.32" },
+      { tasa: "0.00", itbis: "0.00" },
+    ],
+    subtotalGravado: "140.00",
+    subtotalExento: "15.00",
+    descuento: "0.00",
+    itbis: "21.32",
+    total: "176.32",
+    metodoPago: "Efectivo",
+    qrUrl: "https://systemfact.vercel.app/facturas/abc",
+    ...over,
+  };
+}
+
+function filas(e: Recibo80Entrada): readonly Recibo80Fila[] {
+  const r = construirRecibo80Layout(e);
+  if (!r.ok) throw new Error(`unexpected error ${r.code}`);
+  return r.data.filas;
+}
+
+describe("construirRecibo80Layout — B02 VIGENTE", () => {
+  it("builds the full layout with defaults", () => {
+    const r = construirRecibo80Layout(entrada());
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.columnas).toBe(48);
+    expect(r.data.qrUrl).toBe("https://systemfact.vercel.app/facturas/abc");
+    expect(r.data.fechaEmision).toBe("2026-12-21T15:30:00.000Z");
+    expect(r.data.usuarioNombre).toBe("Maria");
+    const f = r.data.filas;
+    expect(f[0]).toEqual({ kind: "texto", texto: "Colmado Demo", alineacion: "centro", fuerte: true });
+    const textos = f.filter((x) => x.kind === "texto").map((x) => (x as { texto: string }).texto);
+    expect(textos).toEqual(expect.arrayContaining(["Sucursal Centro", "Av. Principal 5", "RNC: 101010101"]));
+    expect(f).toContainEqual({ kind: "dosColumnas", izquierda: "NCF: B0200000001", derecha: "Vence: 2027-12-31" });
+    expect(f).toContainEqual({ kind: "texto", texto: "Factura de Consumo", alineacion: "centro", fuerte: true });
+    expect(f.some((x) => x.kind === "banner")).toBe(false);
+    expect(f.some((x) => x.kind === "texto" && x.texto === "DATOS DEL CLIENTE")).toBe(false);
+    expect(f.filter((x) => x.kind === "tituloColumnas")).toHaveLength(1);
+    const items = f.filter((x) => x.kind === "item");
+    expect(items.map((i) => (i as { marcador: string }).marcador)).toEqual(["A", "A", "B"]);
+    expect(items[0]).toMatchObject({ cantidadLinea: "2 x 65.00", descripcion: "Arroz", codigo: "A1", itbis: "19.52", valor: "130.00" });
+    expect(f).toContainEqual({ kind: "dosColumnas", izquierda: "TOTAL A PAGAR", derecha: "176.32", fuerte: true });
+    expect(f).toContainEqual({ kind: "dosColumnas", izquierda: "Efectivo", derecha: "176.32" });
+    expect(f.some((x) => x.kind === "dosColumnas" && x.izquierda === "Descuento")).toBe(false);
+    expect(f.filter((x) => x.kind === "resumenTasa")).toEqual([
+      { kind: "resumenTasa", marcador: "A", tasa: "18.00", itbis: "21.32" },
+      { kind: "resumenTasa", marcador: "B", tasa: "0.00", itbis: "0.00" },
+    ]);
+    expect(f).toContainEqual({ kind: "dosColumnas", izquierda: "TOTAL ITBIS", derecha: "21.32", fuerte: true });
+    expect(f).toContainEqual({ kind: "texto", texto: "LA COLUMNA VALOR", alineacion: "centro" });
+    expect(f).toContainEqual({ kind: "texto", texto: "INCLUYE ITBIS", alineacion: "centro" });
+    const ult = f.slice(-2);
+    expect(ult).toEqual([
+      { kind: "texto", texto: "GRACIAS POR SU COMPRA", alineacion: "centro" },
+      { kind: "texto", texto: "Le Atendió: Maria", alineacion: "centro" },
+    ]);
+  });
+
+  it("omits Vence when the NCF has no expiry, and the payment row when metodoPago is null", () => {
+    const f = filas(entrada({ ncfVigenciaFin: null, metodoPago: null }));
+    expect(f).toContainEqual({ kind: "dosColumnas", izquierda: "NCF: B0200000001", derecha: "" });
+    expect(f.some((x) => x.kind === "dosColumnas" && x.derecha.startsWith("Vence"))).toBe(false);
+    expect(f.some((x) => x.kind === "dosColumnas" && x.izquierda === "Efectivo")).toBe(false);
+  });
+
+  it("prints Descuento only when non-zero and passes a null QR through", () => {
+    const r = construirRecibo80Layout(entrada({ descuento: "10.00", qrUrl: null }));
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.qrUrl).toBeNull();
+    expect(r.data.filas).toContainEqual({ kind: "dosColumnas", izquierda: "Descuento", derecha: "10.00" });
+  });
+
+  it("honors a custom column width", () => {
+    const r = construirRecibo80Layout(entrada(), 32);
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.columnas).toBe(32);
+  });
+});
+
+describe("construirRecibo80Layout — B01 client rule", () => {
+  const b01 = (cliente: Recibo80Entrada["cliente"]) => entrada({ tipoNcf: "B01", cliente });
+
+  it("renders the client block with nombre + RNC", () => {
+    const f = filas(b01({ nombre: "Acme SRL", identificacionFiscal: "131313131", esConsumidorFinal: false }));
+    expect(f).toContainEqual({ kind: "texto", texto: "DATOS DEL CLIENTE", alineacion: "izq", fuerte: true });
+    expect(f).toContainEqual({ kind: "texto", texto: "Cliente: Acme SRL", alineacion: "izq" });
+    expect(f).toContainEqual({ kind: "texto", texto: "RNC: 131313131", alineacion: "izq" });
+    expect(f).toContainEqual({ kind: "texto", texto: "Factura de Crédito Fiscal", alineacion: "centro", fuerte: true });
+  });
+
+  it.each([
+    [{ nombre: "Acme SRL", identificacionFiscal: null, esConsumidorFinal: false }],
+    [{ nombre: "Acme SRL", identificacionFiscal: "", esConsumidorFinal: false }],
+    [{ nombre: "", identificacionFiscal: "131313131", esConsumidorFinal: false }],
+  ])("rejects an incomplete client %#", (cliente) => {
+    const r = construirRecibo80Layout(b01(cliente));
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.code).toBe("RECIBO_B01_CLIENTE_INCOMPLETO");
+    expect(r.message.length).toBeGreaterThan(0);
+  });
+
+  it("never errors on B02 client fields", () => {
+    const r = construirRecibo80Layout(entrada({ cliente: { nombre: "", identificacionFiscal: null, esConsumidorFinal: true } }));
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe("state banners", () => {
+  it("VIGENTE has none; CANCELADA and ANULADA carry the exact wording", () => {
+    expect(filas(entrada({ estado: "VIGENTE" })).some((x) => x.kind === "banner")).toBe(false);
+    expect(filas(entrada({ estado: "CANCELADA" }))).toContainEqual({
+      kind: "banner",
+      texto: "DOCUMENTO CANCELADO — SIN EFECTO FISCAL; NO SE REPORTA EN EL 607 NI EN EL 608",
+    });
+    expect(filas(entrada({ estado: "ANULADA" }))).toContainEqual({
+      kind: "banner",
+      texto: "DOCUMENTO ANULADO — CON EFECTO FISCAL; REPORTADO EN EL 608",
+    });
+  });
+});
+
+describe("asignarMarcadoresTasa (data-driven)", () => {
+  it("assigns letters in first-appearance order", () => {
+    const m = asignarMarcadoresTasa([
+      { tasa: "18.00", itbis: "1" },
+      { tasa: "16.00", itbis: "1" },
+      { tasa: "0.00", itbis: "0" },
+    ]);
+    expect([...m.entries()]).toEqual([["18.00", "A"], ["16.00", "B"], ["0.00", "C"]]);
+  });
+
+  it("gives an unexpected rate the next letter", () => {
+    const m = asignarMarcadoresTasa([{ tasa: "0.00", itbis: "0" }, { tasa: "7.50", itbis: "1" }]);
+    expect(m.get("0.00")).toBe("A");
+    expect(m.get("7.50")).toBe("B");
+  });
+
+  it("drives item markers in the layout", () => {
+    const f = filas(entrada({
+      desgloseItbis: [{ tasa: "0.00", itbis: "0.00" }, { tasa: "18.00", itbis: "21.32" }],
+    }));
+    expect(f.filter((x) => x.kind === "item").map((i) => (i as { marcador: string }).marcador)).toEqual(["B", "B", "A"]);
+  });
+});
+
+describe("envolverTexto", () => {
+  it("returns [''] for empty text", () => {
+    expect(envolverTexto("", 48)).toEqual([""]);
+  });
+  it("wraps greedily at 32", () => {
+    expect(envolverTexto("Arroz Selecto Premium Grano Largo Bolsa 5 libras", 32)).toEqual([
+      "Arroz Selecto Premium Grano",
+      "Largo Bolsa 5 libras",
+    ]);
+  });
+  it("wraps greedily at 48", () => {
+    expect(envolverTexto("Arroz Selecto Premium Grano Largo Bolsa 5 libras extra", 48)).toEqual([
+      "Arroz Selecto Premium Grano Largo Bolsa 5 libras",
+      "extra",
+    ]);
+  });
+  it("collapses repeated spaces", () => {
+    expect(envolverTexto("a   b", 10)).toEqual(["a b"]);
+  });
+  it("hard-splits a word longer than the width", () => {
+    expect(envolverTexto("ABCDEFGHIJ", 4)).toEqual(["ABCD", "EFGH", "IJ"]);
+    expect(envolverTexto("hi ABCDEFGHIJ", 4)).toEqual(["hi", "ABCD", "EFGH", "IJ"]);
+  });
+});
+
+describe("DENOMINACION_POR_TIPO", () => {
+  it("keeps the approved values byte-identical", () => {
+    expect(DENOMINACION_POR_TIPO).toEqual({
+      B01: "Factura de Crédito Fiscal",
+      B02: "Factura de Consumo",
+    });
+  });
+});
