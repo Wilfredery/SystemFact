@@ -186,6 +186,31 @@ describe("enviarReciboEscposTcp", () => {
   });
 });
 
+describe("comportamiento con impresoras reales", () => {
+  it("cierre inmediato tras recibir el trabajo (FIN del servidor) sigue siendo exito", async () => {
+    const recibido: Buffer[] = [];
+    const servidor = net.createServer((s) => {
+      s.on("data", (c: Buffer) => {
+        recibido.push(c);
+        // Comportamiento tipico de una impresora ESC/POS: procesa y cierra.
+        s.end();
+      });
+    });
+    const listen = await new Promise<number>((ok) => servidor.listen(0, "127.0.0.1", () => ok((servidor.address() as net.AddressInfo).port)));
+    try {
+      const r = await enviarReciboEscposTcp(
+        new Uint8Array([0x1b, 0x40, 0x1d, 0x56, 0x42, 0x00]),
+        { host: "127.0.0.1", puerto: listen, permitirLoopback: true, puertosPermitidos: [listen] },
+      );
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.bytesEscritos).toBe(6);
+      expect(Buffer.concat(recibido).length).toBe(6);
+    } finally {
+      servidor.close();
+    }
+  });
+});
+
 describe("rangoBloqueado — LAN-only (JD-A-007)", () => {
   it.each([
     ["8.8.8.8", "publica fuera de RFC 1918 (LAN-only)"],

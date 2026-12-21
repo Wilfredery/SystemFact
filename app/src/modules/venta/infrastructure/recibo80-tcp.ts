@@ -145,44 +145,72 @@ export async function enviarReciboEscposTcp(
     if (rango) return fallo("TARGET_BLOQUEADO", `destino bloqueado: ${rango}`);
   }
 
-  // Pin: conectar a la IP literal ya validada, jamas re-resolver.
-  const ipFijada = direcciones[0];
+  // Pin: conectar a una IP literal ya validada, jamas re-resolver.
+  // Direcciones en orden de resolucion: si la primera familia falla (p. ej.
+  // AAAA primero y la impresora solo habla IPv4), se intenta la siguiente
+  // antes de reportar el fallo — el ultimo error es el que se reporta.
 
-  return new Promise<ResultadoEnvio>((resolve) => {
-    let terminado = false;
-    const socket = net.createConnection({ host: ipFijada, port: puerto });
-    let conectado = false;
+  const intentar = (ip: string): Promise<ResultadoEnvio> =>
+    new Promise<ResultadoEnvio>((resolve) => {
+      let terminado = false;
+      let escrituraCompleta = false;
+      const socket = net.createConnection({ host: ip, port: puerto });
+      let conectado = false;
 
-    const terminar = (r: ResultadoEnvio) => {
-      if (terminado) return;
-      terminado = true;
-      clearTimeout(timer);
-      socket.destroy();
-      resolve(r);
-    };
+      // `terminar` cierra sobre `timer`, declarado despues: seguro porque los
+      // eventos de conexion de Node siempre llegan asincronicamente, despues
+      // de que esta funcion sincronica termina de construir el socket.
+      const terminar = (r: ResultadoEnvio) => {
+        if (terminado) return;
+        terminado = true;
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(r);
+      };
 
-    const timer = setTimeout(() => {
-      terminar(
-        conectado
-          ? fallo("ERROR_TRANSPORTE", "tiempo de escritura agotado")
-          : fallo("TIMEOUT_CONEXION", "tiempo de conexion agotado"),
-      );
-    }, timeoutMs);
+      const timer = setTimeout(() => {
+        terminar(
+          conectado
+            ? fallo("ERROR_TRANSPORTE", "tiempo de escritura agotado")
+            : fallo("TIMEOUT_CONEXION", "tiempo de conexion agotado"),
+        );
+      }, timeoutMs);
 
-    socket.on("error", () => {
-      terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
-    });
-    socket.on("close", () => {
-      terminar(fallo("ERROR_TRANSPORTE", "conexion cerrada antes de completar el envio"));
-    });
-    socket.on("connect", () => {
-      conectado = true;
-      socket.on("finish", () => {
-        terminar({ ok: true, bytesEscritos: bytes.length });
+      socket.on("error", () => {
+        terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
       });
-      // end() con datos: escribe y cierra el lado de escritura; "finish"
-      // se emite cuando todo fue vaciado al SO.
-      socket.end(Buffer.from(bytes));
+      socket.on("close", () => {
+        // Las impresoras ESC/POS suelen cerrar (o resetear) el socket apenas
+        // reciben el trabajo. Si TODOS los bytes ya se escribieron, eso es
+        // una impresion exitosa, no un fallo; solo un cierre ANTES de
+        // completar la escritura es un error real.
+        if (escrituraCompleta) {
+          terminar({ ok: true, bytesEscritos: bytes.length });
+        } else {
+          terminar(fallo("ERROR_TRANSPORTE", "conexion cerrada antes de completar el envio"));
+        }
+      });
+      socket.on("connect", () => {
+        conectado = true;
+        socket.write(Buffer.from(bytes), (err) => {
+          if (err) {
+            terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
+            return;
+          }
+          escrituraCompleta = true;
+          socket.end();
+        });
+      });
     });
-  });
+
+  let ultimoFallo: ResultadoEnvio | null = null;
+  for (const ip of direcciones) {
+    const r = await intentar(ip);
+    if (r.ok) return r;
+    // Un bloqueo de guardia no mejora reintentando otra direccion del mismo
+    // host (todas ya pasaron el filtro, esto es defensa en profundidad).
+    if (!r.ok && r.code === "TARGET_BLOQUEADO") return r;
+    ultimoFallo = r;
+  }
+  return ultimoFallo!;
 }
