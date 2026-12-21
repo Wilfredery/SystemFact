@@ -6,7 +6,16 @@
  * Classic 254-06 NCF receipt (B01/B02) with a NON-fiscal QR link only.
  */
 
-import type { EstadoDocumento } from "@/generated/prisma/client";
+/**
+ * Frozen fiscal-document states (AGENTS.md data integrity: no free strings),
+ * defined HERE in the domain — the domain layer never imports the generated
+ * Prisma client (every other domain file follows the same pattern: see
+ * `venta.ts` EstadoVenta). The application/HTTP layers keep passing the
+ * Prisma enum value: the generated union is the same three literals, so it
+ * is structurally assignable and the type system carries the guarantee.
+ */
+export type EstadoDocumento = "VIGENTE" | "CANCELADA" | "ANULADA";
+
 import { DENOMINACION_POR_TIPO } from "./ncf-denominacion";
 import {
   messageFor,
@@ -157,7 +166,9 @@ export function construirRecibo80Layout(
   f.push(textoCentro(e.sucursal.nombre));
   f.push(textoCentro(e.sucursal.direccion));
   f.push(textoCentro(`Tel: ${e.sucursal.telefono}`));
-  f.push(textoCentro(`RNC: ${e.empresa.rnc}`));
+  // Owner decision 2026-12-10: RNC prints only when set (same treatment as
+  // direccion on the guard and the legal pages) — never a bare "RNC: ".
+  if (e.empresa.rnc !== "") f.push(textoCentro(`RNC: ${e.empresa.rnc}`));
   f.push(REGLA);
   f.push({
     kind: "dosColumnas",

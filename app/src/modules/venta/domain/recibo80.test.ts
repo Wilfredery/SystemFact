@@ -98,6 +98,23 @@ describe("construirRecibo80Layout — B02 VIGENTE", () => {
     expect(f.some((x) => x.kind === "dosColumnas" && x.izquierda === "Efectivo")).toBe(false);
   });
 
+  it("prints the emisor RNC row only when set (owner decision 2026-12-10)", () => {
+    const sinRnc = construirRecibo80Layout(entrada({ empresa: { ...entrada().empresa, rnc: "" } }));
+    expect(sinRnc.ok).toBe(true);
+    if (!sinRnc.ok) return;
+    const textos = sinRnc.data.filas.filter((f) => f.kind === "texto").map((f) => f.texto);
+    expect(textos.some((t) => t.startsWith("RNC:"))).toBe(false);
+    expect(textos.some((t) => t.startsWith("Tel:"))).toBe(true);
+
+    const conRnc = construirRecibo80Layout(entrada());
+    expect(conRnc.ok).toBe(true);
+    if (!conRnc.ok) return;
+    const textosCon = conRnc.data.filas
+      .filter((f) => f.kind === "texto")
+      .map((f) => f.texto);
+    expect(textosCon).toContain("RNC: 101010101");
+  });
+
   it("prints Descuento only when non-zero and passes a null QR through", () => {
     const r = construirRecibo80Layout(entrada({ descuento: "10.00", qrUrl: null }));
     if (!r.ok) throw new Error("expected ok");
