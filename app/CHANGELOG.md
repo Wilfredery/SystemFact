@@ -1,3 +1,9 @@
+## [0.86.0](https://github.com/Wilfredery/SystemFact/compare/v0.85.0...v0.86.0) (2026-12-21)
+
+### Features
+
+* **venta:** fase 2 rebanada 1 del carril 80mm — transporte TCP `enviarReciboEscposTcp` con guardas SSRF endurecidas (JD-A-007): DNS de una pasada con fijación de IP (anti-rebinding), bloqueo de loopback/metadata/multicast, **accept LAN-only** (RFC 1918 / ULA), lista de puertos (9100), tope de payload; fiabilidad: reintento por dirección y éxito = escritura completa (las impresoras ESC/POS cierran apenas reciben). 31 pruebas contra sockets locales reales. Sin superficie de ajustes hasta tener impresora de red real (Log L9).
+
 ## [0.85.0](https://github.com/Wilfredery/SystemFact/compare/v0.84.16...v0.85.0) (2026-12-21)
 
 ### Features
