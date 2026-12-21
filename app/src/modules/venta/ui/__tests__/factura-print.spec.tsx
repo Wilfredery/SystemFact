@@ -37,6 +37,7 @@ const mockAction = jest.mocked(consultarFacturaParaImpresionAction);
 const VISTA_BASE: FacturaParaImpresionVista = {
   facturaId: 77,
   ventaId: 501,
+  metodoPago: null,
   tipoNcf: "B02",
   ncf: "B0200000522",
   correlativoInterno: "F-2026-0031",
@@ -58,6 +59,7 @@ const VISTA_BASE: FacturaParaImpresionVista = {
   lineas: [
     {
       productoNombre: "Arroz 25 lb",
+      codigo: null,
       cantidad: "2",
       precioUnitario: "100.00",
       tasaItbis: "18.00",
@@ -68,6 +70,7 @@ const VISTA_BASE: FacturaParaImpresionVista = {
     },
     {
       productoNombre: "Aceite 1 gal (tarifa reducida)",
+      codigo: null,
       cantidad: "1",
       precioUnitario: "50.00",
       tasaItbis: "16.00",

@@ -1145,6 +1145,9 @@ export async function leerFacturaParaImpresionEnTx(
       total: true,
       cliente: { select: { nombre: true, identificacionFiscal: true, esConsumidorFinal: true } },
       usuario: { select: { nombre: true } },
+      // Pago belongs to the Factura (Pago.facturaId, schema.prisma), not the Venta.
+      // Only the method is read (factura-print-80mm U2).
+      pagos: { select: { metodoPago: true } },
       venta: {
         select: {
           id: true,
@@ -1152,7 +1155,7 @@ export async function leerFacturaParaImpresionEnTx(
           estado: true,
           detalles: {
             select: {
-              producto: { select: { nombre: true } },
+              producto: { select: { nombre: true, codigo: true } },
               cantidad: true,
               precioUnitario: true,
               tasaItbis: true,
@@ -1221,6 +1224,7 @@ export async function leerFacturaParaImpresionEnTx(
     usuarioNombre: factura.usuario.nombre,
     lineas: factura.venta.detalles.map((l) => ({
       productoNombre: l.producto.nombre,
+      codigo: l.producto.codigo ?? null,
       cantidad: new Prisma.Decimal(l.cantidad).toString(),
       precioUnitario: d2(l.precioUnitario),
       tasaItbis: d2(l.tasaItbis),
@@ -1229,6 +1233,7 @@ export async function leerFacturaParaImpresionEnTx(
       itbisLinea: d2(l.itbisLinea),
       subtotalLinea: d2(l.subtotalLinea),
     })),
+    pagosMetodo: factura.pagos.map((p) => String(p.metodoPago)),
     subtotalGravado: d2(factura.subtotalGravado),
     subtotalExento: d2(factura.subtotalExento),
     descuento: d2(factura.descuento),
@@ -1264,6 +1269,7 @@ type FacturaParaImpresionRow = {
   readonly usuarioNombre: string;
   readonly lineas: readonly {
     readonly productoNombre: string;
+    readonly codigo: string | null;
     readonly cantidad: string;
     readonly precioUnitario: string;
     readonly tasaItbis: string;
@@ -1272,6 +1278,8 @@ type FacturaParaImpresionRow = {
     readonly itbisLinea: string;
     readonly subtotalLinea: string;
   }[];
+  /** Raw MetodoPago of every persisted pago of the invoice (aggregated by the application read). */
+  readonly pagosMetodo: readonly string[];
   readonly subtotalGravado: string;
   readonly subtotalExento: string;
   readonly descuento: string;
