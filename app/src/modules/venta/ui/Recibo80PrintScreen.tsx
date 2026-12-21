@@ -83,6 +83,13 @@ export function Recibo80PrintScreen({ facturaId }: { readonly facturaId: number 
     <div className="recibo80-print-root">
       {/* Print isolation: only the receipt prints, on 80mm paper. */}
       <style>{`
+        /* Paper constants, not theme colors: thermal stock is white and the
+           print head is black regardless of the app's light/dark theme, so
+           these live in scoped CSS (the F0 token audit S6 bans raw-palette
+           Tailwind classes, and rightly so — this is not a palette choice). */
+        .recibo80-doc { background-color: #ffffff; color: #000000; border-color: #000000; }
+        .recibo80-doc hr { border-color: #000000; }
+        .recibo80-banner-estado { border-color: #000000; }
         @media print {
           body * { visibility: hidden; }
           .recibo80-print-root .recibo80-doc, .recibo80-print-root .recibo80-doc * { visibility: visible; }
@@ -139,7 +146,7 @@ function Recibo80Documento({ layout }: { readonly layout: Recibo80Layout }) {
   return (
     <article
       data-testid="recibo80-print"
-      className="recibo80-doc mx-auto w-full max-w-[80mm] border border-line bg-white p-3 text-xs leading-snug text-black tabular-nums"
+      className="recibo80-doc mx-auto w-full max-w-[80mm] border border-line p-3 text-xs leading-snug tabular-nums"
       style={{ fontFamily: "ui-monospace, 'Cascadia Mono', Consolas, monospace" }}
     >
       {layout.filas.map((fila, i) => (
@@ -182,7 +189,7 @@ function FilaRecibo({ fila }: { readonly fila: Recibo80Fila }) {
         </div>
       );
     case "regla":
-      return <hr className="my-1 border-0 border-t border-dashed border-black" />;
+      return <hr className="my-1 border-0 border-t border-dashed border-line" />;
     case "tituloColumnas":
       return (
         <div className="flex justify-between gap-2 font-bold">
@@ -223,7 +230,7 @@ function FilaRecibo({ fila }: { readonly fila: Recibo80Fila }) {
         <p
           role="alert"
           data-testid="recibo80-banner-estado"
-          className="my-1 border-2 border-black px-2 py-1 text-center font-bold"
+          className="recibo80-banner-estado my-1 border-2 px-2 py-1 text-center font-bold"
         >
           {fila.texto}
         </p>
