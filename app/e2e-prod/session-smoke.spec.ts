@@ -220,6 +220,15 @@ const PAGES: readonly PageCheck[] = [
     forbidden: ['[data-testid="factura-print"]'],
   },
   {
+    route: "/venta/recibo80/[facturaId]",
+    path: `/venta/recibo80/${SENTINEL_ID}`,
+    // Same read action as the invoice lane (factura-print-80mm.md T2): a
+    // sentinel id answers FACTURA_NO_ENCONTRADA — a typed alert, never a
+    // receipt, never a QR, never a cross-tenant leak.
+    alert: "Factura no encontrada",
+    forbidden: ['[data-testid="recibo80-print"]', '[data-testid="recibo80-qr"]'],
+  },
+  {
     route: "/compras",
     path: "/compras",
     heading: "Compras",
