@@ -31,10 +31,13 @@ allowBuilds:
 #         deepmerge-ts >=8.0.0 (GHSA-ggr8-5vv4-36mx),
 #         mysql2 >=3.22.0 (GHSA-3f6p-5ww8-9rcr; resolves to 3.24.4, which also
 #         clears the decompression-bomb GHSA-rgwj-5xj2-c3m3 fixed in 3.23.1).
+#         0.85.0: floor lifted to >=3.25.0 for GHSA-f763-mv98-7rv9 (SQL injection
+#         under NO_BACKSLASH_ESCAPES, patched >=3.25.0) — mysql2 arrives ONLY via
+#         the prisma CLI bundle; the app's runtime is Postgres/pg.
 overrides:
   lodash: '>=4.18.1'
   deepmerge-ts: '>=8.0.0'
-  mysql2: '>=3.22.0'
+  mysql2: '>=3.25.0'
   # 0.18.5 — prod-scope advisories reached through prisma's CLI chain
   # (ajv > fast-uri) and through postcss (source-map-js). Patch-level floors.
   fast-uri: '>=3.1.9'
