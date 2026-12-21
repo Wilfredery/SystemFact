@@ -58,6 +58,8 @@ export interface FacturaParaImpresionVista {
   readonly usuarioNombre: string;
   readonly lineas: readonly {
     readonly productoNombre: string;
+    /** Producto.codigo (null-safe), for the 80mm receipt item-code line. */
+    readonly codigo: string | null;
     readonly cantidad: string;
     readonly precioUnitario: string;
     readonly tasaItbis: string;
@@ -66,6 +68,13 @@ export interface FacturaParaImpresionVista {
     readonly itbisLinea: string;
     readonly subtotalLinea: string;
   }[];
+  /**
+   * Single DISTINCT MetodoPago across the invoice's persisted pagos; `null` when
+   * there are none or when two or more distinct methods exist (deterministic: no
+   * single method to print). Today MetodoPago is EFECTIVO-only. Aggregation only,
+   * not fiscal math.
+   */
+  readonly metodoPago: string | null;
   readonly desgloseItbis: readonly { readonly tasa: string; readonly itbis: string }[];
   readonly subtotalGravado: string;
   readonly subtotalExento: string;
@@ -114,6 +123,9 @@ export async function consultarFacturaParaImpresion(
     row.lineas.map((l) => ({ tasaItbis: l.tasaItbis, itbisLinea: l.itbisLinea })),
   );
 
+  const metodos = new Set(row.pagosMetodo);
+  const metodoPago = metodos.size === 1 ? [...metodos][0]! : null;
+
   let saldo: FacturaParaImpresionVista["saldo"] = null;
   if (row.estado === "VIGENTE" && verSaldo) {
     const filas = await consultarSaldoCxcEnTx(tx, ctx);
@@ -152,6 +164,7 @@ export async function consultarFacturaParaImpresion(
       cliente: row.cliente,
       usuarioNombre: row.usuarioNombre,
       lineas: row.lineas,
+      metodoPago,
       desgloseItbis,
       subtotalGravado: row.subtotalGravado,
       subtotalExento: row.subtotalExento,

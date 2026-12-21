@@ -24,6 +24,8 @@
  * into venta's own copy, for **27**. Audit PR-3 (role exposure, S2b) adds
  * `CREDITO_RECHAZADO` — the ONE neutral rejection a caller outside the cobros
  * roles receives instead of the specific credit-gate code — for **28**.
+ * `RECIBO_B01_CLIENTE_INCOMPLETO` (80mm receipt layout, B01 without client
+ * nombre/RNC) is one more (+1; the running count above was not tracked past 28).
  * `STOCK_INSUFICIENTE` and `NCF_UMBRAL_90` stay WARNING channels, never catalog
  * error codes.
  */
@@ -95,6 +97,9 @@ export const FECHA_VENTA_RETROACTIVA_EXCEDIDA = "FECHA_VENTA_RETROACTIVA_EXCEDID
 // draft is view/cancel only.
 export const EDICION_DESCUENTO_NO_DISPONIBLE = "EDICION_DESCUENTO_NO_DISPONIBLE";
 
+// 80mm receipt (factura-print-80mm.md T1): a B01 receipt needs the client nombre + RNC.
+export const RECIBO_B01_CLIENTE_INCOMPLETO = "RECIBO_B01_CLIENTE_INCOMPLETO";
+
 export type VentaErrorCode =
   | typeof VENTA_NO_ENCONTRADO
   | typeof VENTA_INMUTABLE
@@ -125,7 +130,8 @@ export type VentaErrorCode =
   | typeof DEVOLUCION_YA_REGISTRADA
   | typeof FECHA_VENTA_FUTURA
   | typeof FECHA_VENTA_RETROACTIVA_EXCEDIDA
-  | typeof EDICION_DESCUENTO_NO_DISPONIBLE;
+  | typeof EDICION_DESCUENTO_NO_DISPONIBLE
+  | typeof RECIBO_B01_CLIENTE_INCOMPLETO;
 
 const MESSAGES: Record<VentaErrorCode, string> = {
   [VENTA_NO_ENCONTRADO]: "La venta no existe en la empresa",
@@ -174,6 +180,8 @@ const MESSAGES: Record<VentaErrorCode, string> = {
     "La fecha de la venta supera el horizonte retroactivo permitido",
   [EDICION_DESCUENTO_NO_DISPONIBLE]:
     "Los borradores con descuento no se pueden re-editar aquí (el porcentaje no es recuperable); cancele y vuelva a crear",
+  [RECIBO_B01_CLIENTE_INCOMPLETO]:
+    "El recibo de crédito fiscal (B01) requiere el nombre y el RNC del cliente",
 };
 
 export function messageFor(code: VentaErrorCode): string {

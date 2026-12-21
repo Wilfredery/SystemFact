@@ -27,6 +27,7 @@ describe("venta error catalog — 5c confirm delta (R-V13 / R-V15)", () => {
   // is a COMPILE error, so this object is a machine-checked catalog census.
   const CENSUS: Record<VentaErrorCode, true> = {
     VENTA_NO_ENCONTRADO: true,
+    RECIBO_B01_CLIENTE_INCOMPLETO: true,
     VENTA_INMUTABLE: true,
     CONCURRENCIA_CONFLICTO: true,
     LINEAS_VACIAS: true,
@@ -68,8 +69,8 @@ describe("venta error catalog — 5c confirm delta (R-V13 / R-V15)", () => {
     CREDITO_RECHAZADO: true,
   };
 
-  it("carries exactly 30 stable codes (29 + the role-exposure CREDITO_RECHAZADO delta)", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(30);
+  it("carries exactly 31 stable codes (30 + the factura-print-80mm receipt delta RECIBO_B01_CLIENTE_INCOMPLETO)", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(31);
   });
 
   it("exposes the restricted-role credit rejection with neutral, figure-free copy", () => {

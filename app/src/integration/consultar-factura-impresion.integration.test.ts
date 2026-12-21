@@ -148,6 +148,13 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
 
     // Lines and money: frozen values, Decimal-as-string.
     expect(vista.lineas).toHaveLength(2);
+    // U2 (factura-print-80mm): codigo passes through from the persisted Producto.
+    expect(vista.lineas.map((l) => l.codigo).sort()).toEqual(["FP16", "FP18"]);
+    expect(vista.lineas.map((l) => l.productoNombre).sort()).toEqual(
+      ["prod-FP16", "prod-FP18"],
+    );
+    // U2: the contado sale persisted one EFECTIVO COBRO.
+    expect(vista.metodoPago).toBe("EFECTIVO");
     expect(Number(vista.total)).toBeCloseTo(2 * 118 + 58, 2);
     expect(vista.subtotalGravado).toBe("250.00");
 
@@ -270,4 +277,48 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
     if (!autorizado.ok) return;
     expect(autorizado.data.saldo).not.toBeNull();
   });
+
+  // U2 (factura-print-80mm T1 data part): additive read of persisted fields.
+  it("metodoPago is null when the venta has no persisted pagos; other fields are unchanged (U2)", async () => {
+    const db = getHarnessDb();
+    const catA = (await db.categoria.findFirst({ where: { empresaId: ctx.empresaId } }))!.id;
+    const prod = await crearProductoVenta({ empresaId: ctx.empresaId, categoriaId: catA, codigo: "FPN", precioVenta: "100.00", tasa: 18 });
+    await fijarStock(ctx.sucursalId, prod.id, "5.000");
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const { facturaId } = await venderYConfirmar(prod.id, "1");
+
+    const conPago = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, true),
+    );
+    expect(conPago.ok).toBe(true);
+    if (!conPago.ok) return;
+    expect(conPago.data.metodoPago).toBe("EFECTIVO");
+    expect(conPago.data.lineas[0]!.codigo).toBe("FPN");
+
+    await db.pago.deleteMany({ where: { facturaId } });
+
+    const sinPago = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, false),
+    );
+    expect(sinPago.ok).toBe(true);
+    if (!sinPago.ok) return;
+    expect(sinPago.data.metodoPago).toBeNull();
+    // Parity: every pre-existing field is identical to the read with a pago
+    // (saldo excluded: it is role/cobros-derived and differs by design here).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { metodoPago: _a, saldo: _b, ...restoSin } = sinPago.data;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { metodoPago: _c, saldo: _d, ...restoCon } = conPago.data;
+    expect(restoSin).toEqual(restoCon);
+    expect(Object.keys(sinPago.data).sort()).toEqual(Object.keys(conPago.data).sort());
+    expect(Object.keys(sinPago.data.lineas[0]!).sort()).toEqual(
+      [
+        "cantidad", "codigo", "descuentoLinea", "descuentoTipo", "itbisLinea",
+        "precioUnitario", "productoNombre", "subtotalLinea", "tasaItbis",
+      ],
+    );
+  });
+
+  // (d) two DISTINCT methods → null is NOT constructible here: MetodoPago has a
+  // single value (EFECTIVO) in schema.prisma, and this feature forbids schema changes.
 });

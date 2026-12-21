@@ -33,11 +33,7 @@ import {
   consultarFacturaParaImpresionAction,
   type FacturaParaImpresionDto,
 } from "@/modules/venta/http/actions.lectura";
-
-const DENOMINACION_POR_TIPO: Record<string, string> = {
-  B01: "Factura de Crédito Fiscal",
-  B02: "Factura de Consumo",
-};
+import { DENOMINACION_POR_TIPO } from "@/modules/venta/domain/ncf-denominacion";
 
 type Estado =
   | { readonly kind: "cargando" }
