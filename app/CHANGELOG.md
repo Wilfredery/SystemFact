@@ -1,3 +1,9 @@
+## [0.85.0](https://github.com/Wilfredery/SystemFact/compare/v0.84.16...v0.85.0) (2026-12-21)
+
+### Features
+
+* **venta:** carril de impresión térmica 80mm para facturas B01/B02 (254-06, sin artefactos e-CF): modelo puro `Recibo80Layout` en `modules/venta/domain/` con marcadores de tasa data-driven y banners de estado CANCELADA/ANULADA; renderizador HTML (ruta `/venta/recibo80/[facturaId]` con su propia CSS de impresión `@page` 80mm y QR **no fiscal** al detalle de la factura, decisión del dueño 2026-12-21) y renderizador de bytes ESC/POS con emulador virtual (`tools/recibo80-emulador.ts`), ambos consumen el MISMO layout — cero matemática fiscal duplicada. Lectura aditiva del DTO de impresión (`Producto.codigo`, método de pago de los pagos persistidos; sin migración, sin CAMBIO). La pantalla de factura existente no cambia (16 pruebas de regresión en verde). Pendiente Phase 2: transporte TCP con guardas SSRF (odd/tasks/factura-print-80mm.md L7/L8).
+
 ## [0.84.16](https://github.com/Wilfredery/SystemFact/compare/v0.84.15...v0.84.16) (2026-12-19)
 
 ### Code Refactoring
