@@ -35,6 +35,8 @@ export interface BorradorFila {
   readonly total: string;
   readonly descuento: string;
   readonly clienteNombre: string;
+  /** venta-cambio D5: the draft's credit shape — the confirm capture shows only for CONTADO. */
+  readonly clienteCredito: { readonly esConsumidorFinal: boolean; readonly tipoCliente: string };
   readonly usuarioNombre: string;
   /** NCF of the emitted invoice — CONFIRMADA rows only. */
   readonly ncf: string | null;

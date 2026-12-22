@@ -94,8 +94,10 @@ export function superficieRechazoCredito(
 /**
  * D3/R-V22 pure vuelto math: received − total as a display reference. Decimal.js
  * only (money never a float); unparseable inputs → `SIN_DATOS` so the panel goes
- * inert mid-edit. Display-only by construction: `FALTA` NEVER blocks and nothing
- * here is ever sent — the sale always records the full invoice total.
+ * inert mid-edit. Display-only by construction: `FALTA` NEVER blocks. As of the
+ * venta-cambio-monto-recibido amendment (2026-12-21), the operator's tendered
+ * amount IS captured and persisted — but in the CONFIRM dialog (per-draft,
+ * pre-consume guarded), never from this panel; the composer still sends nothing.
  */
 export function calcularVuelto(
   total: string,

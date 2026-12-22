@@ -63,6 +63,7 @@ const CONFIRMADA_7 = {
   total: "118.00",
   descuento: "0.00",
   clienteNombre: "Consumidor Final",
+  clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
   usuarioNombre: "Ana",
   ncf: "B0200000101",
   facturaId: 101,

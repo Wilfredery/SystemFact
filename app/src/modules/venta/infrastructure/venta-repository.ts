@@ -122,6 +122,8 @@ export interface VentaListRow {
   readonly total: string;
   readonly descuento: string;
   readonly clienteNombre: string;
+  /** venta-cambio D5: the draft's credit shape — the confirm capture shows only for CONTADO. */
+  readonly clienteCredito: { readonly esConsumidorFinal: boolean; readonly tipoCliente: string };
   readonly usuarioNombre: string;
   /** NCF of the linked invoice when the sale is CONFIRMADA; null otherwise. */
   readonly ncf: string | null;
@@ -979,7 +981,8 @@ export async function listarVentasEnTx(
       estado: true,
       total: true,
       descuento: true,
-      cliente: { select: { nombre: true } },
+      cliente: { select: { nombre: true, esConsumidorFinal: true, tipoCliente: true } },
+
       usuario: { select: { nombre: true } },
       // One sale emits at most one invoice (1:1 `FacturaVenta`), so the list row
       // can carry the NCF for CONFIRMADA rows without any N+1 (R-V12).
@@ -996,6 +999,7 @@ export async function listarVentasEnTx(
     total: new Prisma.Decimal(r.total).toString(),
     descuento: new Prisma.Decimal(r.descuento).toString(),
     clienteNombre: r.cliente.nombre,
+    clienteCredito: { esConsumidorFinal: r.cliente.esConsumidorFinal, tipoCliente: r.cliente.tipoCliente },
     usuarioNombre: r.usuario.nombre,
     ncf: r.factura?.ncf ?? null,
     facturaId: r.factura?.id ?? null,

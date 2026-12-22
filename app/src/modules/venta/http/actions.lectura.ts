@@ -51,6 +51,7 @@ export async function listarVentasAction(
       total: string;
       descuento: string;
       clienteNombre: string;
+      clienteCredito: { esConsumidorFinal: boolean; tipoCliente: string };
       usuarioNombre: string;
       ncf: string | null;
       facturaId: number | null;
@@ -81,6 +82,7 @@ export async function listarVentasAction(
         total: v.total,
         descuento: v.descuento,
         clienteNombre: v.clienteNombre,
+        clienteCredito: v.clienteCredito,
         usuarioNombre: v.usuarioNombre,
         ncf: v.ncf,
         facturaId: v.facturaId ?? null,
