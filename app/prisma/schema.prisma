@@ -638,6 +638,10 @@ model Pago {
   // (transfer number, cheque, note). NULLABLE: an absent/blank value is stored as
   // NULL, never "", and every legacy row keeps NULL.
   referencia        String?         @db.VarChar(80)
+  // CAMBIO (venta-cambio-monto-recibido D1): cash TENDERED by the customer at a CONTADO
+  // EFECTIVO confirm. NULLABLE: only that path writes it; credit collections,
+  // refunds and every legacy row keep NULL. The change due is derived at read time.
+  montoRecibido     Decimal?        @db.Decimal(12, 2)
   createdAt         DateTime        @default(now()) @db.Timestamptz(6)
 
   factura              Factura  @relation(fields: [facturaId], references: [id], onDelete: Restrict)
