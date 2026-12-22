@@ -10,8 +10,11 @@ from the rule they support. Newest first per topic.
 On **2026-11-04** production was serving a build **22 days old** (`2a76c31`, PR #118) while
 `master` was at **v0.18.0**. Every CI lane was green, production was a month behind, and
 the deployment was the only place the missing auth gate showed. That is why "merging is
-not shipping" is a rule, why the agent asks for explicit manual-deploy approval naming the
-commit, and why the smoke is run after every deploy with counts reported.
+not shipping" is a rule, why the agent deploys and runs the smoke after every deploy with
+counts reported. Amended **2026-12-22**: once the merge's CI is green, the agent deploys
+and smokes automatically — no deploy-approval request; `check:legal-entity` stays a hard
+stop when red, and schema-carrying deploys still wait for the owner's privileged migration
+launcher.
 
 ### UTF-8 BOM rule (rule: never write machine-consumed config with PowerShell 5.1 `Set-Content -Encoding UTF8`)
 PowerShell 5.1 prepends a BOM (`EF BB BF`) that breaks Node JSON parsers in CI. Root cause
@@ -93,7 +96,8 @@ Compound bash chains with `&&` + swallowed errors dropped a file from a PR
 Earlier on 2026-12-22 the owner approved merges per PR in conversation. Later the same day
 the owner amended the rule: a green CI (including `CI gate`) is the merge authorization —
 the agent merges without asking again. `master` still advances only through a reviewed,
-green PR, and production deploys still need the owner's explicit deploy approval.
+green PR, and production deploys still need the owner's explicit deploy approval (amended
+the same day: deploys now run automatically once CI is green — see "Production deploy gate").
 
 ### Token discipline (rule: new session at ~50% context, background waits, short outputs)
 On 2026-12-22 a routine session (three small docs/chore PRs) spent about $2.51 on 114
