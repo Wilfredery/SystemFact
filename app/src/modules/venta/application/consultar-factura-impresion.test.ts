@@ -55,6 +55,7 @@ function fila(estado: "VIGENTE" | "CANCELADA") {
     sucursal: { nombre: "Central", direccion: "Av. Principal 1", telefono: "809-555-0000" },
     cliente: { nombre: "Consumidor Final", identificacionFiscal: null, esConsumidorFinal: true },
     usuarioNombre: "cajero1",
+    pagosDatos: [],
     lineas: [
       {
         productoNombre: "Arroz",

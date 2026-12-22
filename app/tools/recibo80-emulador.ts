@@ -44,6 +44,8 @@ function fixture(conQr: boolean): Recibo80Entrada {
     itbis: "19.52",
     total: "145.00",
     metodoPago: "EFECTIVO",
+  montoRecibido: null,
+  montoPagado: null,
     qrUrl: conQr ? "https://systemfact.vercel.app/facturas/demo" : null,
   };
 }

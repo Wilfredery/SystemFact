@@ -1147,7 +1147,9 @@ export async function leerFacturaParaImpresionEnTx(
       usuario: { select: { nombre: true } },
       // Pago belongs to the Factura (Pago.facturaId, schema.prisma), not the Venta.
       // Only the method is read (factura-print-80mm U2).
-      pagos: { select: { metodoPago: true } },
+      // factura-print-80mm U2 + venta-cambio D6: method for the print view and
+      // the tendered pair of the CONTADO COBRO Pago (the read picks the row).
+      pagos: { select: { metodoPago: true, tipo: true, monto: true, montoRecibido: true } },
       venta: {
         select: {
           id: true,
@@ -1234,6 +1236,12 @@ export async function leerFacturaParaImpresionEnTx(
       subtotalLinea: d2(l.subtotalLinea),
     })),
     pagosMetodo: factura.pagos.map((p) => String(p.metodoPago)),
+    pagosDatos: factura.pagos.map((p) => ({
+      tipo: String(p.tipo),
+      metodoPago: String(p.metodoPago),
+      monto: d2(p.monto),
+      montoRecibido: p.montoRecibido === null ? null : d2(p.montoRecibido),
+    })),
     subtotalGravado: d2(factura.subtotalGravado),
     subtotalExento: d2(factura.subtotalExento),
     descuento: d2(factura.descuento),
@@ -1280,6 +1288,12 @@ type FacturaParaImpresionRow = {
   }[];
   /** Raw MetodoPago of every persisted pago of the invoice (aggregated by the application read). */
   readonly pagosMetodo: readonly string[];
+  readonly pagosDatos: readonly {
+    readonly tipo: string;
+    readonly metodoPago: string;
+    readonly monto: string;
+    readonly montoRecibido: string | null;
+  }[];
   readonly subtotalGravado: string;
   readonly subtotalExento: string;
   readonly descuento: string;
