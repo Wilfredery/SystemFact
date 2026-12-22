@@ -55,6 +55,22 @@ describe("branded boundaries (S2)", () => {
     expect(screen.queryByText(/Código de referencia/)).toBeNull();
   });
 
+  it("error panel heading names what failed and the copy gives the next step", () => {
+    render(<ErrorPanel onRetry={jest.fn()} />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "No se pudo completar la operación" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Algo salió mal")).toBeNull();
+    expect(screen.getByText(/intentarlo de nuevo/i)).toBeInTheDocument();
+  });
+
+  it("the global error boundary names what failed and offers a retry", () => {
+    const fuente = leer("app/global-error.tsx");
+    expect(fuente).toContain("No se pudo cargar la aplicación");
+    expect(fuente).not.toContain("Algo salió mal");
+    expect(fuente).toMatch(/Intentar de nuevo/);
+  });
+
   it("the error boundaries never read error.message or error.stack", () => {
     for (const f of ["app/error.tsx", "app/(app)/error.tsx", "app/global-error.tsx"]) {
       expect(leer(f)).not.toMatch(/error\.(message|stack)/);

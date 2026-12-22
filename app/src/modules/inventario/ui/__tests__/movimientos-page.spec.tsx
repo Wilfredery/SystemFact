@@ -178,6 +178,22 @@ describe("InventarioMovimientosPage — gating", () => {
     esperarSoloMensajeDeAcceso();
   });
 
+  it("both Volver a Inventario links keep a visible focus ring", async () => {
+    mockPermisos.mockResolvedValueOnce({ ok: true, data: { puedeAjustar: false } });
+    await renderizarMovimientos();
+    const denegado = screen.getByRole("link", { name: "Volver a Inventario" });
+    expect(denegado.className).toContain("focus-visible:ring-3");
+    expect(denegado.className).toContain("focus-visible:ring-link/50");
+    cleanup();
+
+    mockPermisos.mockResolvedValueOnce({ ok: true, data: { puedeAjustar: true } });
+    mockMovimientos.mockResolvedValueOnce({ ok: true, data: DATA });
+    await renderizarMovimientos();
+    const cabecera = screen.getByRole("link", { name: "Volver a Inventario" });
+    expect(cabecera.className).toContain("focus-visible:ring-3");
+    expect(cabecera.className).toContain("focus-visible:ring-link/50");
+  });
+
   it("denies by default when the permission call answers with an error", async () => {
     mockPermisos.mockResolvedValueOnce({
       ok: false,
@@ -235,6 +251,18 @@ describe("InventarioPage — link to the history", () => {
       "/inventario/movimientos",
     );
     expect(screen.getByRole("link", { name: "+ Ajustar" })).toHaveAttribute("href", "/inventario/ajuste");
+  });
+
+  it("the manage links keep a visible focus ring", async () => {
+    mockPermisos.mockResolvedValueOnce({ ok: true, data: { puedeAjustar: true } });
+
+    await renderizarInventario();
+
+    for (const nombre of ["Ver historial de movimientos", "+ Ajustar"]) {
+      const enlace = screen.getByRole("link", { name: nombre });
+      expect(enlace.className).toContain("focus-visible:ring-3");
+      expect(enlace.className).toContain("focus-visible:ring-link/50");
+    }
   });
 
   it("asks the permission only once: the link reuses the same answer as + Ajustar", async () => {

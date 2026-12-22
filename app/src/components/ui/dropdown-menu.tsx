@@ -35,12 +35,12 @@ function DropdownMenuContent({
       <MenuPrimitive.Positioner
         align={align}
         sideOffset={sideOffset}
-        className="z-50 outline-none"
+        className="z-50"
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "min-w-44 rounded-lg bg-surface p-1 text-sm text-ink shadow-md ring-1 ring-line outline-none",
+            "min-w-44 rounded-lg bg-surface p-1 text-sm text-ink shadow-md ring-1 ring-line outline-none focus-visible:ring-3 focus-visible:ring-link/50",
             className
           )}
           {...props}

@@ -72,7 +72,7 @@ export default async function InventarioMovimientosPage({
           </p>
           <Link
             href="/inventario"
-            className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-muted hover:text-ink select-none"}
+            className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-muted hover:text-ink focus-visible:ring-3 focus-visible:ring-link/50 select-none"}
           >
             Volver a Inventario
           </Link>
@@ -112,7 +112,7 @@ export default async function InventarioMovimientosPage({
         </h1>
         <Link
           href="/inventario"
-          className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-muted hover:text-ink select-none"}
+          className={"inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium whitespace-nowrap transition-colors outline-none hover:bg-surface-muted hover:text-ink focus-visible:ring-3 focus-visible:ring-link/50 select-none"}
         >
           Volver a Inventario
         </Link>

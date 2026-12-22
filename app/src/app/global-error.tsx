@@ -21,9 +21,9 @@ export default function GlobalError({
           role="alert"
           className="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center"
         >
-          <h1 className="text-2xl font-bold text-ink">Algo salió mal</h1>
+          <h1 className="text-2xl font-bold text-ink">No se pudo cargar la aplicación</h1>
           <p className="text-sm text-ink-muted">
-            La aplicación no pudo cargarse. Intenta de nuevo; si continúa, avisa al administrador.
+            Intenta de nuevo; si continúa, avisa al administrador.
           </p>
           {error.digest !== undefined && error.digest !== "" ? (
             <p className="text-xs text-ink-muted">

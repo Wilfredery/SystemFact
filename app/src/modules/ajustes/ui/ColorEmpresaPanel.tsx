@@ -405,6 +405,7 @@ export function ColorEmpresaPanel({
                 onChange={(event) => sincronizarHsv({ ...hsv, h: Number(event.target.value) })}
                 style={{
                   background:
+                    // unslop-anything-ignore slop-gradient — functional HSV hue spectrum of the approved color picker (odd/tasks/ajustes-color-picker.md)
                     "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
                 }}
                 className="h-3 w-full cursor-pointer appearance-none rounded-full border border-line [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-ink [&::-moz-range-thumb]:bg-surface [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-ink [&::-webkit-slider-thumb]:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
