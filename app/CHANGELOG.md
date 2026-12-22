@@ -1,3 +1,9 @@
+## [0.87.3](https://github.com/Wilfredery/SystemFact/compare/v0.87.2...v0.87.3) (2026-12-22)
+
+### Bug Fixes
+
+* **ci:** `timeout-minutes` por job y `persist-credentials: false` en cada checkout; `issues: write` de prod-smoke acotado a su job; cachés de Playwright, `.next/cache` y atajo docs-only (job `changes` + allowlist del juez `ci-gate-decision.mjs`, 42 pruebas); job `dependency-review` (action v5.0.1 pineada, `fail-on-severity: high`, solo PR) en el gate; repo en squash-only, borra rama al mergear y exige SHA pinning. Sin cambios de app.
+
 ## [0.87.2](https://github.com/Wilfredery/SystemFact/compare/v0.87.1...v0.87.2) (2026-12-22)
 
 ### Bug Fixes
