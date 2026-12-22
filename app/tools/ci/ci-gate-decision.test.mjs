@@ -43,8 +43,8 @@ describe("decideGate", () => {
     });
   }
 
-  it("los jobs solo-PR son exactamente commits y version-bump", () => {
-    assert.deepEqual([...PR_ONLY_JOBS].sort(), ["commits", "version-bump"]);
+  it("los jobs solo-PR son exactamente commits, version-bump y dependency-review", () => {
+    assert.deepEqual([...PR_ONLY_JOBS].sort(), ["commits", "dependency-review", "version-bump"]);
   });
 
   for (const job of PR_ONLY_JOBS) {
@@ -87,6 +87,7 @@ describe("docs-only PR fast path", () => {
     assert.deepEqual([...DOCS_ONLY_SKIPPABLE_JOBS].sort(), [
       "audit",
       "build",
+      "dependency-review",
       "e2e",
       "integration",
       "quality",

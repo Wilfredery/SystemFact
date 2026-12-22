@@ -29,10 +29,11 @@ export const REQUIRED_JOBS = [
   "e2e",
   "audit",
   "version-bump",
+  "dependency-review",
 ];
 
 /** Jobs que sólo corren en pull_request: `skipped` es válido fuera de un PR. */
-export const PR_ONLY_JOBS = ["commits", "version-bump"];
+export const PR_ONLY_JOBS = ["commits", "version-bump", "dependency-review"];
 
 /**
  * Jobs pesados que un PR docs-only (diff solo docs/markdown) puede saltear.
@@ -45,6 +46,7 @@ export const DOCS_ONLY_SKIPPABLE_JOBS = [
   "build",
   "e2e",
   "audit",
+  "dependency-review",
 ];
 
 /**
