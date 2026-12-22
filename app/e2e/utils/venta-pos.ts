@@ -155,6 +155,10 @@ export async function guardarYConfirmar(
   await confirm.waitFor();
   await confirm.click();
 
+  // venta-cambio D5: the confirm opens the per-draft capture dialog. The
+  // empty submission confirms exactly as before (payload { id } only).
+  await page.getByRole("button", { name: "Confirmar venta" }).click();
+
   const desenlace = await esperarDesenlace(page);
 
   if (desenlace === "banner") {
