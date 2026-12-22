@@ -42,11 +42,53 @@ defaults:
 
 jobs:
   # ----------------------------------------------------------
+  # 0. Alcance del PR: ¿el diff es solo documentación? (PRs docs-only)
+  # ----------------------------------------------------------
+  changes:
+    name: Change scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          docs_only=false
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            files="$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}")"
+            if [ -n "${files}" ]; then
+              docs_only=true
+              while IFS= read -r f; do
+                case "${f}" in
+                  *.md|docs/*|odd/*|README*|LICENSE*) ;;
+                  *) docs_only=false; break ;;
+                esac
+              done <<< "${files}"
+            fi
+          fi
+          echo "docs_only=${docs_only}" >> "${GITHUB_OUTPUT}"
+          echo "docs_only=${docs_only}"
+
+  # ----------------------------------------------------------
   # 1. Estilo, tipos y schema
   # ----------------------------------------------------------
   quality:
     name: Lint / types / schema
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     env:
       # Valores dummy: ningún chequeo de este job toca una base de datos, pero
       # `src/lib/env.ts` (y `prisma validate`) esperan que las variables existan.
@@ -56,6 +98,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -80,8 +124,13 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -89,8 +138,8 @@ jobs:
         run: pnpm test
 
       # La decisión del ci-gate es ESM plano (.mjs): Jest no la cubre (ver ci-gate).
-      - name: Gate decision tests (node --test)
-        run: node --test tools/ci/ci-gate-decision.test.mjs
+      - name: Gate decision + workflow hygiene tests (node --test)
+        run: node --test tools/ci/ci-gate-decision.test.mjs tools/ci/workflow-hygiene.test.mjs
 
   # ----------------------------------------------------------
   # 3. Integración contra Postgres real con RLS
@@ -104,6 +153,9 @@ jobs:
   integration:
     name: Integration tests (Postgres + RLS)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     services:
       postgres:
         image: postgres:17.6
@@ -125,6 +177,8 @@ jobs:
       TEST_DB: systemfact_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -198,6 +252,9 @@ jobs:
   build:
     name: Production build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     env:
       # `next build` no necesita base de datos; sí necesita que las variables
       # validadas por `src/lib/env.ts` existan durante la recolección de páginas.
@@ -207,8 +264,18 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}-
 
       - name: next build
         run: pnpm build
@@ -223,10 +290,12 @@ jobs:
     name: Conventional commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # hace falta la historia completa para diffear contra la base
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -266,6 +335,9 @@ jobs:
   e2e:
     name: E2E smoke (Playwright, local Supabase)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     env:
       E2E_USER: E2E-automation
       # Same names the provisioning script defaults to; spelled out so the job
@@ -281,8 +353,17 @@ jobs:
           # El guard de skips se carga de origin/${BASE_REF}; el checkout del PR
           # trae sólo el merge commit por defecto.
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
+
+      - name: Cache Next.js build cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}-
 
       - name: Ensure psql client
         # The fixture and the role password are applied with psql; the runner
@@ -311,6 +392,14 @@ jobs:
         env:
           ENV_FILE: app/.env
         run: bash .github/ci/provision-local-e2e.sh
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium
@@ -373,8 +462,13 @@ jobs:
   audit:
     name: Dependency audit (prod)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -396,12 +490,14 @@ jobs:
     name: Version bump guard
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # `git diff <base sha> HEAD` necesita el commit base en el object DB;
           # el checkout de un PR trae sólo el merge commit por defecto.
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -429,11 +525,31 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: node "${RUNNER_TEMP}/guard/check-version-bump.mjs" "origin/${BASE_REF}"
 
+  # ----------------------------------------------------------
+  # 9. Supply chain: dependency review en PRs (deps nuevas vulnerables)
+  # ----------------------------------------------------------
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true'
+    needs: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Review dependencies introduced by this PR
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   ci-gate:
     name: CI gate
     if: always()
-    needs: [quality, unit, integration, build, commits, e2e, audit, version-bump]
+    needs: [changes, quality, unit, integration, build, commits, e2e, audit, version-bump, dependency-review]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Agregador: no instala nada ni hereda el cwd app/.
     defaults:
       run:
@@ -462,6 +578,7 @@ jobs:
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
         run: |
           JUDGE="app/tools/ci/ci-gate-decision.mjs"
           if [ "${EVENT_NAME}" = "pull_request" ]; then

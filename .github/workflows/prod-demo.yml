@@ -59,6 +59,7 @@ jobs:
     # del environment (S3, odd/tasks/ci-gate-hardening.md).
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # El environment acota los secrets de la identidad demo (sólo este job lee
     # DEMO_USER / DEMO_PASSWORD) y deja un registro por corrida en Deployments.
     # Sin `url` y sin reglas de protección, igual que prod-smoke: la confirmación
@@ -82,8 +83,18 @@ jobs:
           fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('app/pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
 
       - name: Install Playwright browsers
         run: pnpm exec playwright install --with-deps chromium

@@ -14,7 +14,8 @@ not shipping" is a rule, why the agent deploys and runs the smoke after every de
 counts reported. Amended **2026-12-22**: once the merge's CI is green, the agent deploys
 and smokes automatically — no deploy-approval request; `check:legal-entity` stays a hard
 stop when red, and schema-carrying deploys still wait for the owner's privileged migration
-launcher.
+launcher. Auto-deploy follows the merge author rule: only PRs authored by `Wilfredery`;
+any other author's merged change needs the owner's explicit approval before deploy.
 
 ### UTF-8 BOM rule (rule: never write machine-consumed config with PowerShell 5.1 `Set-Content -Encoding UTF8`)
 PowerShell 5.1 prepends a BOM (`EF BB BF`) that breaks Node JSON parsers in CI. Root cause
@@ -97,7 +98,12 @@ Earlier on 2026-12-22 the owner approved merges per PR in conversation. Later th
 the owner amended the rule: a green CI (including `CI gate`) is the merge authorization —
 the agent merges without asking again. `master` still advances only through a reviewed,
 green PR, and production deploys still need the owner's explicit deploy approval (amended
-the same day: deploys now run automatically once CI is green — see "Production deploy gate").
+ the same day: deploys now run automatically once CI is green — see "Production deploy
+gate").
+
+**Security condition added later on 2026-12-22:** auto-merge and the auto-deploy that
+follows apply ONLY to PRs authored by the owner account `Wilfredery`; a PR from any
+other author needs the owner's explicit approval before merge and before deploy.
 
 ### Token discipline (rule: new session at ~50% context, background waits, short outputs)
 On 2026-12-22 a routine session (three small docs/chore PRs) spent about $2.51 on 114
