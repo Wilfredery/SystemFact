@@ -1,3 +1,9 @@
+## [0.87.2](https://github.com/Wilfredery/SystemFact/compare/v0.87.1...v0.87.2) (2026-12-22)
+
+### Bug Fixes
+
+* **ui:** visible focus ring on the inventory links and the shared dialog/menu popups; the non-focusable menu positioner no longer strips an outline; the error panels say what failed and the next step instead of "Algo salió mal". The functional HSV hue slider keeps its gradient (owner-approved color picker) with an explicit inline ignore.
+
 ## [0.87.1](https://github.com/Wilfredery/SystemFact/compare/v0.87.0...v0.87.1) (2026-12-22)
 
 ### Bug Fixes
