@@ -81,6 +81,13 @@ Since 2026-12-22 the owner approves merges per PR in conversation. Once that app
 given, the agent merges as soon as the required checks are green and does not ask again.
 Without it, the agent waits: `master` still advances only through a reviewed, green PR.
 
+### Token discipline (rule: new session at ~50% context, background waits, short outputs)
+On 2026-12-22 a routine session (three small docs/chore PRs) spent about $2.51 on 114
+calls: 8.66M cached context tokens (91%), 99k new input and 20k output. Every call re-read
+the whole conversation, which grew from 34k to 96k tokens. The owner saw 18% of the weekly
+allowance used with five days left. The three rules cut what multiplies the price: the
+number of calls and the context each one re-reads.
+
 ### Deferred by the owner (rule: do not reopen these until the owner does)
 - **Paddle webhook route** (`app/src/app/api/webhooks/paddle/route.ts`): reported on 2026-12-22
   as calling `prisma.$transaction` directly instead of `withTenantTransaction`. The owner
