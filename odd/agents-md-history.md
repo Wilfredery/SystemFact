@@ -76,6 +76,17 @@ are the minimum pair for this project.
 Compound bash chains with `&&` + swallowed errors dropped a file from a PR
 (**v0.61.0** shipped a fix production lacked) and landed commits on the wrong branch.
 
+### Merge approval (rule: the agent asks once per PR and merges when CI is green)
+Since 2026-12-22 the owner approves merges per PR in conversation. Once that approval is
+given, the agent merges as soon as the required checks are green and does not ask again.
+Without it, the agent waits: `master` still advances only through a reviewed, green PR.
+
+### Deferred by the owner (rule: do not reopen these until the owner does)
+- **Paddle webhook route** (`app/src/app/api/webhooks/paddle/route.ts`): reported on 2026-12-22
+  as calling `prisma.$transaction` directly instead of `withTenantTransaction`. The owner
+  deferred it on 2026-12-22 to the long term, after the project is released for sales. Do not
+  schedule, fix or re-audit it unprompted; it stays on the pending list as deferred.
+
 ## Reference notes
 
 - **Prisma / pg deprecation warning:** production logs `DeprecationWarning: Calling
