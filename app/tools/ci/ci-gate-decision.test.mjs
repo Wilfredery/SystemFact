@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
-import { PR_ONLY_JOBS, REQUIRED_JOBS, decideGate } from "./ci-gate-decision.mjs";
+import { DOCS_ONLY_SKIPPABLE_JOBS, PR_ONLY_JOBS, REQUIRED_JOBS, decideGate } from "./ci-gate-decision.mjs";
 
 function needs(overrides = {}) {
   const base = Object.fromEntries(REQUIRED_JOBS.map((job) => [job, { result: "success" }]));
@@ -82,6 +82,47 @@ describe("decideGate", () => {
   });
 });
 
+describe("docs-only PR fast path", () => {
+  it("allows skipped only for the docs-only skippable heavy jobs", () => {
+    assert.deepEqual([...DOCS_ONLY_SKIPPABLE_JOBS].sort(), [
+      "audit",
+      "build",
+      "e2e",
+      "integration",
+      "quality",
+      "unit",
+    ]);
+  });
+
+  for (const job of DOCS_ONLY_SKIPPABLE_JOBS) {
+    it(`docs-only pull_request: ${job} skipped is ok`, () => {
+      assert.equal(decideGate(needs({ [job]: "skipped" }), "pull_request", true).ok, true);
+    });
+  }
+
+  it("docs-only does not excuse commits, version-bump or changes skipped", () => {
+    for (const job of ["commits", "version-bump", "changes"]) {
+      const decision = decideGate(needs({ changes: "skipped", [job]: "skipped" }), "pull_request", true);
+      assert.equal(decision.ok, false, job);
+      assert.match(decision.problems.join("\n"), new RegExp(job));
+    }
+  });
+
+  it("a skipped heavy job is not excused without docs-only (PR or push)", () => {
+    assert.equal(decideGate(needs({ e2e: "skipped" }), "pull_request", false).ok, false);
+    assert.equal(decideGate(needs({ e2e: "skipped" }), "push", true).ok, false);
+    assert.equal(decideGate(needs({ e2e: "skipped" }), "workflow_dispatch", true).ok, false);
+  });
+
+  it("docs-only still fails when a heavy job actually fails", () => {
+    assert.equal(decideGate(needs({ integration: "failure" }), "pull_request", true).ok, false);
+  });
+
+  it("docs-only requires the changes job itself to succeed", () => {
+    assert.equal(decideGate(needs({ changes: "failure" }), "pull_request", true).ok, false);
+  });
+});
+
 describe("CLI", () => {
   const script = join(dirname(fileURLToPath(import.meta.url)), "ci-gate-decision.mjs");
   function run(env) {
@@ -105,5 +146,23 @@ describe("CLI", () => {
   it("sale 1 con NEEDS_JSON inválido o ausente", () => {
     assert.equal(run({ NEEDS_JSON: "{no", EVENT_NAME: "push" }).status, 1);
     assert.equal(run({ EVENT_NAME: "push" }).status, 1);
+  });
+
+  it("sale 0 en un PR docs-only con jobs pesados skipped", () => {
+    const result = run({
+      NEEDS_JSON: JSON.stringify(needs({ e2e: "skipped", build: "skipped", audit: "skipped" })),
+      EVENT_NAME: "pull_request",
+      DOCS_ONLY: "true",
+    });
+    assert.equal(result.status, 0, result.stderr);
+  });
+
+  it("sale 1 con un job pesado skipped cuando DOCS_ONLY no es true", () => {
+    const result = run({
+      NEEDS_JSON: JSON.stringify(needs({ e2e: "skipped" })),
+      EVENT_NAME: "pull_request",
+      DOCS_ONLY: "false",
+    });
+    assert.equal(result.status, 1);
   });
 });
