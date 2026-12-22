@@ -37,6 +37,8 @@ const VISTA_BASE: FacturaParaImpresionVista = {
   facturaId: 77,
   ventaId: 501,
   metodoPago: "EFECTIVO",
+  montoRecibido: null,
+  montoPagado: null,
   tipoNcf: "B02",
   ncf: "B0200000522",
   correlativoInterno: "F-2026-0031",

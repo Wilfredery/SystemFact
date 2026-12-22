@@ -1,3 +1,9 @@
+## [0.87.0](https://github.com/Wilfredery/SystemFact/compare/v0.86.0...v0.87.0) (2026-12-21)
+
+### Features
+
+* **venta/cobros:** CAMBIO en el recibo 80mm — el POS captura el monto recibido en el paso de confirmación (diálogo por borrador, captura NUNCA en el carrito), guardia PRE-CONSUMO tipada `CAMBIO_INVALIDO` (código nuevo del catálogo, censo 32), `Pago.montoRecibido Decimal(12,2)?` en migración propia, cambio DERIVADO con `calcularCambio` (decimal.js, jamás materializado) impreso solo si > 0, lectura fail-closed del Pago CONTADO COBRO. Reversión deliberada de R-V22/R-V15 con lista completa de documentos. Reversión de reembolsos/cobros de crédito intacta. Diseño aprobado por Judgment Day (2 críticos corregidos y verificados). Reversión de contrato de Venta Confirm — el payload puede llevar `montoRecibido` opcional.
+
 ## [0.86.0](https://github.com/Wilfredery/SystemFact/compare/v0.85.0...v0.86.0) (2026-12-21)
 
 ### Features

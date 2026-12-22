@@ -11,7 +11,9 @@
  * non-blocking banner. The screen still renders NO payment control (Fase 6).
  */
 
+import { Decimal } from "decimal.js";
 import { useRouter } from "next/navigation";
+import { formatearMonto } from "@/shared/ui/format";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +36,12 @@ import {
   obtenerVentaAction,
   listarVentasAction,
 } from "../http/actions";
-import { EDICION_DESCUENTO_NO_DISPONIBLE, messageFor, type StockWarning } from "../domain/errors";
+import {
+  CAMBIO_INVALIDO,
+  EDICION_DESCUENTO_NO_DISPONIBLE,
+  messageFor,
+  type StockWarning,
+} from "../domain/errors";
 import {
   DESCUENTO_CERO,
   DESCUENTO_TIPO,
@@ -120,6 +127,17 @@ export function PosScreen({
     total: string;
     ncf: string | null;
   } | null>(null);
+  // venta-cambio-monto-recibido D5 (JD-approved): the tendered capture lives at
+  // the CONFIRM step, scoped to the draft being confirmed. The composer panel
+  // above stays display-only (R-V22 as amended). Dialog-local state resets with
+  // every open/close, so no amount can leak across drafts.
+  const [confirmacion, setConfirmacion] = useState<{
+    id: number;
+    total: string;
+    esContado: boolean;
+  } | null>(null);
+  const [montoRecibidoInput, setMontoRecibidoInput] = useState("");
+  const [errorMonto, setErrorMonto] = useState<string | null>(null);
   const [motivo, setMotivo] = useState("");
   // Concurrency: the void is fiscal (608) — disable on first click like the
   // draft confirm; the server revalidates anyway (AGENTS.md idempotency rule).
@@ -140,7 +158,11 @@ export function PosScreen({
       // CANCELADA rows: a cancelled sale has no actionable state in the POS.
       setBorradores(
         r.data.items
-          .map((i) => ({ ...i, estado: estadoVentaDesdeDb(i.estado) }))
+          .map((i) => ({
+            ...i,
+            estado: estadoVentaDesdeDb(i.estado),
+            clienteCredito: i.clienteCredito ?? { esConsumidorFinal: true, tipoCliente: "CONTADO" },
+          }))
           .filter(
             (i) =>
               i.estado === ESTADO_VENTA.BORRADOR ||
@@ -313,14 +335,48 @@ export function PosScreen({
     void recargarBorradores();
   }
 
-  async function confirmarBorrador(id: number) {
+  /**
+   * venta-cambio D5: opening the confirm interaction snapshots the row. The
+   * capture input renders for CONTADO drafts only (the credit verdict is
+   * server-decided; the row carries the client's credit shape so the UI can
+   * gate the input without guessing).
+   */
+  function abrirConfirmacion(id: number) {
+    const fila = borradores.find((b) => b.id === id);
+    if (fila === undefined) return;
+    setConfirmacion({
+      id,
+      total: fila.total,
+      esContado: derivarFormaVenta(fila.clienteCredito) === "CONTADO",
+    });
+    setMontoRecibidoInput("");
+    setErrorMonto(null);
+  }
+
+  function cerrarConfirmacion() {
+    setConfirmacion(null);
+    setMontoRecibidoInput("");
+    setErrorMonto(null);
+  }
+
+  async function confirmarBorrador(id: number, montoRecibido?: string) {
     // Single-flight guard: the button is also disabled, but a double event in
     // the same render cycle must never fire a second consume (R-V15).
     if (confirmandoId !== null) return;
     setConfirmandoId(id);
     setMensaje(null);
     setAvisoNcf(null);
-    const r = await confirmarVentaAction({ id });
+    const r = await confirmarVentaAction(
+      montoRecibido === undefined ? { id } : { id, montoRecibido },
+    );
+    if (!r.ok && r.error.code === CAMBIO_INVALIDO && confirmacion !== null) {
+      // The server is the authority: a typed CAMBIO_INVALIDO stays IN the
+      // dialog so the operator fixes the amount or confirms without it.
+      // Nothing fiscal was consumed (pre-consume guard).
+      setErrorMonto(r.error.message);
+      setConfirmandoId(null);
+      return;
+    }
     if (r.ok) {
       setMensaje({
         kind: "ok",
@@ -350,6 +406,7 @@ export function PosScreen({
         setVeredicto(null);
       }
       void recargarBorradores();
+      cerrarConfirmacion();
     } else {
       // R-V20 (D6): the credit-gate surface check runs FIRST — a cataloged
       // credit rejection renders its dedicated Card+Badge surface; nothing
@@ -360,6 +417,7 @@ export function PosScreen({
         text: r.error.message,
         superficie: superficieRechazoCredito(r.error.code),
       });
+      cerrarConfirmacion();
     }
     setConfirmandoId(null);
   }
@@ -553,7 +611,7 @@ export function PosScreen({
         puedeDevolver={puedeDevolver}
         onLoad={(id) => void cargarBorrador(id)}
         onCancel={(id) => void cancelarBorrador(id)}
-        onConfirm={(id) => void confirmarBorrador(id)}
+        onConfirm={abrirConfirmacion}
         onAnular={abrirAnulacion}
       />
 
@@ -599,6 +657,91 @@ export function PosScreen({
               }}
             >
               Anular venta
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* venta-cambio D5: the tendered capture lives IN the confirm step,
+          scoped to the draft being confirmed. The input renders for CONTADO
+          drafts only — a CREDITO draft shows no input (the server would
+          reject the amount anyway, but the UI never sends it blind). */}
+      <Dialog
+        open={confirmacion !== null}
+        onOpenChange={(open) => {
+          if (!open) cerrarConfirmacion();
+        }}
+      >
+        <DialogContent aria-label="Confirmar venta">
+          <DialogHeader>
+            <DialogTitle>Confirmar venta #{confirmacion?.id ?? ""}</DialogTitle>
+            <DialogDescription>
+              Total a pagar: {" "}
+              <span className="tabular-nums font-semibold">
+                {confirmacion === null ? "" : formatearMonto(confirmacion.total)}
+              </span>
+              {confirmacion?.esContado
+                ? ". Si el cliente pagó en efectivo, anota cuánto recibiste para calcular el cambio."
+                : ". Esta venta es a crédito: no se registra efectivo recibido."}
+            </DialogDescription>
+          </DialogHeader>
+          {confirmacion?.esContado ? (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="confirmar-monto-recibido">Monto recibido (opcional)</Label>
+              <Input
+                id="confirmar-monto-recibido"
+                aria-label="Monto recibido"
+                inputMode="decimal"
+                value={montoRecibidoInput}
+                onChange={(e) => {
+                  setMontoRecibidoInput(e.target.value);
+                  setErrorMonto(null);
+                }}
+              />
+              {errorMonto !== null && (
+                <p role="alert" className="text-xs text-danger">
+                  {errorMonto}
+                </p>
+              )}
+            </div>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={cerrarConfirmacion}>
+              Volver
+            </Button>
+            <Button
+              type="button"
+              size="pos"
+              disabled={confirmandoId !== null}
+              onClick={() => {
+                if (confirmacion === null) return;
+                const entrada = montoRecibidoInput.trim();
+                // Client-side pre-check (D3): only a parseable POSITIVE amount
+                // covering the total is sent; anything else either omits the
+                // field (empty → confirm exactly as today) or shows the inline
+                // error without any call. The server re-validates.
+                if (entrada === "") {
+                  void confirmarBorrador(confirmacion.id);
+                  return;
+                }
+                if (!/^\d{1,9}(\.\d{1,2})?$/.test(entrada)) {
+                  setErrorMonto("Monto inválido: usa solo dígitos y punto decimal.");
+                  return;
+                }
+                if (new Decimal(entrada).lessThanOrEqualTo(0)) {
+                  setErrorMonto("El monto recibido debe ser mayor que cero.");
+                  return;
+                }
+                if (new Decimal(entrada).lessThan(new Decimal(confirmacion.total))) {
+                  setErrorMonto(
+                    `El monto recibido no cubre el total (${formatearMonto(confirmacion.total)}). Corrígelo o confirma sin anotarlo.`,
+                  );
+                  return;
+                }
+                void confirmarBorrador(confirmacion.id, entrada);
+              }}
+            >
+              Confirmar venta
             </Button>
           </DialogFooter>
         </DialogContent>

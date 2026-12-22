@@ -6,6 +6,7 @@
 import {
   asignarMarcadoresTasa,
   construirRecibo80Layout,
+  calcularCambio,
   envolverTexto,
   type Recibo80Entrada,
   type Recibo80Fila,
@@ -43,10 +44,53 @@ function entrada(over: Partial<Recibo80Entrada> = {}): Recibo80Entrada {
     itbis: "21.32",
     total: "176.32",
     metodoPago: "Efectivo",
+    montoRecibido: null,
+    montoPagado: null,
     qrUrl: "https://systemfact.vercel.app/facturas/abc",
     ...over,
   };
 }
+
+describe("calcularCambio (venta-cambio-monto-recibido D6)", () => {
+  it("resta con Decimal: 200.00 - 118.00 = 82.00", () => {
+    expect(calcularCambio("200.00", "118.00").toFixed(2)).toBe("82.00");
+  });
+
+  it("cero y negativo se detectan para omitir la fila", () => {
+    expect(calcularCambio("118.00", "118.00").greaterThan(0)).toBe(false);
+    expect(calcularCambio("100.00", "118.00").greaterThan(0)).toBe(false);
+  });
+
+  it("no usa flotantes: 0.1 + 0.2 estilo centavos exactos", () => {
+    expect(calcularCambio("10.10", "10.00").toFixed(2)).toBe("0.10");
+  });
+});
+
+describe("fila CAMBIO (venta-cambio-monto-recibido D6)", () => {
+  it("emite la fila tras la fila de pago cuando ambos montos existen y el cambio > 0", () => {
+    const f = filas(entrada({ montoRecibido: "200.00", montoPagado: "176.32" }));
+    const idxPago = f.findIndex((x) => x.kind === "dosColumnas" && x.izquierda === "Efectivo");
+    const idxCambio = f.findIndex((x) => x.kind === "dosColumnas" && x.izquierda === "CAMBIO");
+    expect(idxCambio).toBeGreaterThan(idxPago);
+    const cambio = f[idxCambio];
+    if (cambio?.kind !== "dosColumnas") return fail("no es dosColumnas");
+    expect(cambio.derecha).toBe("23.68");
+    expect(cambio.fuerte).toBe(true);
+  });
+
+  it("sin fila cuando el cambio es cero, negativo o faltan montos", () => {
+    for (const over of [
+      { montoRecibido: "176.32", montoPagado: "176.32" },
+      { montoRecibido: "100.00", montoPagado: "176.32" },
+      { montoRecibido: null, montoPagado: null },
+      { montoRecibido: "200.00", montoPagado: null },
+      { montoRecibido: null, montoPagado: "176.32" },
+    ]) {
+      const f = filas(entrada(over));
+      expect(f.some((x) => x.kind === "dosColumnas" && x.izquierda === "CAMBIO")).toBe(false);
+    }
+  });
+});
 
 function filas(e: Recibo80Entrada): readonly Recibo80Fila[] {
   const r = construirRecibo80Layout(e);

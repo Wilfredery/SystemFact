@@ -16,6 +16,7 @@
  */
 export type EstadoDocumento = "VIGENTE" | "CANCELADA" | "ANULADA";
 
+import { Decimal } from "decimal.js";
 import { DENOMINACION_POR_TIPO } from "./ncf-denominacion";
 import {
   messageFor,
@@ -62,7 +63,24 @@ export interface Recibo80Entrada {
   readonly itbis: string;
   readonly total: string;
   readonly metodoPago: string | null;
+  /**
+   * venta-cambio-monto-recibido D6: the chosen CONTADO COBRO Pago's tendered
+   * amount and its `monto` (the subtraction base — never `total`, which can
+   * diverge after a partial void/credit note). Both null when the invoice has
+   * no such Pago, or fail-closed when the read finds more than one.
+   */
+  readonly montoRecibido: string | null;
+  readonly montoPagado: string | null;
   readonly qrUrl: string | null;
+}
+
+/**
+ * Pure Decimal subtraction for the CAMBIO line (decimal.js domain precedent;
+ * never floats, never Prisma.Decimal in the domain). Callers decide whether
+ * the result prints: the layout emits the row only when the change > 0.00.
+ */
+export function calcularCambio(montoRecibido: string, montoPagado: string): Decimal {
+  return new Decimal(montoRecibido).minus(new Decimal(montoPagado));
 }
 
 export type Recibo80Fila =
@@ -211,6 +229,14 @@ export function construirRecibo80Layout(
   f.push({ kind: "dosColumnas", izquierda: "TOTAL A PAGAR", derecha: e.total, fuerte: true });
   if (e.metodoPago !== null) {
     f.push({ kind: "dosColumnas", izquierda: e.metodoPago, derecha: e.total });
+  }
+  if (e.montoRecibido !== null && e.montoPagado !== null) {
+    const cambio = calcularCambio(e.montoRecibido, e.montoPagado);
+    // Only a POSITIVE change prints: zero adds noise and a negative figure
+    // would mean an inconsistent record (never print wrong money).
+    if (cambio.greaterThan(0)) {
+      f.push({ kind: "dosColumnas", izquierda: "CAMBIO", derecha: cambio.toFixed(2), fuerte: true });
+    }
   }
   if (e.descuento !== "0.00") {
     f.push({ kind: "dosColumnas", izquierda: "Descuento", derecha: e.descuento });

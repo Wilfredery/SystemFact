@@ -257,6 +257,7 @@ describe("PosScreen (R-V14)", () => {
             total: "96.00",
             descuento: "4.00",
             clienteNombre: CONSUMIDOR_FINAL_LABEL,
+            clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
             usuarioNombre: "Ana",
             ncf: null,
             facturaId: null,
@@ -287,6 +288,7 @@ describe("PosScreen (R-V14)", () => {
             total: "20.00",
             descuento: "0.00",
             clienteNombre: "Consumidor Final",
+            clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
             usuarioNombre: "Ana",
             ncf: null,
             facturaId: null,
@@ -432,6 +434,7 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
             total: "118.00",
             descuento: "0.00",
             clienteNombre: "Comercios Clara, SRL",
+            clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
             usuarioNombre: "Ana",
             ncf: null,
             facturaId: null,
@@ -460,6 +463,9 @@ describe("PosScreen credit-mode derivation (R-V19)", () => {
       },
     });
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    // venta-cambio D5: the CREDITO draft's dialog shows no capture input; the
+    // empty submission confirms without the field, exactly as before.
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
 
     const strip = await screen.findByText(/Vencimiento:/);
     expect(strip.textContent).toContain("2026-03-16");
@@ -558,7 +564,9 @@ describe("PosScreen vuelto panel (R-V22)", () => {
     fireEvent.change(recibido, { target: { value: "100.00" } });
     expect(screen.getByText(/Vuelto/)).toBeInTheDocument();
     expect(screen.getByText("Solo referencia")).toBeInTheDocument();
-    expect(screen.getByText("La venta registra el total completo de la factura. No es un pago.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Referencia en el carrito; la venta registra el total completo. El efectivo recibido se anota al confirmar (venta-cambio D5)."),
+    ).toBeInTheDocument();
   });
 
   it("renders Falta with the shortfall reference copy when received < total", async () => {
@@ -583,6 +591,9 @@ describe("PosScreen vuelto panel (R-V22)", () => {
   });
 
   it("sends NO dineroRecibido/vuelto field in the guardar payload", async () => {
+    // venta-cambio D5 (JD-approved): the composer panel stays display-only —
+    // the tendered capture lives in the CONFIRM dialog, so the draft-save
+    // payload must never carry it (R-V22 as amended: reversal is confirm-only).
     await renderPos(false);
     await buscarYAgregar();
     fireEvent.change(screen.getByLabelText("Monto recibido"), { target: { value: "100.00" } });
@@ -590,6 +601,7 @@ describe("PosScreen vuelto panel (R-V22)", () => {
     await waitFor(() => expect(mockCrear).toHaveBeenCalledTimes(1));
     const payload = JSON.stringify(mockCrear.mock.calls[0][0]);
     expect(payload).not.toContain("dineroRecibido");
+    expect(payload).not.toContain("montoRecibido");
     expect(payload).not.toContain("vuelto");
     expect(payload).not.toContain("Vuelto");
   });
@@ -647,6 +659,7 @@ describe("PosScreen Totales money slot", () => {
               total: "118.00",
               descuento: "0.00",
               clienteNombre: "Consumidor Final",
+              clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
               usuarioNombre: "Ana",
               ncf: null,
               facturaId: null,
@@ -679,6 +692,7 @@ describe("PosScreen Totales money slot", () => {
               total: "118.00",
               descuento: "0.00",
               clienteNombre: "Consumidor Final",
+              clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
               usuarioNombre: "Ana",
               ncf: "B0200000101",
               facturaId: 101,
@@ -708,6 +722,7 @@ describe("PosScreen Totales money slot", () => {
       total: string;
       descuento: string;
       clienteNombre: string;
+      clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
       usuarioNombre: string;
       ncf: string | null;
       facturaId: number | null;
@@ -724,6 +739,7 @@ describe("PosScreen Totales money slot", () => {
       total: "118.00",
       descuento: "0.00",
       clienteNombre: "Consumidor Final",
+      clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
       usuarioNombre: "Ana",
       ncf: null,
       facturaId: null,
@@ -870,6 +886,7 @@ describe("PosScreen Totales money slot", () => {
               total: "118.00",
               descuento: "0.00",
               clienteNombre: "Consumidor Final",
+              clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
               usuarioNombre: "Ana",
               ncf: "B0200000101",
               facturaId: 101,

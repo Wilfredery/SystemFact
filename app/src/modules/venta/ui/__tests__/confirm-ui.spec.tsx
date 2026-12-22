@@ -66,6 +66,7 @@ type ListItem = {
   total: string;
   descuento: string;
   clienteNombre: string;
+  clienteCredito: { esConsumidorFinal: boolean; tipoCliente: string };
   usuarioNombre: string;
   ncf: string | null;
   facturaId: number | null;
@@ -82,6 +83,7 @@ const BORRADOR_3: ListItem = {
   total: "118.00",
   descuento: "0.00",
   clienteNombre: "Consumidor Final",
+  clienteCredito: { esConsumidorFinal: true, tipoCliente: "CONTADO" },
   usuarioNombre: "Ana",
   ncf: null,
   facturaId: null,
@@ -142,18 +144,23 @@ describe("POS confirm control (R-V14 5c slice)", () => {
   it("renders a single-shot confirm control for a BORRADOR draft and calls the action once", async () => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();
+    // venta-cambio D5: confirm opens the per-draft capture dialog first; the
+    // empty input confirms exactly as before (payload { id } only).
     const confirm = await screen.findByRole("button", { name: "Confirmar borrador 3" });
+    fireEvent.click(confirm);
 
-    // Controllable pending promise: the button must disable on FIRST click.
+    // Controllable pending promise: the dialog's submit must disable on FIRST
+    // click (single-flight guard, R-V15).
     let resolver: ((v: ReturnType<typeof exitoConfirmar>) => void) | null = null;
     mockConfirmar.mockImplementation(
       () => new Promise((resolve) => { resolver = resolve; }),
     );
 
-    fireEvent.click(confirm);
-    expect(confirm).toBeDisabled();
+    const enviar = await screen.findByRole("button", { name: "Confirmar venta" });
+    fireEvent.click(enviar);
+    expect(enviar).toBeDisabled();
     // Second click while in-flight must NOT fire a second consume (single-shot).
-    fireEvent.click(confirm);
+    fireEvent.click(enviar);
     expect(mockConfirmar).toHaveBeenCalledTimes(1);
     expect(mockConfirmar).toHaveBeenCalledWith({ id: 3 });
 
@@ -170,6 +177,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([BORRADOR_3]);
       await expandirBorradores();
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/venta/factura/77"));
   });
 
@@ -186,6 +194,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     // S2: the due date is SERVER-computed and printed as a plain string.
     const strip = await screen.findByText(/Vencimiento:/);
     expect(strip.textContent).toContain("2026-03-16");
@@ -197,6 +206,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     await renderPos([BORRADOR_3]);
     await expandirBorradores();
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     expect(await screen.findByText(/NCF_UMBRAL_90/)).toBeInTheDocument();
     expect(mockPush).not.toHaveBeenCalled();
   });
@@ -210,6 +220,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     });
 
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     const status = await screen.findByRole("status");
     expect(status.textContent).toContain("[NCF_AGOTADA]");
     expect(status.textContent).toContain("agotado");
@@ -227,6 +238,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
     mockConfirmar.mockResolvedValue(exitoConfirmar("NCF_UMBRAL_90"));
 
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
 
     const banner = await screen.findByRole("alert", { name: /rango NCF/i });
     expect(banner.textContent).toContain("90%");
@@ -330,6 +342,7 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       error: { code: code as string, message: `server message for ${code}` },
     } as never);
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     const status = await screen.findByRole("status");
     expect(within(status).queryByText(`[${code as string}]`)).toBeNull(); // never raw-code-only copy
     expect(within(status).getByText(titulo)).toBeInTheDocument();
@@ -347,7 +360,105 @@ describe("POS confirm control (R-V14 5c slice)", () => {
       error: { code: "NCF_AGOTADA", message: "El rango de secuencias NCF está agotado" },
     } as never);
     fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
     const status = await screen.findByRole("status");
     expect(within(status).getByText("[NCF_AGOTADA]")).toBeInTheDocument();
+  });
+});
+
+// venta-cambio-monto-recibido D5 (JD-approved): the tendered capture lives in
+// the per-draft confirm dialog — scoped, validated, and never leaked across
+// drafts or into the draft-save payload.
+describe("POS confirm capture dialog (venta-cambio D5)", () => {
+  beforeEach(() => {
+    mockConfirmar.mockReset();
+    mockCancelar.mockReset();
+  });
+
+  afterEach(cleanup);
+
+  it("sends montoRecibido only when a valid amount was typed in THIS dialog", async () => {
+    mockConfirmar.mockResolvedValue(exitoConfirmar());
+    await renderPos([BORRADOR_3]);
+    await expandirBorradores();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    const input = await within(await screen.findByRole("dialog")).findByLabelText("Monto recibido");
+    fireEvent.change(input, { target: { value: "200.00" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    await waitFor(() => expect(mockConfirmar).toHaveBeenCalledTimes(1));
+    expect(mockConfirmar).toHaveBeenCalledWith({ id: 3, montoRecibido: "200.00" });
+  });
+
+  it("omits the field when the dialog input is left empty (confirm as today)", async () => {
+    mockConfirmar.mockResolvedValue(exitoConfirmar());
+    await renderPos([BORRADOR_3]);
+    await expandirBorradores();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    await waitFor(() => expect(mockConfirmar).toHaveBeenCalledTimes(1));
+    expect(mockConfirmar).toHaveBeenCalledWith({ id: 3 });
+  });
+
+  it("below-total and unparseable inputs show the inline error and make NO call", async () => {
+    mockConfirmar.mockResolvedValue(exitoConfirmar());
+    await renderPos([BORRADOR_3]);
+    await expandirBorradores();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    const input = await within(await screen.findByRole("dialog")).findByLabelText("Monto recibido");
+
+    fireEvent.change(input, { target: { value: "50.00" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no cubre el total/i,
+    );
+
+    fireEvent.change(input, { target: { value: "abc" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Monto inválido/i);
+
+    fireEvent.change(input, { target: { value: "0" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/mayor que cero/i);
+
+    expect(mockConfirmar).not.toHaveBeenCalled();
+  });
+
+  it("shows no capture input for a CREDITO draft (never sends it blindly)", async () => {
+    mockConfirmar.mockResolvedValue(exitoConfirmar());
+    const credito: ListItem = {
+      ...BORRADOR_3,
+      id: 5,
+      clienteCredito: { esConsumidorFinal: false, tipoCliente: "CREDITO" },
+    };
+    await renderPos([credito]);
+    await expandirBorradores();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 5" }));
+    expect(await screen.findByRole("button", { name: "Confirmar venta" })).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog")).queryByLabelText("Monto recibido")).not.toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    await waitFor(() => expect(mockConfirmar).toHaveBeenCalledTimes(1));
+    expect(mockConfirmar).toHaveBeenCalledWith({ id: 5 });
+  });
+
+  it("never leaks a typed amount into the NEXT draft's confirm (cross-draft, JD-A-001)", async () => {
+    mockConfirmar.mockResolvedValue(exitoConfirmar());
+    const borradorB: ListItem = { ...BORRADOR_3, id: 9, total: "96.00" };
+    await renderPos([BORRADOR_3, borradorB]);
+    await expandirBorradores();
+
+    // Type an amount in draft 3's dialog, then cancel it.
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 3" }));
+    fireEvent.change(await within(await screen.findByRole("dialog")).findByLabelText("Monto recibido"), {
+      target: { value: "200.00" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Volver" }));
+
+    // Confirm draft 9: the dialog opens EMPTY — no residual amount is sent.
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar borrador 9" }));
+    const inputB = await within(await screen.findByRole("dialog")).findByLabelText("Monto recibido");
+    expect((inputB as HTMLInputElement).value).toBe("");
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmar venta" }));
+    await waitFor(() => expect(mockConfirmar).toHaveBeenCalledTimes(1));
+    expect(mockConfirmar).toHaveBeenCalledWith({ id: 9 });
   });
 });

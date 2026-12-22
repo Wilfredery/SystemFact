@@ -321,4 +321,58 @@ describe("consultarFacturaParaImpresion (real DB, RLS on, S3/S4/S5)", () => {
 
   // (d) two DISTINCT methods → null is NOT constructible here: MetodoPago has a
   // single value (EFECTIVO) in schema.prisma, and this feature forbids schema changes.
+
+  // venta-cambio-monto-recibido D6: the print read picks THE single CONTADO
+  // COBRO Pago with a persisted tendered amount; more than one → fail-closed nulls.
+  it("montoRecibido/montoPagado come from the single COBRO Pago with a tendered amount; multiple non-null rows fail closed (D6)", async () => {
+    const db = getHarnessDb();
+    const catA = (await db.categoria.findFirst({ where: { empresaId: ctx.empresaId } }))!.id;
+    const prod = await crearProductoVenta({ empresaId: ctx.empresaId, categoriaId: catA, codigo: "FPC", precioVenta: "100.00", tasa: 18 });
+    await fijarStock(ctx.sucursalId, prod.id, "5.000");
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 531 });
+    const { facturaId } = await venderYConfirmar(prod.id, "1");
+
+    // The confirm-created COBRO Pago gains a tendered amount (as T2 persists it).
+    const pagoConfirm = await db.pago.findFirstOrThrow({ where: { facturaId } });
+    const total = pagoConfirm.monto.toString();
+    const conMonto = await db.pago.updateMany({
+      where: { facturaId },
+      data: { montoRecibido: "200.00" },
+    });
+    expect(conMonto.count).toBe(1);
+
+    const leido = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, false),
+    );
+    expect(leido.ok).toBe(true);
+    if (!leido.ok) return;
+    expect(leido.data.montoRecibido).toBe("200.00");
+    // The read formats money with the 2-decimal convention (d2); the raw
+    // Decimal's toString() strips trailing zeros.
+    expect(leido.data.montoPagado).toBe(pagoConfirm.monto.toFixed(2));
+
+    // Fail-closed: a SECOND COBRO EFECTIVO Pago with a non-null amount → both null.
+    await db.pago.create({
+      data: {
+        facturaId,
+        empresaId: ctx.empresaId,
+        sucursalId: ctx.sucursalId,
+        usuarioId: ctx.usuarioId,
+        metodoPago: "EFECTIVO",
+        monto: total,
+        montoRecibido: "250.00",
+        tipo: "COBRO",
+        estado: "APLICADO",
+        fecha: pagoConfirm.fecha,
+        correlativoRecibo: pagoConfirm.correlativoRecibo + 9_000_000,
+      },
+    });
+    const cerrado = await withTenantTransaction(ctx, (tx) =>
+      consultarFacturaParaImpresion(tx, ctx, { facturaId }, false),
+    );
+    expect(cerrado.ok).toBe(true);
+    if (!cerrado.ok) return;
+    expect(cerrado.data.montoRecibido).toBeNull();
+    expect(cerrado.data.montoPagado).toBeNull();
+  });
 });

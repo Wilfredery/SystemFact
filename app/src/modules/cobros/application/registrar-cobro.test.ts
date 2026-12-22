@@ -167,6 +167,33 @@ describe("registrarCobro — optional Referencia (S14)", () => {
   });
 });
 
+describe("registrarCobro — optional montoRecibido (CAMBIO)", () => {
+  it("carries the tendered amount onto the PAGO row", async () => {
+    await registrarCobro(tx, ctx, { facturaId: 12, monto: "400.00", montoRecibido: "500" });
+    expect(mockPago).toHaveBeenCalledWith(
+      tx,
+      ctx,
+      expect.objectContaining({ monto: "400.00", montoRecibido: "500.00" }),
+    );
+  });
+
+  it("omits the key entirely when absent (the column stays NULL)", async () => {
+    await registrarCobro(tx, ctx, { facturaId: 12, monto: "400.00" });
+    const entrada = mockPago.mock.calls[0]?.[2] as object;
+    expect(entrada).not.toHaveProperty("montoRecibido");
+  });
+
+  it.each(["0", "399.99", "abc"])(
+    "fails loud on an invalid tendered amount %s and writes nothing",
+    async (montoRecibido) => {
+      await expect(
+        registrarCobro(tx, ctx, { facturaId: 12, monto: "400.00", montoRecibido }),
+      ).rejects.toThrow();
+      nadaEscrito();
+    },
+  );
+});
+
 describe("registrarCobro — preserved behaviour", () => {
   it("still rejects an over-payment against the in-transaction balance", async () => {
     mockSaldo.mockResolvedValue({ total: "1000.00", saldoPendiente: "1000.00", cobradoNeto: "0.00" });

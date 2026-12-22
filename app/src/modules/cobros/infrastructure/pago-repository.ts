@@ -31,6 +31,8 @@ export interface CrearPagoInput {
   readonly autorizadoPor: number | null;
   /** S14 free-text reference (≤ 80) or `null`; never an empty string. */
   readonly referencia: string | null;
+  /** CAMBIO: cash tendered (`Decimal(12,2)` string) — CONTADO confirm only; omitted = NULL. */
+  readonly montoRecibido?: string;
 }
 
 /** Persists a `PAGO` inside the caller's tenant transaction; returns its id. */
@@ -55,6 +57,9 @@ export async function crearPagoEnTx(
       correlativoRecibo: input.correlativoRecibo,
       idempotencyKey: input.idempotencyKey,
       referencia: input.referencia,
+      ...(input.montoRecibido === undefined
+        ? {}
+        : { montoRecibido: new Prisma.Decimal(input.montoRecibido) }),
     },
     select: { id: true },
   });

@@ -229,6 +229,7 @@ non-blocking.
 
 ## Log
 
+- **L3** (2026-12-21, T4 implemented): confirm-step capture Dialog in PosScreen (per-draft snapshot, R-V24 Dialog pattern, scoped to the row); the drafts read now carries `clienteCredito` (VentaListRow → action DTO → BorradorFila) so the input shows for CONTADO drafts only (CREDITO drafts: no input, payload without the field — the "UI never sends it blind" requirement is met by data, not guesswork). Send/omit rules: empty → field omitted (confirm exactly as before); zero/unparseable/below-total → inline error, NO call; the server's typed `CAMBIO_INVALIDO` renders INSIDE the dialog (nothing fiscal was consumed). Reset: dialog-local state per open + closed on every outcome. R1: openspec f2-venta-pos D3/R-V22 amendment note. R2: Totales copy now truthful about the confirm-step capture. R3: credito.ts doc. R5: GUARDAR payload pinned clean (never carries montoRecibido) + new dialog tests (valid amount carried; empty omitted; inline errors with NO call; CREDITO no input; cross-draft leakage → empty dialog, `{ id }` only). Existing confirm tests adapted to walk the dialog (payload `{ id: 3 }` unchanged when no amount is typed — single-flight disable now on the dialog submit). Tests: venta suite 378/378 (confirm-ui 20/20 incl. 6 new), tsc clean, eslint clean.
 - **L1** (owner, 2026-12-21, verbatim): "Process with the recommendation
   order, but pls always check after that, recheck, audit and evaluate before
   to implements."

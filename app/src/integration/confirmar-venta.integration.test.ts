@@ -533,6 +533,93 @@ describe("confirmarVenta (real DB, RLS on)", () => {
     expect(await db.pago.count({ where: { empresaId: ctx.empresaId, factura: { ventaId: id2 } } })).toBe(0);
   });
 
+  // ---- CAMBIO (venta-cambio-monto-recibido D1/D2/D6) ----
+  // A one-line draft at 100.00 + 18% ITBIS → total 118.00.
+  it("CAMBIO: CONTADO confirm WITH montoRecibido persists it on the single COBRO; monto stays the total", async () => {
+    const prod = await productoConStock("cambio-si", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const id = await crearBorrador(ctx, prod);
+
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id, montoRecibido: "200.00" }, true));
+    expect(r.ok).toBe(true);
+    const db = getHarnessDb();
+    const pagos = await db.pago.findMany({ where: { factura: { ventaId: id } } });
+    expect(pagos).toHaveLength(1);
+    expect(pagos[0].monto.toFixed(2)).toBe("118.00");
+    expect(pagos[0].montoRecibido?.toFixed(2)).toBe("200.00");
+  });
+
+  it("CAMBIO: CONTADO confirm WITHOUT montoRecibido leaves the column NULL (old behavior)", async () => {
+    const prod = await productoConStock("cambio-no", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const id = await crearBorrador(ctx, prod);
+
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id }, true));
+    expect(r.ok).toBe(true);
+    const pagos = await getHarnessDb().pago.findMany({ where: { factura: { ventaId: id } } });
+    expect(pagos).toHaveLength(1);
+    expect(pagos[0].montoRecibido).toBeNull();
+  });
+
+  it("CAMBIO: a below-total amount is rejected CAMBIO_INVALIDO with NO NCF, invoice, stock debit or Pago", async () => {
+    const prod = await productoConStock("cambio-bajo", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const id = await crearBorrador(ctx, prod);
+
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id, montoRecibido: "117.99" }, true));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("CAMBIO_INVALIDO");
+    const db = getHarnessDb();
+    expect((await db.venta.findUnique({ where: { id } }))?.estado).toBe("BORRADOR");
+    expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(521n);
+    expect(await db.factura.count({ where: { ventaId: id } })).toBe(0);
+    expect(await db.movimientoInventario.count({ where: { ventaId: id } })).toBe(0);
+    expect(await db.pago.count({ where: { empresaId: ctx.empresaId } })).toBe(0);
+  });
+
+  it("CAMBIO: a CREDITO sale carrying an amount is rejected CAMBIO_INVALIDO with NO NCF, invoice, stock debit or COBRO", async () => {
+    const prod = await productoConStock("cambio-cred", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    await sembrarRango(ctx.empresaId, "B01", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const clienteId = await crearClienteCredito(ctx, "Crédito con monto", { limite: "100000.00" });
+    const id = await crearBorradorCliente(ctx, clienteId, prod);
+
+    const r = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id, montoRecibido: "500.00" }, true));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("CAMBIO_INVALIDO");
+    const db = getHarnessDb();
+    expect((await db.venta.findUnique({ where: { id } }))?.estado).toBe("BORRADOR");
+    expect(await leerSecuenciaActual(ctx.empresaId, "B01")).toBe(521n);
+    expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(521n);
+    expect(await db.factura.count({ where: { ventaId: id } })).toBe(0);
+    expect(await db.movimientoInventario.count({ where: { ventaId: id } })).toBe(0);
+    expect(await db.pago.count({ where: { empresaId: ctx.empresaId } })).toBe(0);
+  });
+
+  it("CAMBIO D6: a retry on the CONFIRMADA sale with a different amount is VENTA_INMUTABLE and the Pago keeps the FIRST value", async () => {
+    const prod = await productoConStock("cambio-retry", "50.000");
+    await marcarFacturaAutomatica(ctx.empresaId, true);
+    await sembrarRango(ctx.empresaId, "B02", { rangoInicio: 500, rangoFin: 1000, secuenciaActual: 521 });
+    const id = await crearBorrador(ctx, prod);
+
+    const primero = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id, montoRecibido: "150.00" }, true));
+    expect(primero.ok).toBe(true);
+    for (const montoRecibido of ["999.00", "1.00"]) {
+      const retry = await withTenantTransaction(ctx, (tx) => confirmarVenta(tx, ctx, { id, montoRecibido }, true));
+      expect(retry.ok).toBe(false);
+      if (!retry.ok) expect(retry.code).toBe("VENTA_INMUTABLE");
+    }
+    const db = getHarnessDb();
+    const pagos = await db.pago.findMany({ where: { factura: { ventaId: id } } });
+    expect(pagos).toHaveLength(1);
+    expect(pagos[0].montoRecibido?.toFixed(2)).toBe("150.00");
+    expect(await leerSecuenciaActual(ctx.empresaId, "B02")).toBe(522n);
+  });
+
   it("draft edited while confirm is parked at the NCF lock: flip misses → CONCURRENCIA_CONFLICTO, full rollback (v2r-10)", async () => {
     const prod = await productoConStock("toctou", "50.000");
     await marcarFacturaAutomatica(ctx.empresaId, true);

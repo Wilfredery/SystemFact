@@ -75,6 +75,9 @@ export interface FacturaParaImpresionVista {
    * not fiscal math.
    */
   readonly metodoPago: string | null;
+  /** venta-cambio D6: the chosen CONTADO COBRO Pago pair, or nulls (fail-closed). */
+  readonly montoRecibido: string | null;
+  readonly montoPagado: string | null;
   readonly desgloseItbis: readonly { readonly tasa: string; readonly itbis: string }[];
   readonly subtotalGravado: string;
   readonly subtotalExento: string;
@@ -126,6 +129,17 @@ export async function consultarFacturaParaImpresion(
   const metodos = new Set(row.pagosMetodo);
   const metodoPago = metodos.size === 1 ? [...metodos][0]! : null;
 
+  // venta-cambio-monto-recibido D6: the receipt's CAMBIO comes from THE single
+  // CONTADO COBRO Pago with a persisted tendered amount. Fail-closed: none →
+  // null (receipt unchanged); more than one non-null → null (never print
+  // wrong money). montoPagado is that row's monto — the subtraction base.
+  const candidatosCambio = row.pagosDatos.filter(
+    (p) => p.tipo === "COBRO" && p.metodoPago === "EFECTIVO" && p.montoRecibido !== null,
+  );
+  const pagoCambio = candidatosCambio.length === 1 ? candidatosCambio[0]! : null;
+  const montoRecibido = pagoCambio?.montoRecibido ?? null;
+  const montoPagado = pagoCambio?.monto ?? null;
+
   let saldo: FacturaParaImpresionVista["saldo"] = null;
   if (row.estado === "VIGENTE" && verSaldo) {
     const filas = await consultarSaldoCxcEnTx(tx, ctx);
@@ -165,6 +179,8 @@ export async function consultarFacturaParaImpresion(
       usuarioNombre: row.usuarioNombre,
       lineas: row.lineas,
       metodoPago,
+      montoRecibido,
+      montoPagado,
       desgloseItbis,
       subtotalGravado: row.subtotalGravado,
       subtotalExento: row.subtotalExento,

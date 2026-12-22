@@ -27,6 +27,7 @@ import {
   asignarCorrelativoFacturaEnTx,
 } from "../infrastructure/venta-repository";
 import { evaluarCreditoPort } from "@/modules/cobros/application/credit-port";
+import { registrarSalidasVenta } from "@/modules/inventario/application/registrar-salidas-venta";
 import { registrarCobro } from "@/modules/cobros/application/registrar-cobro";
 import { consumirNcfEnTx } from "@/modules/ncf/application/consumir-ncf";
 
@@ -345,6 +346,84 @@ describe("confirmarVenta (mocked repos, v2r-10 optimistic flip)", () => {
     // The reject (never a returned error) is what aborts the caller's
     // `withTenantTransaction`, un-burning the already-consumed sequence number.
     expect(crearFacturaEnTx).not.toHaveBeenCalled();
+  });
+
+  // ---- CAMBIO (venta-cambio-monto-recibido D2/D6): PRE-CONSUME tendered-amount guard ----
+  // ventaBorrador total = 100.00 + 18.00 ITBIS = 118.00.
+  const sinEfectosFiscales = (): void => {
+    expect(consumirNcfEnTx).not.toHaveBeenCalled();
+    expect(confirmarVentaFlipEnTx).not.toHaveBeenCalled();
+    expect(crearFacturaEnTx).not.toHaveBeenCalled();
+    expect(registrarSalidasVenta).not.toHaveBeenCalled();
+    expect(registrarCobro).not.toHaveBeenCalled();
+  };
+
+  it.each(["117.99", "0", "0.00"])(
+    "CAMBIO: a CONTADO montoRecibido of %s (below the recomputed 118.00 / non-positive) fails CAMBIO_INVALIDO before any fiscal effect",
+    async (montoRecibido) => {
+      const resultado = await confirmarVenta(txMock, ctxMock, { id: 7, montoRecibido }, true);
+      expect(resultado).toEqual({
+        ok: false,
+        code: "CAMBIO_INVALIDO",
+        message: messageFor("CAMBIO_INVALIDO"),
+      });
+      sinEfectosFiscales();
+    },
+  );
+
+  it("CAMBIO: a CREDITO sale carrying any montoRecibido fails CAMBIO_INVALIDO before any fiscal effect", async () => {
+    (evaluarCreditoPort.evaluarCreditoCliente as jest.Mock).mockResolvedValue({
+      forma: "CREDITO",
+      permitido: true,
+    });
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7, montoRecibido: "500.00" }, true);
+    expect(resultado.ok).toBe(false);
+    if (!resultado.ok) expect(resultado.code).toBe("CAMBIO_INVALIDO");
+    sinEfectosFiscales();
+  });
+
+  it("CAMBIO: a valid montoRecibido (>= total) is forwarded to registrarCobro with the full total", async () => {
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7, montoRecibido: "200.00" }, true);
+    expect(resultado.ok).toBe(true);
+    expect(registrarCobro).toHaveBeenCalledWith(txMock, ctxMock, {
+      facturaId: 80,
+      monto: "118.00",
+      montoRecibido: "200.00",
+    });
+  });
+
+  it("CAMBIO: montoRecibido equal to the total is accepted", async () => {
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7, montoRecibido: "118" }, true);
+    expect(resultado.ok).toBe(true);
+    expect(registrarCobro).toHaveBeenCalledWith(txMock, ctxMock, {
+      facturaId: 80,
+      monto: "118.00",
+      montoRecibido: "118",
+    });
+  });
+
+  it("CAMBIO: an absent montoRecibido keeps the exact current registrarCobro call (no key at all)", async () => {
+    const resultado = await confirmarVenta(txMock, ctxMock, { id: 7 }, true);
+    expect(resultado.ok).toBe(true);
+    expect(registrarCobro).toHaveBeenCalledWith(txMock, ctxMock, { facturaId: 80, monto: "118.00" });
+    const llamada = (registrarCobro as jest.Mock).mock.calls[0] as [unknown, unknown, object];
+    expect(llamada[2]).not.toHaveProperty("montoRecibido");
+  });
+
+  it("CAMBIO D6: a retry on an already-CONFIRMADA sale is VENTA_INMUTABLE whatever montoRecibido is sent (never CAMBIO_INVALIDO)", async () => {
+    (leerVentaParaConfirmarEnTx as jest.Mock).mockResolvedValue({
+      ...ventaBorrador,
+      estado: "CONFIRMADA",
+    });
+    for (const montoRecibido of ["1.00", "999.00"]) {
+      const resultado = await confirmarVenta(txMock, ctxMock, { id: 7, montoRecibido }, true);
+      expect(resultado).toEqual({
+        ok: false,
+        code: "VENTA_INMUTABLE",
+        message: expect.any(String),
+      });
+    }
+    sinEfectosFiscales();
   });
 
   it("returns VENTA_INMUTABLE for an already-CONFIRMADA sale BEFORE any flip call", async () => {

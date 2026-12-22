@@ -127,7 +127,8 @@ export function Totales({
             )}
             {(estado === "SIN_DATOS") && null}
             <p className="mt-1 text-xs text-ink-muted">
-              La venta registra el total completo de la factura. No es un pago.
+              Referencia en el carrito; la venta registra el total completo. El
+              efectivo recibido se anota al confirmar (venta-cambio D5).
             </p>
             {estado === "FALTA" && (
               <p className="text-xs text-ink-muted">

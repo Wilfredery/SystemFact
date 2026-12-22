@@ -69,7 +69,16 @@ Mechanism (all in `app/src/modules/venta/ui/carro.ts`):
 
 ### D3 — Vuelto panel (slice D, R-V22)
 
+> **AMENDMENT 2026-12-21** (`odd/tasks/venta-cambio-monto-recibido.md`, JD-approved):
+> the tendered amount IS now persisted at the CONTADO confirm — captured in a
+> per-draft confirm Dialog (not composer state), guarded PRE-CONSUME with the
+> typed `CAMBIO_INVALIDO` code, and stored on the new nullable
+> `Pago.montoRecibido`. This D3's display-only rule REMAINS for the composer
+> panel; the reversal applies only to the confirm step.
+
 **Choice**: display-only client-side subtraction inside `Totales`, non-authoritative by label, no backend field anywhere.
+
+**(pre-amendment; see the 2026-12-21 amendment above)** *no backend field anywhere* no longer holds — `Pago.montoRecibido` exists for the confirm-captured CONTADO tender; the panel's input never sends anything.*
 
 Mechanism:
 
