@@ -129,11 +129,15 @@ export const zObtenerVentaInput = z.object({
 });
 export type ObtenerVentaInputDto = z.infer<typeof zObtenerVentaInput>;
 
-// Confirm (R-V15): ONLY the sale id travels. The client, lines, rates, discounts
-// and totals are re-derived server-side from the persisted draft; nothing is
-// trusted from the wire (the server recomputes fiscally and emits the invoice).
+// Confirm (R-V15, amended 2026-12-21 by venta-cambio-monto-recibido R4): the sale
+// id travels PLUS, optionally, the operator-entered TENDERED amount for a CONTADO
+// EFECTIVO sale. The client, lines, rates, discounts and totals are still
+// re-derived server-side from the persisted draft; the tendered amount is the one
+// operator-entered fact, re-validated server-side (Decimal, >= the recomputed
+// total, never on a credit sale) before any fiscal effect — it is never trusted.
 export const zConfirmarVentaInput = z.object({
   id: z.number().int().positive(),
+  montoRecibido: zDescuentoValor.optional(),
 });
 export type ConfirmarVentaInputDto = z.infer<typeof zConfirmarVentaInput>;
 

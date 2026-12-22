@@ -70,6 +70,12 @@ export interface RegistrarCobroInput {
   readonly fechaCobro?: string;
   /** S14 optional free-text reference stored on the `PAGO` row (≤ 80). */
   readonly referencia?: string;
+  /**
+   * CAMBIO (venta-cambio-monto-recibido D2): cash TENDERED, passed ONLY by the
+   * CONTADO confirm path. Re-validated here (defense in depth): positive and
+   * `>= monto`. Absent keeps `PAGO.montoRecibido` NULL.
+   */
+  readonly montoRecibido?: string;
 }
 
 /** Committed collection: the persisted payment and the new pending balance. */
@@ -149,6 +155,17 @@ export async function registrarCobro(
     throw new Error("registrarCobro: el monto debe ser mayor que cero");
   }
 
+  // CAMBIO defense in depth: the confirm path already rejected a bad tendered
+  // amount before any consume; reaching here with one is a contract violation.
+  const montoRecibido =
+    input.montoRecibido === undefined ? undefined : aDecimalMonto(input.montoRecibido);
+  if (
+    montoRecibido !== undefined &&
+    (montoRecibido.lessThanOrEqualTo(0) || montoRecibido.lessThan(monto))
+  ) {
+    throw new Error("registrarCobro: el monto recibido debe ser positivo y cubrir el monto");
+  }
+
   // S14: bound the editable payment date BEFORE the invoice lock, the receipt
   // allocation or any write — a rejected date burns nothing.
   const fechaOk = await resolverFechaCobroEnTx(tx, ctx, input);
@@ -182,6 +199,7 @@ export async function registrarCobro(
     idempotencyKey: null,
     autorizadoPor: null,
     referencia: normalizarReferencia(input.referencia),
+    ...(montoRecibido === undefined ? {} : { montoRecibido: montoRecibido.toFixed(2) }),
   });
 
   // R-C8: append exactly one `PAGAR` audit row, INSIDE this same transaction and

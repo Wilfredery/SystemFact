@@ -26,6 +26,8 @@
  * roles receives instead of the specific credit-gate code — for **28**.
  * `RECIBO_B01_CLIENTE_INCOMPLETO` (80mm receipt layout, B01 without client
  * nombre/RNC) is one more (+1; the running count above was not tracked past 28).
+ * `CAMBIO_INVALIDO` (venta-cambio-monto-recibido D2: the tendered amount below the
+ * total, non-positive, or sent on a credit sale) is the latest (+1, census 32).
  * `STOCK_INSUFICIENTE` and `NCF_UMBRAL_90` stay WARNING channels, never catalog
  * error codes.
  */
@@ -70,6 +72,10 @@ export const STOCK_MAXIMO_EXCEDIDO = "STOCK_MAXIMO_EXCEDIDO";
 // Deliberately NOT a re-emitted cobros code — the vendored-code pin in
 // `venta/ui/__tests__/credito.spec.ts` stays as it is.
 export const CREDITO_RECHAZADO = "CREDITO_RECHAZADO";
+// CAMBIO (venta-cambio-monto-recibido D2): the operator-entered tendered amount
+// at confirm is rejected PRE-CONSUME (no NCF, no stock, no Pago) when it is
+// non-positive, below the server-recomputed total, or sent for a CREDITO sale.
+export const CAMBIO_INVALIDO = "CAMBIO_INVALIDO";
 // Phase 5d devolucion codes (tasks 1.5, codes 601–604). Four codes for the
 // B04 Nota de Crédito lifecycle: return window, cumulative cap, invoice state
 // and sale state. These live in the SAME frozen venta catalog (single error
@@ -122,6 +128,7 @@ export type VentaErrorCode =
   | typeof STOCK_INSUFICIENTE_BLOQUEO
   | typeof STOCK_MAXIMO_EXCEDIDO
   | typeof CREDITO_RECHAZADO
+  | typeof CAMBIO_INVALIDO
   | typeof DEVOLUCION_FUERA_DE_PLAZO
   | typeof CANTIDAD_EXCEDE_ORIGINAL
   | typeof FACTURA_NO_VIGENTE
@@ -164,6 +171,8 @@ const MESSAGES: Record<VentaErrorCode, string> = {
     "La operación dejaría la existencia por encima del máximo permitido (999,999,999.999)",
   [CREDITO_RECHAZADO]:
     "No se puede confirmar esta venta a crédito con su usuario; solicítelo a un administrador",
+  [CAMBIO_INVALIDO]:
+    "El monto recibido debe ser igual o mayor al total de la venta.",
   [DEVOLUCION_FUERA_DE_PLAZO]:
     "La devolución excede el plazo máximo permitido desde la fecha de la factura",
   [CANTIDAD_EXCEDE_ORIGINAL]:

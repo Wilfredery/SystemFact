@@ -49,6 +49,7 @@ import {
   FACTURA_AUTOMATICA_FALTA,
   STOCK_INSUFICIENTE_BLOQUEO,
   CREDITO_RECHAZADO,
+  CAMBIO_INVALIDO,
   type VentaErrorCode,
   type StockWarning,
 } from "../domain/errors";
@@ -71,6 +72,11 @@ export interface ConfirmarVentaWarning {
 
 export interface ConfirmarVentaInput {
   readonly id: number;
+  /**
+   * Operator-entered cash TENDERED (Decimal string, CONTADO EFECTIVO only). Absent
+   * = today's behavior. Validated PRE-CONSUME by {@link montoRecibidoInvalido}.
+   */
+  readonly montoRecibido?: string;
 }
 
 /** The confirmed sale plus its emitted invoice, all money as Decimal strings. */
@@ -197,6 +203,20 @@ export function resolverRechazoCredito(
 }
 
 /**
+ * PURE tendered-amount guard (venta-cambio-monto-recibido D2): `true` when the
+ * amount is unparseable, non-positive, or below the server-recomputed total.
+ * Reads only — no DB, no state.
+ */
+function montoRecibidoInvalido(montoRecibido: string, total: string): boolean {
+  try {
+    const recibido = new Decimal(montoRecibido);
+    return !recibido.isFinite() || recibido.lessThanOrEqualTo(0) || recibido.lessThan(total);
+  } catch {
+    return true;
+  }
+}
+
+/**
  * Recompute the invoice breakdown from the PERSISTED lines (R-F3): `subtotalGravado`
  * = Σ final bases at a rate > 0 (16% counts as gravado), `subtotalExento` = Σ bases
  * at rate 0, `itbis` = Σ per-line ITBIS. The header identity
@@ -310,6 +330,19 @@ export async function confirmarVenta(
     return rechazoCredito;
   }
 
+  // 5d. CAMBIO guard (venta-cambio-monto-recibido D2): the tendered amount is
+  //     validated against the server-recomputed total BEFORE any fiscal effect
+  //     (state check → totals → guard → consume). Absent = skipped. A CREDITO sale
+  //     never carries one. A rejection burns no NCF, moves no stock, writes no Pago.
+  if (input.montoRecibido !== undefined) {
+    if (
+      credito.forma === "CREDITO" ||
+      montoRecibidoInvalido(input.montoRecibido, totales.total)
+    ) {
+      return confirmarError(CAMBIO_INVALIDO);
+    }
+  }
+
   // 6. NCF lock + consume. Missing / exhausted / expired all THROW before advancing
   //    (nothing burned), so mapping them back to venta's stable codes is safe.
   //    The consumed `secuencial` is deliberately not surfaced: the invoice carries
@@ -389,6 +422,7 @@ export async function confirmarVenta(
     const cobro = await registrarCobro(tx, ctx, {
       facturaId,
       monto: totales.total,
+      ...(input.montoRecibido === undefined ? {} : { montoRecibido: input.montoRecibido }),
     });
     if (!cobro.ok) {
       throw new Error(

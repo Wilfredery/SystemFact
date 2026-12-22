@@ -17,6 +17,7 @@ import {
   STOCK_INSUFICIENTE_BLOQUEO,
   STOCK_MAXIMO_EXCEDIDO,
   CREDITO_RECHAZADO,
+  CAMBIO_INVALIDO,
   FECHA_VENTA_FUTURA,
   FECHA_VENTA_RETROACTIVA_EXCEDIDA,
   type VentaErrorCode,
@@ -67,10 +68,19 @@ describe("venta error catalog — 5c confirm delta (R-V13 / R-V15)", () => {
     // Audit PR-3 role exposure (S2b): the ONE neutral rejection a caller
     // outside ROLES_COBROS receives instead of a specific credit-gate code.
     CREDITO_RECHAZADO: true,
+    // venta-cambio-monto-recibido D2: tendered amount rejected PRE-CONSUME.
+    CAMBIO_INVALIDO: true,
   };
 
-  it("carries exactly 31 stable codes (30 + the factura-print-80mm receipt delta RECIBO_B01_CLIENTE_INCOMPLETO)", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(31);
+  it("carries exactly 32 stable codes (31 + the venta-cambio-monto-recibido delta CAMBIO_INVALIDO)", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(32);
+  });
+
+  it("exposes CAMBIO_INVALIDO with its stable value and Spanish copy", () => {
+    expect(CAMBIO_INVALIDO).toBe("CAMBIO_INVALIDO");
+    expect(messageFor(CAMBIO_INVALIDO)).toBe(
+      "El monto recibido debe ser igual o mayor al total de la venta.",
+    );
   });
 
   it("exposes the restricted-role credit rejection with neutral, figure-free copy", () => {
