@@ -171,6 +171,10 @@ export async function confirmDraft(
   await expandDrafts(page);
   await page.getByRole("button", { name: `Confirmar borrador ${draftId}` }).click();
 
+  // venta-cambio D5: the confirm opens the per-draft capture dialog. The
+  // empty submission confirms exactly as before (payload { id } only).
+  await page.getByRole("button", { name: "Confirmar venta" }).click();
+
   // Board-02 S5: a CONTADO confirm without an NCF warning navigates to the
   // receipt route; CREDITO (or a warned CONTADO) stays with the banner. The
   // banner and the navigation fire in the same continuation, so the URL wins.
