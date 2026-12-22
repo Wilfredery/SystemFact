@@ -23,10 +23,9 @@ export function ErrorPanel({
       role="alert"
       className="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center"
     >
-      <h1 className="text-2xl font-bold text-ink">Algo salió mal</h1>
+      <h1 className="text-2xl font-bold text-ink">No se pudo completar la operación</h1>
       <p className="text-sm text-ink-muted">
-        No pudimos completar la operación. Puedes intentarlo de nuevo; si el problema continúa, avisa al
-        administrador.
+        Puedes intentarlo de nuevo; si el problema continúa, avisa al administrador.
       </p>
       {digest !== undefined && digest !== "" ? (
         <p className="text-xs text-ink-muted">

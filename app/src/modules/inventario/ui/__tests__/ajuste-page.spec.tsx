@@ -102,6 +102,16 @@ describe("InventarioAjustePage — gating", () => {
     esperarSoloMensajeDeAcceso();
   });
 
+  it("the access-denied link keeps a visible focus ring", async () => {
+    mockPermisos.mockResolvedValueOnce({ ok: true, data: { puedeAjustar: false } });
+
+    await renderizarPagina();
+
+    const enlace = screen.getByRole("link", { name: "Volver a Inventario" });
+    expect(enlace.className).toContain("focus-visible:ring-3");
+    expect(enlace.className).toContain("focus-visible:ring-link/50");
+  });
+
   it("denies by default when the permission call answers with an error", async () => {
     mockPermisos.mockResolvedValueOnce({
       ok: false,
