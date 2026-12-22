@@ -1,10 +1,10 @@
 /**
  * Conventional Commits — reglas puras (sin git, sin I/O) del proyecto.
  *
- * ¿Por qué existe este módulo? release-please deriva la PRÓXIMA VERSIÓN y el
- * CHANGELOG.md de los asuntos de commit que entran a `master`
- * (ver release-please-config.json). Un asunto que no sigue el formato
- * simplemente desaparece del changelog, en silencio. Este módulo concentra las
+ * ¿Por qué existe este módulo? La versión se asigna a mano (release-please fue
+ * retirado el 2026-12-11) y el CHANGELOG.md se escribe a partir de los asuntos
+ * de commit que entran a `master`. Un asunto que no sigue el formato queda
+ * fuera del changelog, en silencio. Este módulo concentra las
  * reglas para que el guardián de CI (tools/ci/check-conventional-commits.ts) y
  * sus tests compartan una única fuente de verdad.
  *
@@ -16,7 +16,7 @@
  * aceptan tal cual: son la contraparte exacta de un commit ya validado.
  */
 
-/** Tipos habilitados; espejo de las secciones de release-please-config.json. */
+/** Tipos habilitados; la lista canónica de tipos de commit del proyecto. */
 export const TIPOS_CONVENCIONALES = [
   "build",
   "chore",
@@ -186,7 +186,7 @@ export function formatearReporte(
     "                   fix(ncf): bloquear secuencia agotada al confirmar",
     "                   feat(api)!: romper el contrato de POST /ventas",
     "",
-    "La versión y el CHANGELOG se derivan de estos asuntos (release-please);",
+    "El CHANGELOG se escribe a partir de estos asuntos (versión manual);",
     "un asunto inválido no aparece en el changelog del release.",
     "",
   );
