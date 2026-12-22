@@ -138,8 +138,8 @@ jobs:
         run: pnpm test
 
       # La decisión del ci-gate es ESM plano (.mjs): Jest no la cubre (ver ci-gate).
-      - name: Gate decision tests (node --test)
-        run: node --test tools/ci/ci-gate-decision.test.mjs
+      - name: Gate decision + workflow hygiene tests (node --test)
+        run: node --test tools/ci/ci-gate-decision.test.mjs tools/ci/workflow-hygiene.test.mjs
 
   # ----------------------------------------------------------
   # 3. Integración contra Postgres real con RLS
