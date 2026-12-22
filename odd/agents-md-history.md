@@ -43,6 +43,19 @@ The **billing-design JD (2026-12-10)** caught **10 real money/security/data defe
 3 rounds** before any code existed. Fixing them at design stage cost a few subagent sweeps
 instead of a rebuild. Small, low-risk designs skip it.
 
+### Judgment Day and review lenses gated by scope (rule: gate how often and how many run, never weaken the model)
+On **2026-12-22** the owner rebalanced `HighOpencode-week` after measuring token burn: the
+orchestrator moved to `deepseek-v4.1-flash/high`, which ran a full ODD UI task end-to-end
+for **$0.076** (59 calls, 57k output incl. 37.6k reasoning) against ~$0.94 for an earlier
+`glm-5.4/high` session on lighter work. `gentle-ai-verify` moved from
+`mimo-v2.6-flash/medium` to `deepseek-v4.1-flash` after a verifier loop spent ~38 calls
+over ~40 minutes on Windows `cp -al` hardlink copies ("Too many links") before a parent
+redirect. A review-lens sweep is the real call-storm risk (a judge model once made 494
+calls in one session). Decision: keep the premium models on judges and fixes (JD is rare
+and protects money/auth/schema), gate spend by scope — one JD per high-risk design in its
+own single-topic session, at most 2 targeted lenses per PR, none on docs-only or tiny
+diffs. Rule: "Judgment Day and review lenses are gated by scope" in `AGENTS.md`.
+
 ### Coverage asserts content (rule: "no problems found" is never proof a screen works)
 The **2026-12-11 black-screen lesson**: `/aceptar-terminos` shipped **black** through three
 green lanes because each lane only checked "no errors / no CSP violations / URL correct".
