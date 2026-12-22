@@ -1,3 +1,9 @@
+## [0.87.1](https://github.com/Wilfredery/SystemFact/compare/v0.87.0...v0.87.1) (2026-12-22)
+
+### Bug Fixes
+
+* **ci:** se elimina `release-please-config.json`, retirado el 2026-12-11 y sin lectores; el guardián de commits convencionales ya no lo menciona en comentarios ni en su texto de ayuda (lista de tipos sin cambios).
+
 ## [0.87.0](https://github.com/Wilfredery/SystemFact/compare/v0.86.0...v0.87.0) (2026-12-21)
 
 ### Features
