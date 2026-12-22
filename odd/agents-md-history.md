@@ -89,10 +89,11 @@ are the minimum pair for this project.
 Compound bash chains with `&&` + swallowed errors dropped a file from a PR
 (**v0.61.0** shipped a fix production lacked) and landed commits on the wrong branch.
 
-### Merge approval (rule: the agent asks once per PR and merges when CI is green)
-Since 2026-12-22 the owner approves merges per PR in conversation. Once that approval is
-given, the agent merges as soon as the required checks are green and does not ask again.
-Without it, the agent waits: `master` still advances only through a reviewed, green PR.
+### Merge on green CI (rule: the agent merges as soon as required checks are green; no per-PR approval)
+Earlier on 2026-12-22 the owner approved merges per PR in conversation. Later the same day
+the owner amended the rule: a green CI (including `CI gate`) is the merge authorization —
+the agent merges without asking again. `master` still advances only through a reviewed,
+green PR, and production deploys still need the owner's explicit deploy approval.
 
 ### Token discipline (rule: new session at ~50% context, background waits, short outputs)
 On 2026-12-22 a routine session (three small docs/chore PRs) spent about $2.51 on 114
