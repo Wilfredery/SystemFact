@@ -39,8 +39,6 @@ concurrency:
 
 permissions:
   contents: read
-  # Para crear/comentar la issue deduplicada de fallo con github.token.
-  issues: write
 
 # El código Next.js vive en app/ (el root del repo no es un paquete Node).
 defaults:
@@ -54,6 +52,11 @@ jobs:
     # del environment (S3, odd/tasks/ci-gate-hardening.md).
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Para crear/comentar la issue deduplicada de fallo con github.token.
+    permissions:
+      contents: read
+      issues: write
     # El environment acota los DOS secretos de producción (sólo este job puede
     # leer PROD_USER / PROD_PASSWORD) y deja un registro por corrida en
     # Deployments. Sin `url` a propósito: GitHub la muestra como un botón
@@ -64,6 +67,8 @@ jobs:
     environment: prod-smoke
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 

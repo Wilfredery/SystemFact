@@ -47,6 +47,7 @@ jobs:
   quality:
     name: Lint / types / schema
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # Valores dummy: ningún chequeo de este job toca una base de datos, pero
       # `src/lib/env.ts` (y `prisma validate`) esperan que las variables existan.
@@ -56,6 +57,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -80,8 +83,11 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -104,6 +110,7 @@ jobs:
   integration:
     name: Integration tests (Postgres + RLS)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17.6
@@ -125,6 +132,8 @@ jobs:
       TEST_DB: systemfact_test
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -198,6 +207,7 @@ jobs:
   build:
     name: Production build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # `next build` no necesita base de datos; sí necesita que las variables
       # validadas por `src/lib/env.ts` existan durante la recolección de páginas.
@@ -207,6 +217,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -223,10 +235,12 @@ jobs:
     name: Conventional commits
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0 # hace falta la historia completa para diffear contra la base
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -266,6 +280,7 @@ jobs:
   e2e:
     name: E2E smoke (Playwright, local Supabase)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     env:
       E2E_USER: E2E-automation
       # Same names the provisioning script defaults to; spelled out so the job
@@ -281,6 +296,7 @@ jobs:
           # El guard de skips se carga de origin/${BASE_REF}; el checkout del PR
           # trae sólo el merge commit por defecto.
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -373,8 +389,11 @@ jobs:
   audit:
     name: Dependency audit (prod)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -396,12 +415,14 @@ jobs:
     name: Version bump guard
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           # `git diff <base sha> HEAD` necesita el commit base en el object DB;
           # el checkout de un PR trae sólo el merge commit por defecto.
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: ./.github/actions/setup-project
 
@@ -434,6 +455,7 @@ jobs:
     if: always()
     needs: [quality, unit, integration, build, commits, e2e, audit, version-bump]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Agregador: no instala nada ni hereda el cwd app/.
     defaults:
       run:
