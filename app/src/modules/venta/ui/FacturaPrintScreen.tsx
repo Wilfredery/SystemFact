@@ -34,6 +34,7 @@ import {
   type FacturaParaImpresionDto,
 } from "@/modules/venta/http/actions.lectura";
 import { DENOMINACION_POR_TIPO } from "@/modules/venta/domain/ncf-denominacion";
+import { RevocarEnlaceButton } from "@/modules/venta/ui/RevocarEnlaceButton";
 
 type Estado =
   | { readonly kind: "cargando" }
@@ -190,18 +191,22 @@ function FacturaDocumento({ data }: { readonly data: FacturaParaImpresionDto }) 
         >
           Volver a Venta
         </Link>
-        <button
-          type="button"
-          onClick={() => {
-            // `print` is absent in a non-browser test host; never throw the UI.
-            if (typeof window !== "undefined") window.print();
-          }}
-          aria-label="Imprimir factura"
-          data-testid="factura-boton-imprimir"
-          className={buttonVariants({ variant: "default" })}
-        >
-          Imprimir
-        </button>
+        <div className="flex items-center gap-2">
+          {/* Admin-only, decided by the server; screen-only (factura-pdf-qr T7). */}
+          <RevocarEnlaceButton facturaId={data.facturaId} />
+          <button
+            type="button"
+            onClick={() => {
+              // `print` is absent in a non-browser test host; never throw the UI.
+              if (typeof window !== "undefined") window.print();
+            }}
+            aria-label="Imprimir factura"
+            data-testid="factura-boton-imprimir"
+            className={buttonVariants({ variant: "default" })}
+          >
+            Imprimir
+          </button>
+        </div>
       </div>
 
       <article data-testid="factura-print" className="factura-print-doc rounded-lg border border-line bg-surface p-6 text-ink">
