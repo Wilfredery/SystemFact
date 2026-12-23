@@ -17,6 +17,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { FacturaPrintScreen } from "@/modules/venta/ui/FacturaPrintScreen";
 import { consultarFacturaParaImpresionAction } from "@/modules/venta/http/actions.lectura";
+import { consultarEstadoEnlaceFacturaAction } from "@/modules/venta/http/actions.enlace";
 import type { FacturaParaImpresionVista } from "@/modules/venta/application/consultar-factura-impresion";
 
 jest.mock("next/link", () => ({
@@ -32,7 +33,13 @@ jest.mock("@/modules/venta/http/actions.lectura", () => ({
   consultarFacturaParaImpresionAction: jest.fn(),
 }));
 
+jest.mock("@/modules/venta/http/actions.enlace", () => ({
+  consultarEstadoEnlaceFacturaAction: jest.fn(),
+  revocarEnlaceFacturaAction: jest.fn(),
+}));
+
 const mockAction = jest.mocked(consultarFacturaParaImpresionAction);
+const mockEstadoEnlace = jest.mocked(consultarEstadoEnlaceFacturaAction);
 
 const VISTA_BASE: FacturaParaImpresionVista = {
   facturaId: 77,
@@ -94,9 +101,15 @@ const VISTA_BASE: FacturaParaImpresionVista = {
   saldo: { total: "294.00", cobrosAplicados: "294.00", saldoPendiente: "0.00" },
 };
 
+beforeEach(() => {
+  // Default: a non-admin session, so the revoke control (T7) stays out of every other test.
+  mockEstadoEnlace.mockResolvedValue({ ok: true, data: { esAdmin: false, revocado: false } });
+});
+
 afterEach(() => {
   cleanup();
   mockAction.mockReset();
+  mockEstadoEnlace.mockReset();
 });
 
 describe("FacturaPrintScreen (factura-print.md T2)", () => {
@@ -330,5 +343,26 @@ describe("FacturaPrintScreen (factura-print.md T2)", () => {
     expect(screen.queryByTestId("factura-subtotal-exento")).toBeNull();
     expect(screen.queryByTestId("factura-saldo-pendiente")).toBeNull();
     expect(screen.getByTestId("factura-forma-pago").textContent).toBe("Pagada");
+  });
+
+  it("admin sees the revoke-public-link control OUTSIDE the printable document and screen-only (T7)", async () => {
+    mockEstadoEnlace.mockResolvedValue({ ok: true, data: { esAdmin: true, revocado: false } });
+    mockAction.mockResolvedValue({ ok: true, data: VISTA_BASE });
+    render(<FacturaPrintScreen facturaId={77} />);
+    const doc = await screen.findByTestId("factura-print");
+
+    const boton = await screen.findByRole("button", { name: "Revocar enlace público" });
+    expect(mockEstadoEnlace).toHaveBeenCalledWith({ facturaId: 77 });
+    expect(doc.contains(boton)).toBe(false);
+    expect(boton.closest(".no-print")).not.toBeNull();
+  });
+
+  it("a non-admin never sees the revoke control", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: VISTA_BASE });
+    render(<FacturaPrintScreen facturaId={77} />);
+    await screen.findByTestId("factura-print");
+    await act(async () => {});
+
+    expect(screen.queryByRole("button", { name: "Revocar enlace público" })).toBeNull();
   });
 });
