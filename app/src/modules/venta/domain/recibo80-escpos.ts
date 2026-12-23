@@ -15,7 +15,12 @@
  *   sub-command is cn=0x31 fn=0x43 (Epson function 167).
  */
 
-import { envolverTexto, type Recibo80Fila, type Recibo80Layout } from "./recibo80";
+import {
+  envolverTexto,
+  LEYENDA_QR_PUBLICO,
+  type Recibo80Fila,
+  type Recibo80Layout,
+} from "./recibo80";
 
 const ESC = 0x1b;
 const GS = 0x1d;
@@ -154,11 +159,13 @@ function emitirFila(o: Salida, fila: Recibo80Fila, columnas: number): void {
   }
 }
 
-function emitirQr(o: Salida, url: string): void {
+function emitirQr(o: Salida, url: string, enlacePublico: boolean): void {
   const datos = codificarTexto(url);
   const largo = datos.length + 3;
   o.justificar(1);
   o.linea("QR NO FISCAL");
+  // T6: only the public link adds a caption line; the authenticated link's bytes are unchanged.
+  if (enlacePublico) o.linea(LEYENDA_QR_PUBLICO);
   o.justificar(1);
   o.raw(GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00); // model 2
   o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x03); // module size 3
@@ -173,7 +180,7 @@ export function renderizarReciboEscpos(layout: Recibo80Layout): Uint8Array {
   o.raw(ESC, 0x40); // init
   o.raw(ESC, 0x74, 16); // code table: CP1252
   for (const fila of layout.filas) emitirFila(o, fila, layout.columnas);
-  if (layout.qrUrl !== null) emitirQr(o, layout.qrUrl);
+  if (layout.qrUrl !== null) emitirQr(o, layout.qrUrl, layout.qrEnlacePublico === true);
   o.raw(GS, 0x56, 0x42, 0x00); // cut
   return Uint8Array.from(o.bytes);
 }

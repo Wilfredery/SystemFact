@@ -13,6 +13,12 @@
  *                                    lives in its own `FACTURA_LINK_KEY_<ID>`. Rotating without a
  *                                    previous key = kill switch for every printed link.
  *
+ * - `APP_PUBLIC_ORIGIN`             canonical public ORIGIN of the app (T6), e.g. `https://systemfact.vercel.app`.
+ *                                    Server-only; the receipt QR link is minted on it (never on the
+ *                                    client's `window.location.origin`). https only (http only for
+ *                                    localhost), no path/query/credentials. Missing or invalid = the
+ *                                    receipt keeps the old authenticated QR (fail closed).
+ *
  * Flag ON with a missing/short/undecodable key (or an inconsistent previous key) is reported as
  * `mal_configurado` with a closed `motivo` code: the route answers the generic 404 and logs ONE
  * line carrying the code only — never a secret value. This loader never throws.
@@ -29,7 +35,12 @@ export type MotivoConfigEnlace =
 export type ConfigEnlace =
   | { readonly estado: "desactivado" }
   | { readonly estado: "mal_configurado"; readonly motivo: MotivoConfigEnlace }
-  | { readonly estado: "activo"; readonly claves: ReadonlyMap<string, Uint8Array> };
+  | {
+      readonly estado: "activo";
+      readonly claves: ReadonlyMap<string, Uint8Array>;
+      /** Id of the CURRENT signing key (the one new links are minted with). */
+      readonly versionActual: string;
+    };
 
 type EntornoLectura = Readonly<Record<string, string | undefined>>;
 
@@ -71,5 +82,29 @@ export function cargarConfigEnlace(entorno: EntornoLectura = process.env): Confi
     claves.set(previa, clavePrevia);
   }
 
-  return { estado: "activo", claves };
+  return { estado: "activo", claves, versionActual: version };
+}
+
+/**
+ * Normalizes a candidate public origin to `scheme://host[:port]` (no trailing slash), or `null`.
+ * Accepts https, or http only for localhost / 127.0.0.1; rejects paths, queries, fragments and
+ * credentials. Pure; never throws.
+ */
+export function normalizarOrigenPublico(valor: string | null | undefined): string | null {
+  if (typeof valor !== "string" || valor === "") return null;
+  let url: URL;
+  try {
+    url = new URL(valor);
+  } catch {
+    return null;
+  }
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && local)) return null;
+  if (url.username !== "" || url.password !== "") return null;
+  if (url.search !== "" || url.hash !== "" || (url.pathname !== "/" && url.pathname !== "")) return null;
+  return url.origin;
+}
+
+export function cargarOrigenPublico(entorno: EntornoLectura = process.env): string | null {
+  return normalizarOrigenPublico(entorno.APP_PUBLIC_ORIGIN);
 }
