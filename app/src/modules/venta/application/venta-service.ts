@@ -363,8 +363,9 @@ export async function cancelarVenta(
 /**
  * The confirmed-cancellation reversal (R-V16). Precondition: the caller read the
  * sale as `CONFIRMADA`. Runs INSIDE the same tenant transaction and rolls back
- * atomically on any throw. Returns a typed error ONLY for the pre-flip race; every
- * post-flip failure throws so a half-reversed sale can never persist.
+ * atomically on any throw. The lost-flip race returns a typed error (nothing was
+ * written); every failure AFTER the flip throws so a half-reversed sale can
+ * never persist. The FACTURA `FOR UPDATE` anchor is taken FIRST (slice C2, D9).
  */
 async function cancelarVentaConfirmada(
   tx: PrismaTx,
@@ -384,24 +385,40 @@ async function cancelarVentaConfirmada(
   }
   const trimmed = motivo?.trim();
 
-  // 1. Guarded CONFIRMADA → CANCELADA. Zero rows = a concurrent cancel/confirm won
-  //    → typed conflict, and NOTHING else has run so there is nothing to roll back.
+  // 1. GLOBAL LOCK-ORDER ANCHOR first (hardening slice C2, design D9): take the
+  //    sale's VIGENTE invoice UNDER `FOR UPDATE` BEFORE touching the VENTA row —
+  //    the same FACTURA → EMPRESA → INVENTARIO anchor documented at
+  //    `crear-devolucion.ts` and used by every other money path on this invoice
+  //    (cobro, devolucion, reembolso). The flip-first order was the only
+  //    VENTA-before-FACTURA inversion on a money path: a cancel stacked on a
+  //    concurrent return/cobro's FACTURA lock while ALREADY holding the VENTA
+  //    row write-locked. A CONFIRMADA sale must own a VIGENTE invoice; its
+  //    absence is an integrity conflict (e.g. already annulled) — never a silent
+  //    double-annul. It short-circuits here, BEFORE any write: nothing flipped,
+  //    nothing written, nothing to roll back — and because nothing was written,
+  //    the loser of a concurrent double cancel observes the SAME typed
+  //    `CONCURRENCIA_CONFLICTO` the flip-lost guard always returned (the winner
+  //    annulled the invoice under the same lock we just took).
+  const factura = await leerFacturaVigenteDeVentaEnTx(tx, ctx, ventaId);
+  if (factura === null) {
+    return cancelError(CONCURRENCIA_CONFLICTO);
+  }
+
+  // 2. Guarded CONFIRMADA → CANCELADA, under the FACTURA lock. Zero rows = a
+  //    concurrent cancel/confirm won → typed conflict; the updateMany matched no
+  //    row, so the abort still leaves NOTHING written (rollback under the
+  //    FACTURA lock).
   const { cancelled } = await cancelarVentaConfirmadaEnTx(tx, ctx, ventaId);
   if (!cancelled) {
     return cancelError(CONCURRENCIA_CONFLICTO);
   }
 
-  // 2. The sale is now CANCELADA under this transaction's lock. Every step below
-  //    THROWS on failure (never returns) so the flip, the annul, the reposition and
-  //    the audits all roll back together — a confirmed sale is never half-reversed.
-  const factura = await leerFacturaVigenteDeVentaEnTx(tx, ctx, ventaId);
-  if (factura === null) {
-    // A CONFIRMADA sale must own a VIGENTE invoice; its absence is an integrity
-    // conflict (e.g. already annulled) — never a silent double-annul.
-    throw new VentaDomainError(CONCURRENCIA_CONFLICTO, { ventaId });
-  }
+  // 3. The sale is now CANCELADA under this transaction's lock. Every step from
+  //    here THROWS on failure (never returns) so the flip, the annul, the
+  //    reposition and the audits all roll back together — a confirmed sale is
+  //    never half-reversed.
 
-  // 2b. NO payment reversal happens here (S3, owner 2026-12-14): cancelling a
+  // 3b. NO payment reversal happens here (S3, owner 2026-12-14): cancelling a
   //     sale changes its state and the stock, NEVER the money. Both COBRO and
   //     REEMBOLSO rows stay APLICADO with their frozen monto, because the cash
   //     already entered/left the till on the day it happened and a caja day is
@@ -413,7 +430,7 @@ async function cancelarVentaConfirmada(
     throw new VentaDomainError(CONCURRENCIA_CONFLICTO, { facturaId: factura.id });
   }
 
-  // 3. Restore branch stock: one REPOSICION_CANCELACION movement per persisted
+  // 4. Restore branch stock: one REPOSICION_CANCELACION movement per persisted
   //    line, positive deltas, under the SAME ascending-product-id locks as the
   //    exit. Throws on a foreign product (post-flip → whole cancel rolls back).
   //
@@ -469,7 +486,7 @@ async function cancelarVentaConfirmada(
     }
   }
 
-  // 4. Audit BOTH reversals (sale flip + invoice annul), append-only, same tx.
+  // 5. Audit BOTH reversals (sale flip + invoice annul), append-only, same tx.
   await registrarAuditVentaEnTx(
     tx,
     ctx,

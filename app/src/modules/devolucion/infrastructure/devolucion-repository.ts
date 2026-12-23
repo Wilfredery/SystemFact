@@ -56,11 +56,18 @@ import { bloquearEmpresaEnTx as bloquearEmpresaEnTxCompartido } from "@/modules/
  *          zero — "0" for a fresh product).
  */
 /**
- * Global lock-order anchor (EMPRESA → INVENTARIO → FACTURA): the devolucion
- * flow takes the empresa row FIRST so it can never cycle against
+ * Global lock-order anchor (EMPRESA second, per the documented
+ * FACTURA → EMPRESA → INVENTARIO order — code anchor `crear-devolucion.ts:284-294`,
+ * the "GLOBAL LOCK-ORDER ANCHOR (JD-A-007)" block: the devolucion flow takes the
+ * FACTURA row lock FIRST, this EMPRESA row lock next, then the INVENTARIO rows
+ * ascending). The empresa lock here is what keeps the flow race-free against
  * `confirmarVenta`, which locks EMPRESA (correlativo) before its INVENTARIO
- * rows. Without this, a concurrent sale confirmation and return on the same
+ * rows. Without it, a concurrent sale confirmation and return on the same
  * product could deadlock (INVENTARIO→EMPRESA vs EMPRESA→INVENTARIO).
+ * The previous wording of this docblock ("EMPRESA → INVENTARIO → FACTURA")
+ * stated a contradictory order and was stale: hardening slice C2 (design D9)
+ * aligned the confirmed-sale CANCEL with the same anchor by taking FACTURA
+ * before the VENTA flip.
  *
  * Hardening slice C3 (design D12): the SQL now lives in the shared
  * tenant-infrastructure helper (ADR-013 layering — never the other direction);
