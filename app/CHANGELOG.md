@@ -1,3 +1,10 @@
+## [0.87.10](https://github.com/Wilfredery/SystemFact/compare/v0.87.9...v0.87.10) (2026-12-23)
+
+### Bug Fixes
+
+* **tenant:** hardening slice C5 (auditoría 2026-12-13, S10, diseño D10): la página `/administracion` resuelve el gate `puedeVer` ANTES de leer la pestaña — el `Promise.all` anterior disparaba la acción de lectura (`listarUsuarios`/`listarSucursales`/`listarRoles`/`consultarConfiguracion`) incluso cuando el permiso negaba; un llamador denegado ya no paga ninguna ronda de datos, y el costo aceptado es una ronda secuencial extra (gate→lectura) en cargas autorizadas. Pruebas de la ruta afirman cero lecturas con el gate denegado o la sonda de permisos fallida, y una sola lectura para el usuario autorizado.
+* **inventario:** `ajustarInventario` valida la magnitud del delta SIN redondear (S15a/D18): `delta.abs().toFixed(3)` convertía un delta de 4 decimales (`0.0005`, `1e-4`) en uno válido para los llamadores no-HTTP; ahora se rechaza cuando la magnitud no coincide con su propio `toDecimalPlaces(3)` (error estable `CANTIDAD_INVALIDA`, sin acceso a BD) y el Decimal pasa intacto al repositorio; `0.125` (3 decimales exactos) sigue aceptándose. Pruebas unitarias RED→GREEN en `ajustar-inventario.test.ts`.
+* **reportes:** `rellenarAlnum` (DGII 606/607/608) mide y rellena por BYTES UTF-8 (`TextEncoder`, global de Node — el folder dominio sigue puro) en lugar de la longitud UTF-16 (S15b/D19): un valor multibyte que cabía en caracteres pero desbordaba la columna en bytes (6 × `Ñ` = 12 bytes en ancho 11) ahora se rechaza con `REPORTE_DGII_ANCHO_EXCEDIDO`, y el relleno completa `longitud` bytes exactos (`Á` gana 9 espacios, no 10); los campos ASCII quedan byte a byte idénticos. Pruebas unitarias RED→GREEN en `formato.test.ts`.
 ## [0.87.9](https://github.com/Wilfredery/SystemFact/compare/v0.87.8...v0.87.9) (2026-12-23)
 
 ### Bug Fixes

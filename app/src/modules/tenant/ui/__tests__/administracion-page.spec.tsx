@@ -188,6 +188,41 @@ describe("AdministracionPage — access gate (S6)", () => {
     );
     expect(screen.queryByTestId("usuario-fila-10")).not.toBeInTheDocument();
   });
+
+  // Slice C5 / D10 (auditoría 2026-12-13, S10): the gate is computed BEFORE any
+  // tab read, so a denied caller never costs a data round trip. The reads used
+  // to ride the same Promise.all as the probe and always fired.
+  it("fires no tab read when the gate denies (S10 read order)", async () => {
+    mockPermisos.mockResolvedValueOnce({ ok: true, data: { puedeVer: false } });
+
+    await renderizarPagina({ tab: "usuarios" });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "No tiene permisos para ver la Administración.",
+    );
+    expect(mockListar).not.toHaveBeenCalled();
+    expect(mockSucursales).not.toHaveBeenCalled();
+    expect(mockRoles).not.toHaveBeenCalled();
+    expect(mockConfiguracion).not.toHaveBeenCalled();
+  });
+
+  it("fires no tab read when the permission probe fails (S10 read order)", async () => {
+    mockPermisos.mockRejectedValueOnce(new Error("boom"));
+
+    await renderizarPagina({ tab: "sucursales" });
+
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(mockSucursales).not.toHaveBeenCalled();
+    expect(mockListar).not.toHaveBeenCalled();
+  });
+
+  it("still reads the tab exactly once for an authorized caller (S10 preserve)", async () => {
+    await renderizarPagina({ tab: "usuarios" });
+
+    expect(mockPermisos).toHaveBeenCalledTimes(1);
+    expect(mockListar).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("usuario-fila-10")).toBeInTheDocument();
+  });
 });
 
 describe("AdministracionPage — write affordances (administracion-writes S11)", () => {
