@@ -1,3 +1,9 @@
+## [0.87.23](https://github.com/Wilfredery/SystemFact/compare/v0.87.22...v0.87.23) (2026-12-23)
+
+### Bug Fixes
+
+* **venta:** el PDF público de la factura ignora los cobros revertidos o no aplicados al mostrar el método de pago (factura-pdf-qr L10(c)). La lectura pública filtra ahora `tipo: "COBRO"` y `estado: "APLICADO"`; antes un cobro `REVERTIDO` podía alterar el método mostrado. La bandera `FACTURA_PDF_PUBLICO` sigue APAGADA, así que no hay ningún cambio visible para clientes. Prueba de integración contra la BD real con el rol de la app.
+
 ## [0.87.22](https://github.com/Wilfredery/SystemFact/compare/v0.87.21...v0.87.22) (2026-12-23)
 
 ### Features

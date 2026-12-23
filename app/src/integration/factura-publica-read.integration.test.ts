@@ -282,6 +282,34 @@ describe("obtenerFacturaPublica (real DB, app role, RLS on)", () => {
     expect(await leer(a1.empresaId, a1.sucursalId, vencida)).toStrictEqual({ ok: false });
   });
 
+  it("payment method stays EFECTIVO with an extra REVERTIDO COBRO (MetodoPago only has EFECTIVO today)", async () => {
+    const f = await sembrarFactura({ ...a1 });
+    await getHarnessDb().pago.create({
+      data: {
+        facturaId: f,
+        empresaId: a1.empresaId,
+        sucursalId: a1.sucursalId,
+        usuarioId: a1.usuarioId,
+        metodoPago: "EFECTIVO",
+        monto: new Prisma.Decimal("236.00"),
+        fecha: new Date(),
+        estado: "REVERTIDO",
+        tipo: "COBRO",
+        correlativoRecibo: 900000 + seq,
+      },
+    });
+    const r = await leer(a1.empresaId, a1.sucursalId, f);
+    expect(r.ok && r.vista.metodoPago).toBe("EFECTIVO");
+  });
+
+  it("payment method is null when the only COBRO is REVERTIDO", async () => {
+    const f = await sembrarFactura({ ...a1 });
+    await getHarnessDb().pago.updateMany({ where: { facturaId: f }, data: { estado: "REVERTIDO" } });
+    const r = await leer(a1.empresaId, a1.sucursalId, f);
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.vista.metodoPago).toBeNull();
+  });
+
   it("nonexistent factura id -> the same { ok:false }", async () => {
     expect(await leer(a1.empresaId, a1.sucursalId, 999999)).toStrictEqual({ ok: false });
   });

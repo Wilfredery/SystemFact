@@ -53,7 +53,7 @@ export async function leerFacturaPublicaEnTx(
       cliente: {
         select: { nombre: true, identificacionFiscal: true, telefono: true, direccion: true },
       },
-      pagos: { where: { tipo: "COBRO" }, select: { metodoPago: true } },
+      pagos: { where: { tipo: "COBRO", estado: "APLICADO" }, select: { metodoPago: true } },
       venta: {
         select: {
           detalles: {
