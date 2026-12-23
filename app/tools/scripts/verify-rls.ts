@@ -58,6 +58,8 @@ async function main() {
   await verifyEveryTableHasRls();
   await verifyEmpresaWritePoliciesAreBootstrapOnly();
   await verifySucursalWritePoliciesBindBranch();
+  await verifyMovimientoInventarioAppendOnly();
+  await verifyAuditSelectNullSucursalGate();
   await verifyPreferenciaUsuarioPoliciesAreSelfOnly();
   await verifyPersonalizacionEmpresaPoliciesAreAdminOnly();
 
@@ -275,6 +277,167 @@ async function verifyLoginFlowColumnGuard(): Promise<void> {
   }
 
   console.log("OK: login-flow column guard present (trigger usuario_login_flow_column_guard on USUARIO)");
+}
+
+/**
+ * MOVIMIENTO_INVENTARIO must be append-only in the database, per command and
+ * per trigger (hardening slice B2, specs S2/S3 of
+ * odd/tasks/hardening-slices-bc.md — design D4).
+ *
+ * Migration `20261223130000_audit_select_and_movinventario_appendonly`
+ * replaced the `FOR ALL` policy `movinventario_isolation` with
+ * `movinventario_select` (SELECT) and `movinventario_insert` (INSERT, WITH
+ * CHECK carrying the slice-B1 branch disjunct), so UPDATE/DELETE match no
+ * policy and are denied by RLS; the statement-level trigger
+ * `movimiento_inventario_appendonly` turns any mutation attempt into an
+ * explicit MOVIMIENTO_INVENTARIO_INMUTABLE error even through a privileged
+ * path. None of this is visible to the compiler, a schema diff or a unit
+ * test, so the runtime smoke reads pg_trigger and pg_policy (same reasoning
+ * as the guards above). Errors name the exact object that is missing.
+ */
+async function verifyMovimientoInventarioAppendOnly(): Promise<void> {
+  const triggers = await prisma.$queryRaw<TriggerRow[]>`
+    SELECT tgname FROM pg_trigger
+    WHERE tgrelid = '"MOVIMIENTO_INVENTARIO"'::regclass
+      AND NOT tgisinternal`;
+
+  const errores: string[] = [];
+
+  if (!triggers.some((t) => t.tgname === "movimiento_inventario_appendonly")) {
+    errores.push(
+      'missing trigger movimiento_inventario_appendonly on "MOVIMIENTO_INVENTARIO": without it, an UPDATE/DELETE that reaches the table mutates the immutable stock history silently instead of raising MOVIMIENTO_INVENTARIO_INMUTABLE',
+    );
+  }
+
+  type MovInvPolicyRow = { polname: string; polpermissive: boolean; cmd: string; with_check: string };
+  const politicas = await prisma.$queryRaw<MovInvPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND c.relname = 'MOVIMIENTO_INVENTARIO'
+    ORDER BY p.polname`;
+
+  // The FOR ALL policy must be gone: it is the exact shape that left
+  // UPDATE/DELETE RLS-writable and the WITH CHECK empresa-only.
+  const globales = politicas.filter((p) => p.cmd === "*");
+  if (globales.length > 0) {
+    errores.push(
+      `a FOR ALL policy remains on "MOVIMIENTO_INVENTARIO": ${globales
+        .map((p) => p.polname)
+        .join(", ")} — the table must expose only movinventario_select (SELECT) and movinventario_insert (INSERT); UPDATE/DELETE stay denied by default`,
+    );
+  }
+
+  const select = politicas.find((p) => p.polname === "movinventario_select");
+  if (select === undefined || select.cmd !== "r" || !select.polpermissive) {
+    errores.push(
+      'policy "movinventario_select" is missing on "MOVIMIENTO_INVENTARIO" or is not a permissive SELECT policy: the movement history becomes unreadable or the per-command split regressed',
+    );
+  }
+
+  const insert = politicas.find((p) => p.polname === "movinventario_insert");
+  if (insert === undefined || insert.cmd !== "a" || !insert.polpermissive) {
+    errores.push(
+      'policy "movinventario_insert" is missing on "MOVIMIENTO_INVENTARIO" or is not a permissive INSERT policy: stock movements could stop being written or the per-command split regressed',
+    );
+  } else {
+    if (!/app\.current_empresa_id/.test(insert.with_check)) {
+      errores.push('policy "movinventario_insert" lost the app.current_empresa_id anchor in WITH CHECK');
+    }
+    // Semantic tokens, never the rendered expression (Postgres adds ::text
+    // casts): the branch column s.id must be compared with the sucursal GUC
+    // inside WITH CHECK, exactly as slice B1 asserts for the other children.
+    if (!/app\.current_sucursal_id/.test(insert.with_check)) {
+      errores.push(
+        'policy "movinventario_insert" has no app.current_sucursal_id token in WITH CHECK: a branch-pinned session could insert a movement onto a sibling branch',
+      );
+    }
+    if (!/\bs\.id\s*=\s*\(?\s*COALESCE\(NULLIF\(current_setting\('app\.current_sucursal_id'/.test(insert.with_check)) {
+      errores.push(
+        'policy "movinventario_insert" does not compare s.id with the app.current_sucursal_id GUC inside WITH CHECK: the branch disjunct must bind the movement to the session branch through INVENTARIO→SUCURSAL',
+      );
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `MOVIMIENTO_INVENTARIO append-only shape is unsafe — ${errores.join(" | ")}. `
+        + "Migration 20261223130000_audit_select_and_movinventario_appendonly must keep the trigger "
+        + "movimiento_inventario_appendonly, the permissive movinventario_select/movinventario_insert "
+        + "policies, no FOR ALL policy, and the sucursal-bound WITH CHECK on the insert.",
+    );
+  }
+
+  console.log(
+    `OK: MOVIMIENTO_INVENTARIO is append-only (trigger movimiento_inventario_appendonly; policies ${politicas
+      .map((p) => p.polname)
+      .join(", ")})`,
+  );
+}
+
+/**
+ * `audit_select` must gate NULL-sucursal MOVIMIENTO_AUDITORIA rows behind the
+ * admin GUC (hardening slice B2, spec S4 of odd/tasks/hardening-slices-bc.md
+ * — design D3).
+ *
+ * Since 20260902120000 the policy admitted every "sucursalId" IS NULL row
+ * (LOGIN/LOGOUT and company-level actions) to any session of the empresa, so
+ * a branch-pinned non-admin read the whole company's login history. Migration
+ * 20261223130000 keeps the empresa anchor and the empty-branch-GUC escape but
+ * requires `app.current_es_admin = 'true'` for the NULL rows. A policy that
+ * lost the anchor, the escape or the admin gate is invisible to every other
+ * check here, so the rendered predicate is scanned for the semantic tokens.
+ */
+async function verifyAuditSelectNullSucursalGate(): Promise<void> {
+  type AuditPolicyRow = { polname: string; polpermissive: boolean; cmd: string; qual: string };
+  const politicas = await prisma.$queryRaw<AuditPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           COALESCE(pg_get_expr(p.polqual, p.polrelid), '') AS qual
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND c.relname = 'MOVIMIENTO_AUDITORIA'
+      AND p.polname = 'audit_select'`;
+
+  const errores: string[] = [];
+  const p = politicas.find((x) => x.polname === "audit_select");
+
+  if (p === undefined || p.cmd !== "r" || !p.polpermissive) {
+    errores.push(
+      'policy "audit_select" is missing on "MOVIMIENTO_AUDITORIA" or is not a permissive SELECT policy: the audit page cannot read',
+    );
+  } else {
+    if (!/app\.current_empresa_id/.test(p.qual)) {
+      errores.push('policy "audit_select" lost the app.current_empresa_id anchor: cross-tenant audit reads are back');
+    }
+    // The regression this migration closes: NULL-sucursal rows admitted to any
+    // empresa session. The admin GUC must appear bound to the NULL branch of
+    // the predicate (current_setting('app.current_es_admin'...) next to
+    // "sucursalId" IS NULL), not merely anywhere in the text.
+    if (!/"sucursalId"\s+IS NULL[\s\S]{0,40}?current_setting\('app\.current_es_admin'/i.test(p.qual)) {
+      errores.push(
+        'policy "audit_select" does not gate the "sucursalId" IS NULL branch behind app.current_es_admin: a branch-pinned non-admin session can read company-level audit rows again',
+      );
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `audit_select shape is unsafe — ${errores.join(" | ")}. `
+        + "Migration 20261223130000 must keep the empresa anchor, the empty-branch-GUC escape and the "
+        + "app.current_es_admin gate on the NULL-sucursal branch of the MOVIMIENTO_AUDITORIA SELECT policy.",
+    );
+  }
+
+  console.log("OK: audit_select gates NULL-sucursal audit rows behind app.current_es_admin");
 }
 
 /**
