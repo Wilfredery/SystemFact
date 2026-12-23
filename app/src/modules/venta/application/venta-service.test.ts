@@ -528,20 +528,62 @@ describe("cancelarVenta", () => {
 
   it("CONFIRMADA flip race loses → CONCURRENCIA_CONFLICTO, no annul/reposition/audit", async () => {
     (leerVentaEnTx as jest.Mock).mockResolvedValue({ id: 7, estado: "CONFIRMADA", sucursalId: 2, clienteId: 99, updatedAt: new Date() });
-    (cancelarVentaConfirmadaEnTx as jest.Mock).mockResolvedValue({ cancelled: false });
+    // S9 (hardening slice C2): the FACTURA `FOR UPDATE` anchor is taken BEFORE
+    // the guarded flip, so the zero-row lost-flip aborts under the FACTURA lock
+    // with nothing written (the updateMany matched no row).
+    const orden: string[] = [];
+    (leerFacturaVigenteDeVentaEnTx as jest.Mock).mockImplementationOnce(async () => {
+      orden.push("factura_for_update");
+      return { id: 80 };
+    });
+    (cancelarVentaConfirmadaEnTx as jest.Mock).mockImplementationOnce(async () => {
+      orden.push("venta_flip");
+      return { cancelled: false };
+    });
     const r = await cancelarVenta(tx, ctx, { id: 7 });
     expect(!r.ok && r.code).toBe("CONCURRENCIA_CONFLICTO");
+    expect(orden).toEqual(["factura_for_update", "venta_flip"]);
     // Nothing after the lost flip runs.
     expect(anularFacturaDeVentaEnTx).not.toHaveBeenCalled();
     expect(registrarReposicionCancelacion).not.toHaveBeenCalled();
     expect(registrarAuditFacturaEnTx).not.toHaveBeenCalled();
   });
 
-  it("CONFIRMADA but no VIGENTE invoice throws post-flip (rolls the cancel back)", async () => {
+  it("CONFIRMADA takes the FACTURA FOR UPDATE lock BEFORE the VENTA flip (S9/D9 lock order)", async () => {
+    // Global anchor FACTURA → EMPRESA → INVENTARIO (crear-devolucion.ts): the
+    // cancel must not flip VENTA while still waiting on the invoice lock, or it
+    // inverts the order every other money path on this factura uses.
+    (leerVentaEnTx as jest.Mock).mockResolvedValue({ id: 7, estado: "CONFIRMADA", sucursalId: 2, clienteId: 99, updatedAt: new Date() });
+    const orden: string[] = [];
+    (leerFacturaVigenteDeVentaEnTx as jest.Mock).mockImplementationOnce(async () => {
+      orden.push("factura_for_update");
+      return { id: 80 };
+    });
+    (cancelarVentaConfirmadaEnTx as jest.Mock).mockImplementationOnce(async () => {
+      orden.push("venta_flip");
+      return { cancelled: true };
+    });
+    const r = await cancelarVenta(tx, ctx, { id: 7 });
+    expect(r.ok).toBe(true);
+    expect(orden).toEqual(["factura_for_update", "venta_flip"]);
+  });
+
+  it("CONFIRMADA with no VIGENTE invoice: short-circuits pre-flip typed — NOTHING flipped, no writes at all (S9)", async () => {
+    // Short-circuit moved ahead of the flip: the missing invoice is detected
+    // under the FACTURA lock before any write, so it returns the same typed
+    // CONCURRENCIA_CONFLICTO the flip-lost guard returns (nothing to roll back).
+    // Concurrent double cancels land HERE (the winner already annulled) and stay
+    // a resolved typed failure, exactly as the flip-lost path always was.
     (leerVentaEnTx as jest.Mock).mockResolvedValue({ id: 7, estado: "CONFIRMADA", sucursalId: 2, clienteId: 99, updatedAt: new Date() });
     (leerFacturaVigenteDeVentaEnTx as jest.Mock).mockResolvedValue(null);
-    await expect(cancelarVenta(tx, ctx, { id: 7 })).rejects.toMatchObject({ code: "CONCURRENCIA_CONFLICTO" });
+    const r = await cancelarVenta(tx, ctx, { id: 7 });
+    expect(!r.ok && r.code).toBe("CONCURRENCIA_CONFLICTO");
+    // No VENTA flip, no annul, no reposition, no audits — zero writes.
+    expect(cancelarVentaConfirmadaEnTx).not.toHaveBeenCalled();
+    expect(anularFacturaDeVentaEnTx).not.toHaveBeenCalled();
     expect(registrarReposicionCancelacion).not.toHaveBeenCalled();
+    expect(registrarAuditVentaEnTx).not.toHaveBeenCalled();
+    expect(registrarAuditFacturaEnTx).not.toHaveBeenCalled();
   });
 
   it("CONFIRMADA: a reposition past the stock ceiling maps to venta's STOCK_MAXIMO_EXCEDIDO (thrown → rollback, no inventario leak, no cancel audits)", async () => {
