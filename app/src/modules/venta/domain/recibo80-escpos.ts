@@ -54,7 +54,10 @@ function codificarTexto(texto: string): number[] {
   const out: number[] = [];
   for (const c of texto) {
     const cp = c.codePointAt(0)!;
-    if (cp < 0x80) out.push(cp);
+    // Control bytes (and DEL) would be executed by the printer as commands
+    // (ESC/GS injection from user-controlled text), so they print as a space.
+    if (cp < 0x20 || cp === 0x7f) out.push(0x20);
+    else if (cp < 0x80) out.push(cp);
     else out.push(CP1252[c] ?? INTERROGACION);
   }
   return out;
@@ -155,8 +158,11 @@ function emitirQr(o: Salida, url: string): void {
   const datos = codificarTexto(url);
   const largo = datos.length + 3;
   o.justificar(1);
+  o.linea("QR NO FISCAL");
+  o.justificar(1);
   o.raw(GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00); // model 2
   o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x03); // module size 3
+  o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31); // error correction level M
   o.raw(GS, 0x28, 0x6b, largo & 0xff, (largo >> 8) & 0xff, 0x31, 0x50, 0x30, ...datos); // store
   o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30); // print
   o.justificar(0);

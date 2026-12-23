@@ -99,10 +99,36 @@ describe("renderizarReciboEscpos — QR (GS ( k Function B)", () => {
     expect(Array.from(b.slice(imprime + 8, imprime + 11))).toEqual([0x1b, 0x61, 0x00]);
   });
 
+  it("sets error correction level M before storing the data", () => {
+    const b = renderizarReciboEscpos(layout());
+    const ecc = indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x45, 0x31]);
+    const almacena = indiceDe(b, [...GS_K, (QR_URL.length + 3) & 0xff, (QR_URL.length + 3) >> 8, 0x31, 0x50, 0x30]);
+    expect(ecc).toBeGreaterThan(0);
+    expect(ecc).toBeLessThan(almacena);
+  });
+
+  it("prints a visible non-fiscal caption right before the QR", () => {
+    const lineas = interpretarEscpos(renderizarReciboEscpos(layout())).split("\n");
+    const i = lineas.findIndex((l) => l.startsWith("<<QR"));
+    expect(lineas[i - 1]!.trim()).toBe("QR NO FISCAL");
+  });
+
   it("emits NO QR bytes when qrUrl is null", () => {
     const b = renderizarReciboEscpos(layout({ qrUrl: null }));
     expect(indiceDe(b, GS_K)).toBe(-1);
     expect(interpretarEscpos(b)).not.toContain("<<QR");
+  });
+});
+
+describe("renderizarReciboEscpos — control byte hygiene", () => {
+  it("never lets control bytes from text reach the printer (ESC/GS injection)", () => {
+    const b = renderizarReciboEscpos(
+      layout({ qrUrl: null }, [{ kind: "texto", texto: "A\x1bB\x1dC\x00D\x7fE", alineacion: "izq" }]),
+    );
+    expect(interpretarEscpos(b)).toContain("A B C D E");
+    // Only the renderer's own init (ESC @) and code-table (ESC t) ESC bytes may exist.
+    expect(indiceDe(b, [0x1b, 0x42])).toBe(-1);
+    expect(indiceDe(b, [0x1d, 0x43])).toBe(-1);
   });
 });
 
