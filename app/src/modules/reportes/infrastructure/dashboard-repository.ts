@@ -123,6 +123,10 @@ export async function topVendedoresEnTx(
  * CURRENT `Producto.costoPromedio`, and low/out stock counts. INVENTARIO is per-branch and
  * its RLS policy anchors tenant via `SUCURSAL.empresaId`, so we pin through the sucursal
  * join (matching `cobros`/`inventario` tenant handling for a sucursal-anchored table).
+ * The PRODUCTO join is pinned to the same empresa as the sucursal (hardening slice C3,
+ * design D14b): an INVENTARIO row whose productoId referenced a foreign empresa's product
+ * contributes NOTHING instead of leaking that product's cost into the valuation — defense
+ * in depth on top of RLS, mirroring the multi-tenant rule for every raw join.
  * An `agotado` is stock ≤ 0; `bajoStock` is 0 < cantidad ≤ stockMinimo.
  */
 export async function estadoInventarioEnTx(
@@ -144,8 +148,8 @@ export async function estadoInventarioEnTx(
         WHERE i."cantidad" <= 0
       )::int                                                          AS "agotados"
     FROM "INVENTARIO" i
-    JOIN "PRODUCTO" p ON p."id" = i."productoId"
     JOIN "SUCURSAL" s ON s."id" = i."sucursalId"
+    JOIN "PRODUCTO" p ON p."id" = i."productoId" AND p."empresaId" = s."empresaId"
     WHERE s."empresaId" = ${ctx.empresaId}
       AND (${sucursal}::int IS NULL OR i."sucursalId" = ${sucursal})`;
   return {

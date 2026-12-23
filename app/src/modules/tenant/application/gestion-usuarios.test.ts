@@ -538,20 +538,43 @@ describe("moverUsuarioDeSucursal", () => {
   });
 });
 
-describe("reemplazarRolesEnTx pins the deleteMany to the session empresaId", () => {
+describe("reemplazarRolesEnTx pins the writes to the session empresa (design D14a)", () => {
   const { reemplazarRolesEnTx } = jest.requireActual<
     typeof import("../infrastructure/usuario-gestion-repository")
   >("../infrastructure/usuario-gestion-repository");
 
-  it("scopes the delete to the usuario of the given empresa (other empresas out of reach)", async () => {
+  const txRoles = (opts: {
+    usuario?: { id: number } | null;
+    rolCount?: number;
+  }) => {
     const deleteMany = jest.fn().mockResolvedValue({ count: 2 });
     const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const findFirst = jest
+      .fn()
+      .mockResolvedValue("usuario" in opts ? opts.usuario : { id: 20 });
+    const count = jest.fn().mockResolvedValue(opts.rolCount ?? 2);
     const txReal = {
+      usuario: { findFirst },
+      rol: { count },
       usuarioRol: { deleteMany, createMany },
     } as unknown as PrismaTx;
+    return { txReal, deleteMany, createMany, findFirst, count };
+  };
 
-    await reemplazarRolesEnTx(txReal, 20, [1, 2], 9);
+  it("scopes the delete to the usuario of the given empresa (other empresas out of reach)", async () => {
+    const { txReal, deleteMany, createMany, findFirst, count } = txRoles({});
 
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [1, 2], 9);
+
+    expect(resultado).toBe("APLICADO");
+    // (a) the real tenant pin: the target user checked against the empresa.
+    expect(findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 20, empresaId: 9 } }),
+    );
+    // (b) every rolId validated as active in the GLOBAL catalog.
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [1, 2] }, activo: true } }),
+    );
     expect(deleteMany).toHaveBeenCalledTimes(1);
     expect(deleteMany).toHaveBeenCalledWith({
       where: { usuarioId: 20, usuario: { empresaId: 9 } },
@@ -565,5 +588,57 @@ describe("reemplazarRolesEnTx pins the deleteMany to the session empresaId", () 
         { usuarioId: 20, rolId: 2 },
       ],
     });
+  });
+
+  it("a user of ANOTHER empresa is refused with USUARIO_FORANEO and zero role writes", async () => {
+    const { txReal, deleteMany, createMany } = txRoles({ usuario: null });
+
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [1, 2], 9);
+
+    expect(resultado).toBe("USUARIO_FORANEO");
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("an UNKNOWN rolId is refused with ROL_NO_VALIDO before any write", async () => {
+    const { txReal, deleteMany, createMany } = txRoles({ rolCount: 1 }); // asked 2, 1 active exists
+
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [1, 999], 9);
+
+    expect(resultado).toBe("ROL_NO_VALIDO");
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("an INACTIVE rolId (count below the requested distinct set) is refused with ROL_NO_VALIDO", async () => {
+    const { txReal, deleteMany, createMany } = txRoles({ rolCount: 0 });
+
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [7], 9);
+
+    expect(resultado).toBe("ROL_NO_VALIDO");
+    expect(deleteMany).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it("an empty role set skips catalog validation and clears the roles (APLICADO)", async () => {
+    const { txReal, deleteMany, createMany, count } = txRoles({ rolCount: 0 });
+
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [], 9);
+
+    expect(resultado).toBe("APLICADO");
+    expect(count).not.toHaveBeenCalled();
+    expect(deleteMany).toHaveBeenCalledTimes(1);
+    expect(createMany).toHaveBeenCalledWith({ data: [] });
+  });
+
+  it("duplicate ids validate once against the distinct set", async () => {
+    const { txReal, count } = txRoles({ rolCount: 2 });
+
+    const resultado = await reemplazarRolesEnTx(txReal, 20, [1, 1, 2], 9);
+
+    expect(resultado).toBe("APLICADO");
+    expect(count).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { in: [1, 2] }, activo: true } }),
+    );
   });
 });

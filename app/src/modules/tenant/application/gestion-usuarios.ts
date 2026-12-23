@@ -185,12 +185,18 @@ export async function cambiarRolesUsuario(
   );
   if (!aplicado.aplicado) return rechazo(TEN_CONCURRENCIA_CONFLICTO);
 
-  await reemplazarRolesEnTx(
+  // Design D14a: the repository now ENFORCES the tenant pin and the active-
+  // catalog rule itself. Via this sole caller both were already validated
+  // above (same transaction), so a refusal here is a defense-in-depth signal;
+  // it still maps to the stable typed codes and writes no roles.
+  const reemplazo = await reemplazarRolesEnTx(
     tx,
     objetivo.id,
     catalogo.map((rol) => rol.id),
     ctx.empresaId,
   );
+  if (reemplazo === "USUARIO_FORANEO") return rechazo(TEN_USUARIO_NO_ENCONTRADO);
+  if (reemplazo === "ROL_NO_VALIDO") return rechazo(TEN_ROL_NO_VALIDO);
   await registrarAuditUsuarioEnTx(
     tx,
     ctx,

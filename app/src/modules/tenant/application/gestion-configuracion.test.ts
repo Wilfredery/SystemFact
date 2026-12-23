@@ -24,6 +24,15 @@ jest.mock("../infrastructure/administracion-config-repository", () => ({
 jest.mock("@/modules/auditoria/application/auditoria-write-port", () => ({
   registrarEventoAuditoriaEnTx: jest.fn(),
 }));
+// The EMPRESA anchor is a raw-SQL infrastructure primitive; the unit layer
+// mocks it and pins the CALL ORDER (design D12: the lock must precede the
+// `actual` read). The real two-transaction behavior lives in
+// itbis-primera-ventana.integration.test.ts.
+jest.mock("../infrastructure/empresa-lock", () => ({
+  bloquearEmpresaEnTx: jest.fn(),
+}));
+
+import { bloquearEmpresaEnTx } from "../infrastructure/empresa-lock";
 
 const ctx: TenantCtx = { empresaId: 1, sucursalId: 2, usuarioId: 3, esAdmin: true };
 const tx = {} as unknown as PrismaTx;
@@ -61,6 +70,29 @@ describe("guardarTasasItbis", () => {
     if (!r.ok) return;
     expect(r.data.cambioAplicado).toBe(false);
     expect(registrarEventoAuditoriaEnTx).not.toHaveBeenCalled();
+  });
+
+  it("takes the EMPRESA row lock BEFORE reading the current window (design D12)", async () => {
+    (tx.configuracionEmpresa as unknown as Record<string, unknown>) = {
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      create: jest.fn().mockResolvedValue({ id: 99 }),
+      findFirst: jest.fn().mockResolvedValue(null),
+    };
+    const r = await guardarTasasItbis(tx, ctx, "18,16,0,7", AHORA);
+    expect(r.ok).toBe(true);
+    expect(bloquearEmpresaEnTx).toHaveBeenCalledWith(tx, ctx.empresaId);
+    expect(bloquearEmpresaEnTx).toHaveBeenCalledTimes(1);
+    // The anchor is the FIRST statement: no read (and no write) runs without it.
+    expect((bloquearEmpresaEnTx as jest.Mock).mock.invocationCallOrder[0]).toBeLessThan(
+      (leerTasaItbisConfigEnTx as jest.Mock).mock.invocationCallOrder[0],
+    );
+  });
+
+  it("a pure parse failure never reaches the lock (no read, no write)", async () => {
+    const r = await guardarTasasItbis(tx, ctx, "18,,16", AHORA);
+    expect(!r.ok && r.code).toBe("TEN_TASA_ITBIS_INVALIDA");
+    expect(bloquearEmpresaEnTx).not.toHaveBeenCalled();
+    expect(leerTasaItbisConfigEnTx).not.toHaveBeenCalled();
   });
 
   it("closes the current row (version-checked) and opens the new one", async () => {

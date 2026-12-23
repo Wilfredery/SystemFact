@@ -8,12 +8,19 @@
  * change keep their stored rates, and past windows remain readable.
  * Idempotent: saving the same set again is a no-op (no new row, no audit).
  *
- * Concurrency: the close is a version-checked `updateMany` (optimistic
- * locking); a lost race returns `TEN_CONCURRENCIA_CONFLICTO` so the UI reloads
- * and the user retries explicitly. The new row's `vigenciaInicio` steps
- * forward 1 ms past any existing row with the same instant (two edits in the
- * same millisecond), so the compound unique `(empresaId, clave,
- * vigenciaInicio)` never fires for this path.
+ * Concurrency: the EMPRESA row lock (shared tenant-infrastructure helper,
+ * hardening slice C3 design D12) is taken at the TOP of the use case, BEFORE
+ * the current-row read: the only unique is `(empresaId, clave,
+ * vigenciaInicio)` — there is no single-open-window constraint — so without
+ * the pre-read lock two concurrent FIRST saves could both read `null` and
+ * insert two open windows at different instants. The blocked writer
+ * re-evaluates the committed state after the lock and takes the normal
+ * close-and-reopen path. The close is a version-checked `updateMany`
+ * (optimistic locking); a lost race returns `TEN_CONCURRENCIA_CONFLICTO` so
+ * the UI reloads and the user retries explicitly. The new row's
+ * `vigenciaInicio` steps forward 1 ms past any existing row with the same
+ * instant (two edits in the same millisecond), so the compound unique never
+ * fires for this path.
  *
  * Authorization: Administrador only, enforced by the HTTP action (role check
  * inside the tenant transaction) and independently by the RLS policy
@@ -46,6 +53,7 @@ import {
   vigenciaInicioLibreTasaItbisEnTx,
   type FilaTasaItbisConfig,
 } from "../infrastructure/administracion-config-repository";
+import { bloquearEmpresaEnTx } from "../infrastructure/empresa-lock";
 
 export interface TasaItbisGuardada {
   readonly valor: string;
@@ -78,6 +86,12 @@ export async function guardarTasasItbis(
     };
   }
   const valorNuevo = parseo.tasas.join(",");
+
+  // Serialize BEFORE the read (design D12): the FIRST save has no row to
+  // lock, so the empresa row is the anchor; the loser's `actual` read below
+  // runs after the winner committed and sees exactly one open window. A pure
+  // parse failure never reaches the lock (zero writes, zero waiting).
+  await bloquearEmpresaEnTx(tx, ctx.empresaId);
 
   const actual: FilaTasaItbisConfig | null = await leerTasaItbisConfigEnTx(
     tx,
