@@ -43,7 +43,7 @@ import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransac
  */
 async function ejecutarYRestaurar<T>(
   tx: PrismaTx,
-  ctx: TenantCtx,
+  ctx: Pick<TenantCtx, "sucursalId">,
   lectura: (tx: PrismaTx) => Promise<T>,
 ): Promise<T> {
   let resultado: T;
@@ -61,7 +61,10 @@ async function ejecutarYRestaurar<T>(
   return resultado;
 }
 
-async function restaurarSucursal(tx: PrismaTx, ctx: TenantCtx): Promise<void> {
+async function restaurarSucursal(
+  tx: PrismaTx,
+  ctx: Pick<TenantCtx, "sucursalId">,
+): Promise<void> {
   await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', ${String(
     ctx.sucursalId,
   )}, true)`;
@@ -71,10 +74,27 @@ async function restaurarSucursal(tx: PrismaTx, ctx: TenantCtx): Promise<void> {
  * Run `lectura` with the branch GUC cleared (company-wide over the pinned empresa), then
  * restore it in `finally` — including when `lectura` throws. The callback receives the
  * SAME `tx` so it runs inside the caller's transaction (never a nested one).
+ *
+ * The restore target is ONLY the acting branch id, so a caller that holds just
+ * `(empresaId, sucursalId)` — the correlativo allocators, which take the EMPRESA row
+ * lock inline before widening — may pass `{ sucursalId }` instead of a full ctx
+ * (T8 dedup). Existing full-`TenantCtx` callers stay type-compatible: `TenantCtx`
+ * satisfies the narrow signature, and the wide overload keeps the visible
+ * `TenantCtx` shape for `jest.spyOn`/typed mocks of this export.
  */
 export async function conSucursalAmpliadaEnTx<T>(
   tx: PrismaTx,
+  ctx: Pick<TenantCtx, "sucursalId">,
+  lectura: (tx: PrismaTx) => Promise<T>,
+): Promise<T>;
+export async function conSucursalAmpliadaEnTx<T>(
+  tx: PrismaTx,
   ctx: TenantCtx,
+  lectura: (tx: PrismaTx) => Promise<T>,
+): Promise<T>;
+export async function conSucursalAmpliadaEnTx<T>(
+  tx: PrismaTx,
+  ctx: Pick<TenantCtx, "sucursalId">,
   lectura: (tx: PrismaTx) => Promise<T>,
 ): Promise<T> {
   // SET LOCAL (is_local=true): clear the branch GUC — the ONLY tenant GUC we ever touch.

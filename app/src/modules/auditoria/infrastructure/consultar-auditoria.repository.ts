@@ -44,6 +44,7 @@ import { type Prisma } from "@/generated/prisma/client";
 import { tenantFilter, type TenantCtx } from "@/modules/tenant/domain/tenant";
 import { tenantWhere } from "@/modules/tenant/infrastructure/tenant-where";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import {
   CAMPOS_TEXTO_LIBRE,
   MAX_OPCIONES_USUARIOS,
@@ -92,26 +93,16 @@ export interface ConsultaAuditoriaConOpcionesLeida extends ConsultaAuditoriaLeid
 
 /**
  * Runs `leer` with the branch GUC cleared (company-wide RLS under the pinned
- * empresa) and restores the caller's branch in `finally`. The restore is
- * unconditional: the transaction is not ours to leave in a widened state.
+ * empresa) and restores the caller's branch in the shared helper's `finally`
+ * (`conSucursalAmpliadaEnTx`, T8 dedup). The restore is unconditional: the
+ * transaction is not ours to leave in a widened state.
  */
 async function enVentanaEmpresa<T>(
   tx: PrismaTx,
   ctx: TenantCtx,
   leer: () => Promise<T>,
 ): Promise<T> {
-  // SET LOCAL: clear the branch GUC so RLS widens to the whole company. This
-  // is the ONLY tenant GUC we ever touch here — the empresa GUC stays pinned.
-  await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', '', true)`;
-  try {
-    return await leer();
-  } finally {
-    // Restore the branch GUC (SET LOCAL) so any later statement in the SAME
-    // transaction sees the caller's branch again.
-    await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', ${String(
-      ctx.sucursalId,
-    )}, true)`;
-  }
+  return conSucursalAmpliadaEnTx(tx, ctx, leer);
 }
 
 /**
