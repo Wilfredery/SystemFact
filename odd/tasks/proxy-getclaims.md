@@ -1,9 +1,11 @@
 # Proxy session gate: verify JWTs locally with `getClaims()` instead of `getUser()` per request
 
-> **Status:** DESIGN **JUDGMENT: APPROVED** (2026-12-22, round 1 of max 2: round 1 found
-> two CRITICAL rows — revoked-session redirect loop — fixed and both re-judged
-> `verified`; ledger `odd/tasks/proxy-getclaims-jd-ledger.md`). Implementation (T2) may
-> start.
+> **Status:** IMPLEMENTED + INDEPENDENT VERIFY PASSED (2026-12-22). Judgment Day round 1
+> APPROVED (JD-A-001 + JD-B-001 verified; ledger `odd/tasks/proxy-getclaims-jd-ledger.md`).
+> Commits: 866b7e3 (design+ledger), 701404c (proxy.ts + proxy.test.ts + E2E revoked case),
+> 25c0342 (bump 0.87.4), boundary-pin commit + this docs evidence. tsc 0, lint 0 errors,
+> focused 21/21, full suite 350 suites / 4395 tests, `gentle-ai-verify` 7/7 PASS. PR pending
+> (owner-authored PR auto-merges on green; then deploy + smoke + demo lane + tag v0.87.4).
 > `Risk: item 2` (security: the auth gate in `proxy.ts`). `Risk: item 6` (the
 > `proxy.test.ts` suite is the only automated guard for the gate; new pins required).
 > One PR, PATCH bump 0.87.4 (touches `app/src/**` → deploy + prod smoke required).
@@ -242,20 +244,41 @@ which one the proxy used):
 ## Tasks
 
 - T1 [S1-S3] Design + JD dual blind review → fixes → APPROVED. Route: JD (jd-judge-a +
-  jd-judge-b, max 2 rounds). Commit: pending
+  jd-judge-b, max 2 rounds). Commit: 866b7e3
 - T2 Update `proxy.test.ts` (RED: `getClaims` on protected paths, `getUser` kept on
   `/login`, revoked-session `/login` served with cookies cleared) then `proxy.ts`
   (path split `getClaims`/`getUser`), focused + full checks. Add the E2E
   revoked-session case in `app/e2e/auth-gate.spec.ts` in the same commit.
-  Route: inline after JD APPROVED. Commit: pending
+  Route: inline after JD APPROVED. Commit: 701404c
 - T3 Independent `gentle-ai-verify`, PATCH bump 0.87.4 + changelog + evidence, PR
   (merge+deploy only for owner-authored PR `Wilfredery`). Route: inline; verify:
-  gentle-ai-verify. Commit: pending
+  gentle-ai-verify. Commit: 25c0342 (bump), 7750627 (boundary pin), this docs commit
 
 ## Log
 
 - L1 (owner, 2026-12-22, verbatim): "Check, recheck, evaluate and audit before to implement, go"
 - L2 (owner, 2026-12-22, verbatim): "Go with JD"
+- L5 (2026-12-22): Judgment Day round 1: judges A (`mxzdgqai-3-hbdm`) and B
+  (`mxzdgqan-4-bgij`) found two CRITICAL rows (revoked-session redirect loop,
+  JD-A-001 / JD-B-001) + WARNING/SUGGESTION rows. `jd-fix-agent` (`mxzdst4c-5-uxyg`)
+  revised the design (path split: `/login` keeps `getUser()`, protected paths use
+  `getClaims()`; tests pins + revoked-session E2E case). Scoped re-judgment:
+  `JD-A-001` verified, `JD-B-001` verified → **JUDGMENT: APPROVED** (round 1 of max 2).
+  Ledger: `odd/tasks/proxy-getclaims-jd-ledger.md`; design+ledger commit `866b7e3`.
+- L6 (2026-12-22): T2 implemented (`701404c`): `proxy.ts` path split + try/catch fail-closed
+  on `getClaims` throws (JD WARNING hardening); `proxy.test.ts` mocks both spies, 20/20
+  focused; `e2e/auth-gate.spec.ts` revoked-session journey (global logout, login form,
+  ≤2 navigations, cookies cleaned, no CSP violations). tsc 0, lint 0 errors, GGA review
+  passed (2 cosmetic observations). Full suite + independent verify pending.
+- L7 (2026-12-22): Independent `gentle-ai-verify` (mxze9qpq-8-v1r4) — **7/7 PASS, no
+  blockers**: implementation matches JD-approved design (only proxy.ts block changed;
+  CSP/x-sf-path/legal/createProxyClient/matcher/server identity unchanged); loop designed
+  out; proxy.test.ts 20/20 (verifier ran it); tsc 0; bump guard OK (0.87.3 → 0.87.4);
+  commits OK; E2E revoked case static PASS (runtime first test in CI — local stack not
+  running). Advisories: E2E runtime unverified locally; cookie assertion filters non-empty
+  values (semantics fine). Verifier's durable probe added: look-alike `/loginx` stays
+  protected (getClaims, never getUser) → proxy.test.ts 21/21. Full suite: 350 suites /
+  4395 tests green.
 - L3 (2026-12-22): Pre-design audit recorded: anonymous `/login` has no Supabase network call
   (auth-js source + prod TTFB parity); signed-in requests pay `GET /auth/v1/user`
   ~82-97ms warm (172ms cold) on every matched request; JWKS returns ES256 key;
