@@ -6,7 +6,11 @@
  * producto column of its own, so the tenant anchor is its `inventario` relation:
  * `inventario.sucursalId = ctx.sucursalId` AND `inventario.sucursal.empresaId =
  * ctx.empresaId` (the same `inventarioTenantWhere` the stock list uses), in the
- * query itself and in addition to RLS (`movinventario_isolation`).
+ * query itself and in addition to RLS (`movinventario_select`; the table is
+ * append-only in the database since migration
+ * `20261223130000_audit_select_and_movinventario_appendonly` — no UPDATE or
+ * DELETE policy exists and the `movimiento_inventario_appendonly` trigger
+ * refuses any mutation attempt).
  *
  * Callers must pass the plain tenant `PrismaTx` (branch GUC pinned). Never run
  * this inside a widened/blanked-branch transaction such as the one behind

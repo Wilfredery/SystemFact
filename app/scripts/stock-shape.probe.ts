@@ -265,7 +265,19 @@ async function limpiar(s: Seeds): Promise<void> {
   await sdb.anulacion.deleteMany({ where: { empresaId: s.empresaId } });
   await sdb.pago.deleteMany({ where: { empresaId: s.empresaId } });
   await sdb.detalleNotaCredito.deleteMany({ where: { productoId: { in: [s.productoPId, s.productoQId] } } });
-  await sdb.movimientoInventario.deleteMany({ where: { inventarioId: { in: [s.inventarioPId, s.inventarioQId] } } });
+  // MOVIMIENTO_INVENTARIO is append-only at the DATABASE level since hardening
+  // slice B2 (migration 20261223130000: statement-level trigger
+  // `movimiento_inventario_appendonly` raises MOVIMIENTO_INVENTARIO_INMUTABLE on
+  // any UPDATE/DELETE — it fires for the superuser too). The probe's dev-only
+  // cleanup disables the trigger around the delete INSIDE ONE transaction:
+  // Postgres DDL is transactional, so any failure rolls the whole block back and
+  // the trigger is left ENABLED — the same never-unprotected guarantee the audit
+  // cleanup above gives, without needing a verify step.
+  await sdb.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe('ALTER TABLE "MOVIMIENTO_INVENTARIO" DISABLE TRIGGER movimiento_inventario_appendonly');
+    await tx.movimientoInventario.deleteMany({ where: { inventarioId: { in: [s.inventarioPId, s.inventarioQId] } } });
+    await tx.$executeRawUnsafe('ALTER TABLE "MOVIMIENTO_INVENTARIO" ENABLE TRIGGER movimiento_inventario_appendonly');
+  });
   await sdb.notaCredito.deleteMany({ where: { empresaId: s.empresaId } });
   await sdb.notaDebito.deleteMany({ where: { empresaId: s.empresaId } });
   await sdb.factura.deleteMany({ where: { empresaId: s.empresaId } });

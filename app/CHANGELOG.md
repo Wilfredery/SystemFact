@@ -1,3 +1,9 @@
+## [0.87.8](https://github.com/Wilfredery/SystemFact/compare/v0.87.7...v0.87.8) (2026-12-23)
+
+### Bug Fixes
+
+* **seguridad:** hardening slice B2 (auditoría 2026-12-13, S2/S3/S4): la migración `20261223130000_audit_select_and_movinventario_appendonly` recrea `audit_select` para que las filas de auditoría con `sucursalId IS NULL` (LOGIN/LOGOUT y acciones de empresa) solo sean visibles con `app.current_es_admin = 'true'` — una sesión fijada a una sucursal sin rol admin ya no lee el historial de acceso de toda la empresa; la escapatoria empresa-wide (GUC de sucursal vacío) se conserva; `movinventario_isolation` (`FOR ALL`) se reemplaza por `movinventario_select` + `movinventario_insert` con el predicado de sucursal en el `WITH CHECK` (semántica del slice B1), y el trigger statement-level `movimiento_inventario_appendonly` convierte cualquier UPDATE/DELETE en el error explícito `MOVIMIENTO_INVENTARIO_INMUTABLE` (función endurecida con `search_path = ''`); `verify-rls.ts` afirma el trigger, la forma de las dos políticas y el gate de `audit_select`; prueba de integración de comportamiento y forma (10/10); el probe `stock-shape.probe.ts` envuelve su limpieza de movimientos dentro de la transacción que deshabilita y re-habilita el trigger.
+
 ## [0.87.7](https://github.com/Wilfredery/SystemFact/compare/v0.87.6...v0.87.7) (2026-12-23)
 
 ### Bug Fixes
