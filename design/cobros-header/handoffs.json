@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "02-tipografia-pura.html",
+  "handoffs": {
+    "02-tipografia-pura.html": {
+      "status": "implemented",
+      "queued": true,
+      "sentAt": "2026-12-17T19:27:33.515Z",
+      "startedAt": "2026-12-17T19:28:55.686Z",
+      "implementedAt": "2026-12-17T19:33:53.139Z",
+      "note": "Artboard 02 implemented on CxcBoardScreen: one header row (serif text-3xl title left with 34ch subtitle cap, three inline figure columns right with dotted separators, hero total 34px, mora red with \"RD$ X vencido\" detail), actions row under a hairline border-t. Verified in a real browser at 1093×600 / 1366×768 / 1920×1080 — one row everywhere, no wrapped money.",
+      "previewUrl": "http://localhost:3000/cobros"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "title": "Factura 80mm — thermal receipt design",
+  "brief": "Design canvas for the 80mm thermal receipt lane (classic 254-06 NCF, ESC/POS + virtual preview). Owner reviews the paper format and decides the optional non-fiscal QR before implementation. Spec: odd/tasks/factura-print-80mm.md.",
+  "feature": "odd/tasks/factura-print-80mm.md",
+  "artboards": [
+    {
+      "file": "01-b02-clasica-sin-qr.html",
+      "title": "B02 clásica, sin QR",
+      "tradeoff": "Truthful classic-NCF baseline; no QR and no extras — smallest scope",
+      "width": 980,
+      "height": 1240
+    },
+    {
+      "file": "02-b02-con-qr-no-fiscal.html",
+      "title": "B02 con QR no fiscal (app link)",
+      "tradeoff": "Adds a real, non-fiscal QR to the invoice view; slightly longer receipt",
+      "width": 980,
+      "height": 1360
+    },
+    {
+      "file": "03-b01-credito-fiscal.html",
+      "title": "B01 crédito fiscal + CANCELADA banner",
+      "tradeoff": "Mandatory client block and voided-reprint banner shown; only needed if B01 is printed on paper",
+      "width": 980,
+      "height": 1460
+    }
+  ]
+}

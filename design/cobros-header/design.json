@@ -1,0 +1,27 @@
+{
+  "title": "Cobros — header del resumen de cuentas por cobrar",
+  "brief": "Rediseño del encabezado de «Cuentas por cobrar» (owner 2026-12-17): no le agrada la tira de tres tarjetas KPI flotando arriba a la derecha con espacio vacío a su izquierda (fix/cobrosResumen.png). Tres direcciones estructuralmente distintas para componer título + cifras + búsqueda, touch-first, viewport efectivo del dueño ≈1093×600 y par mínimo 1366/1920. Tokens del registro ratificado (app/src/app/globals.css); serif Georgia como sustituto visual de Source Serif 4.",
+  "artboards": [
+    {
+      "file": "01-banda-resumen.html",
+      "title": "Banda de resumen",
+      "tradeoff": "Una banda full-width bajo el título agrupa las tres cifras en un solo grupo con separadores punteados; más contexto por cifra (detalle secundario), cuesta una fila más de alto.",
+      "width": 1366,
+      "height": 420
+    },
+    {
+      "file": "02-tipografia-pura.html",
+      "title": "Tipografía pura",
+      "tradeoff": "Todo en UNA fila: título a la izquierda, cifras en línea a la derecha sin contenedores; el más compacto (gana espacio vertical para la tabla), pero sin panel que separe el resumen del contenido.",
+      "width": 1366,
+      "height": 380
+    },
+    {
+      "file": "03-panel-destacado.html",
+      "title": "Panel destacado",
+      "tradeoff": "Título, cifras y búsqueda viven dentro de UN panel integrado estilo libro mayor; el más cohesionado visualmente, el que más alto ocupa el header.",
+      "width": 1366,
+      "height": 440
+    }
+  ]
+}
