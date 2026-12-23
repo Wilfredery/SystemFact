@@ -1,3 +1,9 @@
+## [0.87.9](https://github.com/Wilfredery/SystemFact/compare/v0.87.8...v0.87.9) (2026-12-23)
+
+### Bug Fixes
+
+* **seguridad:** hardening slice B3 (auditoría 2026-12-13, S5/S6): la migración `20261223140000_suscripcion_bootstrap_scope` reescribe el cuerpo de `systemfact_suscripcion_empresa_insert()` (trigger `empresa_crea_suscripcion`, AFTER INSERT ON EMPRESA) para que capture el valor previo de `app.is_bootstrap`, lo fije a `'true'` solo alrededor del INSERT de `SUSCRIPCION` y lo restaure a `COALESCE(v_prev, '')` después — antes, toda sentencia posterior de la transacción insertora corría como bootstrap; el aprovisionamiento (`provision-empresa.ts`) conserva su propia bandera y la definición del trigger no cambia. Prueba de integración contra la BD real (`suscripcion-bootstrap-scope.integration.test.ts`, RED→GREEN) afirma los tres escenarios: llamada sin bandera vuelve a no-bootstrap con la fila `PRUEBA` creada, llamada con bandera la conserva, y el rol menos privilegiado sigue sin poder escribir el libro sin la bandera. Decisiones registradas en `odd/tasks/security-audit-2026-12-13-fixes.md`: D6 (búsqueda SECURITY DEFINER de las banderas GUC) aplazada con su desencadenante de revisión; D7 (lecturas empresa-wide de factura/boleta por clave única) queda por diseño; D17 (sufijo de imágenes en el matcher del proxy) se descarta porque esas peticiones nunca llegan a una ruta protegida ni al layout `(app)`.
+
 ## [0.87.8](https://github.com/Wilfredery/SystemFact/compare/v0.87.7...v0.87.8) (2026-12-23)
 
 ### Bug Fixes
