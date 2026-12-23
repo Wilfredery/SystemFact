@@ -15,6 +15,19 @@ jest.mock("@/modules/tenant/infrastructure/tenant-runtime", () => ({
     sucursalNombre: "S",
     esAdmin: false,
   }),
+  // D16 (S16): the layout now reads the three-way session state; this gate
+  // suite always renders the active shell.
+  resolverEstadoSesionTenant: async () => ({
+    estado: "activo",
+    ctx: {
+      empresaId: 1,
+      sucursalId: 9,
+      usuarioId: 2,
+      esAdmin: false,
+      empresaNombre: "E",
+      sucursalNombre: "S",
+    },
+  }),
 }));
 jest.mock("@/shared/ui/app-shell/shell", () => ({
   AuthShell: ({ children }: { children: unknown }) => children,

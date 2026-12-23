@@ -8,7 +8,11 @@
  * pin exactly that: resolution by `sub` (never email), the enumerated select
  * (no over-fetch), the login-flow RLS pin, and the derived `esAdmin`.
  */
-import { getCurrentTenantContext } from "@/modules/tenant/infrastructure/tenant-runtime";
+import {
+  getCurrentTenantContext,
+  getCurrentTenantHeader,
+  resolverEstadoSesionTenant,
+} from "@/modules/tenant/infrastructure/tenant-runtime";
 
 const SUB_A = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
 
@@ -214,5 +218,130 @@ describe("getCurrentTenantContext — resolution by sub, NOT by email", () => {
       ).resolves.toBeNull();
     }
     expect(usuario.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * D16 (S16, hardening slice C4) — the three-way session resolution the `(app)`
+ * layout and the `/sesion-invalida` route handler consume:
+ *   - active context            → `{ estado: "activo", ctx }`
+ *   - inactive mapped USUARIO   → `{ estado: "inactivo_mapeado", empresaId, usuarioId }`
+ *   - authenticated but no resolvable row (unmapped sub / `authUserId` NULL /
+ *     empresa gate) → `{ estado: "irresoluble" }`
+ *   - no session                → `null` (unchanged contract)
+ */
+describe("resolverEstadoSesionTenant — three-way resolution (D16, S16)", () => {
+  const filaActiva = {
+    id: 42,
+    empresaId: 7,
+    sucursalId: 3,
+    activo: true,
+    roles: [{ rol: { nombre: "Cajero" } }],
+    empresa: { nombreComercial: "Empresa Demo" },
+    sucursal: { nombre: "Centro" },
+  };
+
+  it("returns the active context for an active mapped user", async () => {
+    usuario.findFirst.mockResolvedValue(filaActiva);
+
+    await expect(
+      resolverEstadoSesionTenant(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toEqual({
+      estado: "activo",
+      ctx: {
+        empresaId: 7,
+        sucursalId: 3,
+        usuarioId: 42,
+        esAdmin: false,
+        roles: ["Cajero"],
+        empresaNombre: "Empresa Demo",
+        sucursalNombre: "Centro",
+      },
+    });
+  });
+
+  it("returns the inactive-mapped state carrying empresaId/usuarioId (audit anchor)", async () => {
+    usuario.findFirst.mockResolvedValue({ ...filaActiva, activo: false });
+
+    await expect(
+      resolverEstadoSesionTenant(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toEqual({
+      estado: "inactivo_mapeado",
+      empresaId: 7,
+      usuarioId: 42,
+    });
+  });
+
+  it("returns the unresolvable state when the session has no mapped USUARIO row", async () => {
+    usuario.findFirst.mockResolvedValue(null);
+
+    await expect(
+      resolverEstadoSesionTenant(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toEqual({ estado: "irresoluble" });
+  });
+
+  it("returns the unresolvable state when the tenant kill switch hides the row", async () => {
+    // `buscarUsuarioPorAuthSub` returns null for an INACTIVE empresa — the row
+    // resolves as unresolvable, never as an audit anchor.
+    usuario.findFirst.mockResolvedValue(filaActiva);
+    empresa.findUnique.mockResolvedValue({ activa: false });
+
+    await expect(
+      resolverEstadoSesionTenant(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toEqual({ estado: "irresoluble" });
+  });
+
+  it("returns null (no session) without querying", async () => {
+    await expect(
+      resolverEstadoSesionTenant(supabaseWithUser(null) as never),
+    ).resolves.toBeNull();
+    expect(usuario.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCurrentTenantHeader — unchanged contract over the three-way resolver", () => {
+  const filaActiva = {
+    id: 42,
+    empresaId: 7,
+    sucursalId: 3,
+    activo: true,
+    roles: [{ rol: { nombre: "Administrador" } }],
+    empresa: { nombreComercial: "Empresa Demo" },
+    sucursal: { nombre: "Centro" },
+  };
+
+  it("returns the header context for an active mapped user", async () => {
+    usuario.findFirst.mockResolvedValue(filaActiva);
+
+    await expect(
+      getCurrentTenantHeader(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toEqual({
+      empresaId: 7,
+      sucursalId: 3,
+      usuarioId: 42,
+      esAdmin: true,
+      roles: ["Administrador"],
+      empresaNombre: "Empresa Demo",
+      sucursalNombre: "Centro",
+    });
+  });
+
+  it("returns null for an inactive mapped user (historical contract)", async () => {
+    usuario.findFirst.mockResolvedValue({ ...filaActiva, activo: false });
+
+    await expect(
+      getCurrentTenantHeader(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toBeNull();
+  });
+
+  it("returns null for an unresolvable session and for no session", async () => {
+    usuario.findFirst.mockResolvedValue(null);
+
+    await expect(
+      getCurrentTenantHeader(supabaseWithUser({ id: SUB_A }) as never),
+    ).resolves.toBeNull();
+    await expect(
+      getCurrentTenantHeader(supabaseWithUser(null) as never),
+    ).resolves.toBeNull();
   });
 });
