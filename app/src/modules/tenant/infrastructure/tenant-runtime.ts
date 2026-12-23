@@ -22,7 +22,7 @@
 
 import type { Prisma } from "@/generated/prisma/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { buildTenantContext, type TenantCtx } from "@/modules/tenant/domain/tenant";
+import { buildTenantContext, type EstadoSesionTenant, type TenantCtx } from "@/modules/tenant/domain/tenant";
 import {
   buscarUsuarioPorAuthSub,
   resolverAuthSubDeSesion,
@@ -123,21 +123,33 @@ export async function getCurrentTenantContext(
 }
 
 /**
- * F0.4 — the `(app)` layout's single read for the shell header.
+ * D16 (S16, hardening slice C4) — THE three-way session resolution.
  *
- * REUSE-read, not new authorization (D4.3): it replays the EXACT identity
- * resolution of {@link getCurrentTenantContext} (`resolverAuthSubDeSesion` +
- * `buscarUsuarioPorAuthSub` — the same login-flagged transaction) with a
- * WIDER select that additionally pulls the Empresa/Sucursal display names and
- * enriches the result with them. Returns the same null contract: no session /
- * inactive user → `null` and the layout redirects to `/login`.
+ * Replays the exact identity resolution of {@link getCurrentTenantContext}
+ * (`resolverAuthSubDeSesion` + `buscarUsuarioPorAuthSub`, the same
+ * login-flagged transaction) but keeps the three authenticated outcomes apart
+ * instead of collapsing them to `null` — the collapse is what made the
+ * `/login` ↔ `/dashboard` loop unfixable from a Server Component:
+ *   - `activo`             → the enriched header context;
+ *   - `inactivo_mapeado`   → row found with `activo = false`; carries the
+ *     `empresaId`/`usuarioId` anchor so `/sesion-invalida` can write the LOGOUT
+ *     audit row through the existing standalone audit path;
+ *   - `irresoluble`        → valid Auth session with NO resolvable `USUARIO`
+ *     row (unmapped sub, `authUserId` NULL, or the empresa kill switch —
+ *     `buscarUsuarioPorAuthSub` returns null): nothing to attribute, zero
+ *     writes;
+ *   - `null`               → no session at all (unchanged historical meaning).
+ *
+ * Consumers: the `(app)` layout (redirects both authenticated-not-active
+ * states to `/sesion-invalida`) and that route handler itself (re-resolves
+ * before acting, so an ACTIVE visitor is never signed out by a GET).
  */
-export async function getCurrentTenantHeader(
+export async function resolverEstadoSesionTenant(
   supabase: SupabaseClient,
-): Promise<TenantHeaderCtx | null> {
+): Promise<EstadoSesionTenant<TenantHeaderCtx> | null> {
   // Same playbook as `getCurrentTenantContext` (ADR-019 / R1.B): the lookup has
   // no tenant context yet, so auth-identity opens its own `app.is_login_flow`
-  // transaction. Reused VERBATIM per design D4.3 — zero new auth APIs.
+  // transaction.
   const authSub = await resolverAuthSubDeSesion(supabase);
   if (authSub === null) return null;
 
@@ -149,12 +161,19 @@ export async function getCurrentTenantHeader(
     roles: {
       select: { rol: { select: { nombre: true } } },
     },
-    // Wider display select (only physical names differ from the base reader;
-    // `Empresa.nombreComercial` is the ratified display name, `Sucursal.nombre`).
+    // Wider display select (F0.4 header contract; `Empresa.nombreComercial` is
+    // the ratified display name, `Sucursal.nombre`).
     empresa: { select: { nombreComercial: true } },
     sucursal: { select: { nombre: true } },
   });
-  if (usuario === null || !usuario.activo) return null;
+  if (usuario === null) return { estado: "irresoluble" };
+  if (!usuario.activo) {
+    return {
+      estado: "inactivo_mapeado",
+      empresaId: usuario.empresaId,
+      usuarioId: usuario.id,
+    };
+  }
 
   const roles = usuario.roles.map((r) => r.rol.nombre);
   const ctx = buildTenantContext(
@@ -166,10 +185,30 @@ export async function getCurrentTenantHeader(
     roles,
   );
   return {
-    ...ctx,
-    empresaNombre: usuario.empresa.nombreComercial,
-    sucursalNombre: usuario.sucursal.nombre,
+    estado: "activo",
+    ctx: {
+      ...ctx,
+      empresaNombre: usuario.empresa.nombreComercial,
+      sucursalNombre: usuario.sucursal.nombre,
+    },
   };
+}
+
+/**
+ * F0.4 — the `(app)` layout's single read for the shell header.
+ *
+ * REUSE-read, not new authorization (D4.3): it now delegates to
+ * {@link resolverEstadoSesionTenant} — the SAME identity resolution and select —
+ * and keeps the historical null contract unchanged for every existing caller:
+ * no session / inactive user / unresolvable session → `null`. The three-way
+ * detail is only consumed by the `(app)` layout and `/sesion-invalida`, which
+ * call the resolver directly.
+ */
+export async function getCurrentTenantHeader(
+  supabase: SupabaseClient,
+): Promise<TenantHeaderCtx | null> {
+  const estado = await resolverEstadoSesionTenant(supabase);
+  return estado !== null && estado.estado === "activo" ? estado.ctx : null;
 }
 
 // Re-exports for that the call site imports everything from a single module:
@@ -178,6 +217,7 @@ export async function getCurrentTenantHeader(
 export {
   buildTenantContext,
   tenantFilter,
+  type EstadoSesionTenant,
   type TenantCtx,
   type TenantFilter,
 } from "@/modules/tenant/domain/tenant";

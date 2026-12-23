@@ -107,3 +107,35 @@ export function tenantFilter(
     sucursalId: ctx.sucursalId,
   };
 }
+
+/**
+ * D16 (S16, hardening slice C4) — resultado PURO de la resolución de sesión de
+ * tenant, con los tres estados que el shell necesita distinguir.
+ *  
+ * El contrato histórico (`TenantCtx | null`) aplastaba en un solo `null` tres
+ * situaciones distintas, y esa aplastadura era el loop `/login` ↔ `/dashboard`
+ * de un usuario autenticado pero no activo: la sesión existía, el proxy la
+ * rebotaba fuera de `/login`, y el layout no podía limpiar cookies (Componente
+ * de Servidor). Ahora el consumidor decide por estado:
+ *
+ *   - `"activo"`: contexto resuelto (el `null` histórico ya no lo cubre a él);
+ *   - `"inactivo_mapeado"`: sesión válida con fila `USUARIO` `activo=false` —
+ *     lleva el ancla `empresaId`/`usuarioId` para poder atribuir el cierre
+ *     (fila LOGOUT de auditoría);
+ *   - `"irresoluble"`: sesión válida de Auth SIN fila USUARIO resoluble (sub sin
+ *     mapear, `authUserId` NULL, o la empresa apagada por el kill switch) — no
+ *     hay a quién atribuir, cero escrituras.
+ *
+ * Sin sesión sigue siendo `null` (fuera de la unión, contrato inmutable).
+ * Genérica en `TCtx` para que el dominio no conozca `TenantHeaderCtx`
+ * (infrastructure). La resolución con efectos en BD vive en
+ * `../infrastructure/tenant-runtime.ts` (`resolverEstadoSesionTenant`).
+ */
+export type EstadoSesionTenant<TCtx> =
+  | { readonly estado: "activo"; readonly ctx: TCtx }
+  | {
+      readonly estado: "inactivo_mapeado";
+      readonly empresaId: number;
+      readonly usuarioId: number;
+    }
+  | { readonly estado: "irresoluble" };

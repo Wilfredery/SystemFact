@@ -1,15 +1,17 @@
 /**
  * F0.4 — the `(app)` route-group layout: the ONLY entry doing auth reads
  * (design D4.1). Same seam every existing page uses — server `createClient()`
- * → tenant resolution → `redirect("/login")` on null — but reading the
- * header-enriched F0.4 variant so the shell receives names + esAdmin; the
- * pages below keep their current context behavior untouched.
+ * → tenant resolution → redirect on not-active — but reading the
+ * three-way session state (D16, S16) so the shell receives names + esAdmin
+ * for the active case, /login for no session, and /sesion-invalida for an
+ * authenticated-but-not-active one; the pages below keep their current
+ * context behavior untouched.
  */
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { getCurrentTenantHeader } from "@/modules/tenant/infrastructure/tenant-runtime";
+import { resolverEstadoSesionTenant } from "@/modules/tenant/infrastructure/tenant-runtime";
 import { withTenantTransaction } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import { leerPersonalizacionParaLayout } from "@/modules/ajustes/application/ajustes";
 import { construirCssPersonalizacion } from "@/modules/ajustes/domain/variables-css";
@@ -27,10 +29,20 @@ export default async function GroupLayout({
   children: React.ReactNode;
 }) {
   const supabase = await createClient();
-  const ctx = await getCurrentTenantHeader(supabase);
-  if (ctx === null) {
+  // D16 (S16): three-way resolution. No session keeps the historical /login
+  // redirect (the proxy serves that form anyway); an authenticated-but-not-
+  // active session goes to the cookie-capable `/sesion-invalida` GET instead —
+  // redirecting IT to /login was the loop, because /login bounced the still-
+  // valid session straight back here. This redirect is a document-navigation
+  // transition (layout gate), never the second hop of a Server Action.
+  const sesion = await resolverEstadoSesionTenant(supabase);
+  if (sesion === null) {
     redirect("/login");
   }
+  if (sesion.estado !== "activo") {
+    redirect("/sesion-invalida");
+  }
+  const ctx = sesion.ctx;
 
   // Terms gate (data-lifecycle S4). A read failure is shown, never treated as "nothing
   // pending"; the shell stays so the user can still sign out, and login is not affected.
