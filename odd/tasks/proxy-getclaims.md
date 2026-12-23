@@ -1,12 +1,13 @@
 # Proxy session gate: verify JWTs locally with `getClaims()` instead of `getUser()` per request
 
-> **Status:** IMPLEMENTED + INDEPENDENT VERIFY PASSED (2026-12-22). Judgment Day round 1
-> APPROVED (JD-A-001 + JD-B-001 verified; ledger `odd/tasks/proxy-getclaims-jd-ledger.md`).
+> **Status:** SHIPPED + RELEASED (2026-12-22/23 UTC). Judgment Day round 1 APPROVED
+> (JD-A-001 + JD-B-001 verified; ledger `odd/tasks/proxy-getclaims-jd-ledger.md`).
 > Commits: 866b7e3 (design+ledger), 701404c (proxy.ts + proxy.test.ts + E2E revoked case),
-> 25c0342 (bump 0.87.4), boundary-pin commit + this docs evidence. tsc 0, lint 0 errors,
-> focused 21/21, full suite 350 suites / 4395 tests, `gentle-ai-verify` 7/7 PASS. PR pending
-> (owner-authored PR auto-merges on green; then deploy + smoke + demo lane + tag v0.87.4).
-> `Risk: item 2` (security: the auth gate in `proxy.ts`). `Risk: item 6` (the
+> 25c0342 (bump 0.87.4), 7750627 (boundary pin), 41f14e0 (verify evidence) → PR #467 CI
+> 12/12 → squash-merged `1416576`; master CI green. Verify 7/7 PASS; full suite 350/4395;
+> tsc 0; lint 0 errors. Deployed `gszym2ztq` (alias `systemfact.vercel.app`); prod smoke
+> 12/0; prod demo 5/0 (NCF B01 81→82, B02 188→189, B04 274→275). Tag + Release `v0.87.4`
+> published. `Risk: item 2` (security: the auth gate in `proxy.ts`). `Risk: item 6` (the
 > `proxy.test.ts` suite is the only automated guard for the gate; new pins required).
 > One PR, PATCH bump 0.87.4 (touches `app/src/**` → deploy + prod smoke required).
 
@@ -279,6 +280,14 @@ which one the proxy used):
   values (semantics fine). Verifier's durable probe added: look-alike `/loginx` stays
   protected (getClaims, never getUser) → proxy.test.ts 21/21. Full suite: 350 suites /
   4395 tests green.
+- L8 (2026-12-22/23 UTC): RELEASED. PR #467 CI 12/12 green (revoked-session E2E passed at
+  runtime) → squash-merged `1416576`; master CI run 51210794570 green.
+  `pnpm check:legal-entity` 4/4. `vercel deploy --prod` READY 43s (`gszym2ztq`), alias
+  `systemfact.vercel.app` confirmed. Prod smoke run 51211906414: 12 ejecutados / 0
+  salteados. Prod demo run 51212309885: 5 ejecutados / 0 salteados; NCF_SECUENCIA demo
+  B01 81→82, B02 188→189, B04 274→275 (+1 each, read via Supabase SQL before/after).
+  Annotated tag `v0.87.4` on `1416576` pushed; GitHub Release published
+  (https://github.com/Wilfredery/SystemFact/releases/tag/v0.87.4; compare v0.87.3...v0.87.4).
 - L3 (2026-12-22): Pre-design audit recorded: anonymous `/login` has no Supabase network call
   (auth-js source + prod TTFB parity); signed-in requests pay `GET /auth/v1/user`
   ~82-97ms warm (172ms cold) on every matched request; JWKS returns ES256 key;
