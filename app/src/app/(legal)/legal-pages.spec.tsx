@@ -105,6 +105,26 @@ describe("/privacidad", () => {
     expect(screen.getByRole("heading", { name: "8. Seguridad" })).toBeInTheDocument();
   });
 
+  it("discloses the public invoice PDF behind the printed QR (factura-pdf-qr S2/S11)", () => {
+    render(<PrivacidadPage />);
+
+    expect(
+      screen.getByRole("heading", { name: "9. Descarga pública de facturas por QR" }),
+    ).toBeInTheDocument();
+    const texto = document.body.textContent ?? "";
+    expect(texto).toMatch(/cualquier persona que tenga el enlace del código QR impreso/);
+    expect(texto).toMatch(/durante 30 días/);
+    expect(texto).toMatch(/datos fiscales de la empresa, las líneas de la factura y los totales/);
+    expect(texto).toMatch(/nombre y el RNC del cliente solo en facturas fiscales \(B01\) a una empresa con RNC de 9 dígitos/);
+    expect(texto).toMatch(/Consumidor final/);
+    expect(texto).toMatch(/Nunca muestra el teléfono, la dirección ni la cédula/);
+    expect(texto).toMatch(/no está atado a la identidad del comprador/);
+    expect(texto).toMatch(/puede revocarlo/);
+    expect(texto).toMatch(/El comprador es el titular de los datos/);
+    expect(texto).toMatch(/no usa cookies ni rastreo/);
+    expect(texto).toMatch(/los mismos datos que ya se conservan para la factura/);
+  });
+
   it("links to the terms", () => {
     render(<PrivacidadPage />);
 

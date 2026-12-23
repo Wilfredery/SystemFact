@@ -17,6 +17,9 @@ const PUBLIC_PATHS = ["/login"];
 
 const CSP_HEADER = "Content-Security-Policy";
 
+/** Public signed-link invoice PDF route prefix (see `app/f/[segmento]/route.ts`). */
+const PREFIJO_FACTURA_PUBLICA = "/f/";
+
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(
     (path) => pathname === path || pathname.startsWith(`${path}/`),
@@ -86,6 +89,15 @@ export async function proxy(request: NextRequest) {
   // and read no session, so they skip the session refresh. The CSP header set above still
   // applies to them.
   if (isLegalPath(pathname)) {
+    return response;
+  }
+
+  // The public invoice PDF (`/f/<segmento>`, factura-pdf-qr T5) is a login-less bearer link: the
+  // route verifies the signed segment itself. It must NEVER start a session refresh here (no
+  // Supabase call, no auth cookies set) and must not bounce a visitor to /login or a signed-in
+  // user to /dashboard. The nonce CSP set above still applies. Exact prefix `/f/`: `/fx`,
+  // `/facturas` and a bare `/f` stay protected.
+  if (pathname.startsWith(PREFIJO_FACTURA_PUBLICA)) {
     return response;
   }
 

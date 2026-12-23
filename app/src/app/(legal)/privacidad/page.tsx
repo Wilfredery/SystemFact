@@ -120,7 +120,36 @@ export default function PrivacidadPage() {
         </p>
       </LegalSection>
 
-      <LegalSection titulo="9. Cambios a esta política">
+      <LegalSection titulo="9. Descarga pública de facturas por QR">
+        <p>
+          El recibo impreso de una venta puede llevar un código QR. El enlace del QR permite que{" "}
+          <strong>cualquier persona que tenga el enlace del código QR impreso</strong> descargue la
+          factura en PDF, sin iniciar sesión, durante 30 días desde su emisión. Pasado ese plazo, o
+          si la factura se anula o se cancela, el enlace deja de funcionar.
+        </p>
+        <ul className="list-disc pl-5">
+          <li>
+            El PDF muestra los datos fiscales de la empresa, las líneas de la factura y los
+            totales.
+          </li>
+          <li>
+            Muestra el nombre y el RNC del cliente solo en facturas fiscales (B01) a una empresa
+            con RNC de 9 dígitos; en cualquier otro caso muestra &quot;Consumidor final&quot;.
+          </li>
+          <li>Nunca muestra el teléfono, la dirección ni la cédula del cliente.</li>
+          <li>
+            El enlace no está atado a la identidad del comprador: quien lo tenga puede abrirlo. La
+            empresa puede revocarlo; un PDF ya descargado no se puede retirar.
+          </li>
+        </ul>
+        <p>
+          El comprador es el titular de los datos de la factura y puede ejercer sus derechos como
+          se explica en la sección 7. La descarga no usa cookies ni rastreo, y son los mismos datos
+          que ya se conservan para la factura.
+        </p>
+      </LegalSection>
+
+      <LegalSection titulo="10. Cambios a esta política">
         <p>
           Si cambiamos esta política de forma sustancial, publicaremos la nueva versión aquí con
           su fecha de vigencia (versión actual: {LEGAL_DOCUMENTS.privacidad.version}). Consulta
