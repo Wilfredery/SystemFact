@@ -105,6 +105,56 @@ describe("proxy auth gate", () => {
     );
   });
 
+  describe("public invoice PDF route is open to everyone (factura-pdf-qr T5, S9)", () => {
+    const SEGMENTO = `v1.1.2.3.${"A".repeat(43)}`;
+
+    it("/f/<segmento> without a session reaches the route: no redirect, no auth call, CSP nonce kept", async () => {
+      const response = await proxy(request(`/f/${SEGMENTO}`));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.get("content-security-policy")).toContain("nonce-");
+      expect(forwarded(response, "x-nonce")).toMatch(/\S+/);
+      expect(mockPrepararRespuesta).not.toHaveBeenCalled();
+      expect(getUser).not.toHaveBeenCalled();
+      expect(getClaims).not.toHaveBeenCalled();
+    });
+
+    it("/f/<segmento> with a session is not redirected either, and sets no cookies", async () => {
+      getUser.mockResolvedValue(SESION_OK_USER);
+      getClaims.mockResolvedValue(SESION_OK_CLAIMS);
+
+      const response = await proxy(request(`/f/${SEGMENTO}`));
+
+      expect(response.status).toBe(200);
+      expect(response.headers.get("location")).toBeNull();
+      expect(response.headers.getSetCookie()).toEqual([]);
+      expect(getUser).not.toHaveBeenCalled();
+      expect(getClaims).not.toHaveBeenCalled();
+    });
+
+    it("a look-alike (/fx/..., /facturas) is still protected", async () => {
+      getClaims.mockResolvedValue(SIN_SESION);
+
+      for (const pathname of ["/fx/abc", "/facturas", "/f"]) {
+        const response = await proxy(request(pathname));
+        expect(response.status).toBe(307);
+        expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
+      }
+    });
+
+    it("neighbours keep their behavior: /privacidad is open and /dashboard needs a session", async () => {
+      const legal = await proxy(request("/privacidad"));
+      expect(legal.status).toBe(200);
+      expect(getClaims).not.toHaveBeenCalled();
+
+      getClaims.mockResolvedValue(SIN_SESION);
+      const dashboard = await proxy(request("/dashboard"));
+      expect(dashboard.status).toBe(307);
+      expect(new URL(dashboard.headers.get("location")!).pathname).toBe("/login");
+    });
+  });
+
   describe("session check split by path (JD round 1: JD-A-001 / JD-B-001)", () => {
     it("protected routes verify with getClaims and never call getUser", async () => {
       getClaims.mockResolvedValue(SESION_OK_CLAIMS);

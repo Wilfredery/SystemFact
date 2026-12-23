@@ -40,6 +40,29 @@ test.describe("production public smoke", () => {
     });
   }
 
+  // factura-pdf-qr T5: the public invoice PDF route (`/f/<segmento>`). The flag
+  // FACTURA_PDF_PUBLICO is OFF in production for now, so every request gets the generic
+  // 404. Only the safe generic behavior is asserted: same 404 for garbage and for a
+  // well-formed-but-unsigned segment, never cached, never indexed, and NEVER a redirect
+  // to /login (the proxy lets /f/* through). Read-only: no valid link is needed.
+  for (const segmento of ["garbage", `v1.1.1.1.${"A".repeat(43)}`]) {
+    test(`/f/${segmento.slice(0, 12)}... answers the generic 404 with no-store and noindex, without redirecting`, async ({
+      request,
+    }) => {
+      const response = await request.get(`/f/${segmento}`, { maxRedirects: 0 });
+
+      expect(response.status(), "GET /f/<invalid> should answer 404 (never 3xx/5xx)").toBe(404);
+      expect(response.headers()["location"], "no redirect to /login").toBeUndefined();
+      expect(response.headers()["cache-control"], "the 404 must not be cached").toContain(
+        "no-store",
+      );
+      expect(response.headers()["x-robots-tag"], "the 404 must not be indexed").toContain(
+        "noindex",
+      );
+      expect(response.headers()["set-cookie"], "no cookies on the public route").toBeUndefined();
+    });
+  }
+
   test("the root path redirects unauthenticated visitors to the login page", async ({
     request,
   }) => {

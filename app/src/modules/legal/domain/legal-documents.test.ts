@@ -74,8 +74,8 @@ describe("legal documents", () => {
     }
   });
 
-  it("both documents are version 1.4, effective 2026-12-11", () => {
-    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.4", vigenteDesde: "2026-12-11" });
+  it("privacy is version 1.5 (public invoice PDF, 2026-12-23); terms stay 1.4, effective 2026-12-11", () => {
+    expect(LEGAL_DOCUMENTS.privacidad).toMatchObject({ version: "1.5", vigenteDesde: "2026-12-23" });
     expect(LEGAL_DOCUMENTS.terminos).toMatchObject({ version: "1.4", vigenteDesde: "2026-12-11" });
   });
 

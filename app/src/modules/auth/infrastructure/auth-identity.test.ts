@@ -15,6 +15,7 @@
  * The fake Supabase client exposes the session through `getUser()` only, exactly
  * like the real one on the request path.
  */
+import { LEGAL_DOCUMENTS } from "@/modules/legal/domain/legal-documents";
 import { Prisma } from "@/generated/prisma/client";
 import {
   getCurrentUser,
@@ -1061,14 +1062,14 @@ describe("loginWithCredenciales — landing payload (design D2)", () => {
       .mockResolvedValueOnce({ authUserId: SUB_A });
     // One accepted document at its CURRENT version; the rest are owed.
     tx.usuarioAceptacion.findMany.mockResolvedValue([
-      { documento: "privacidad", version: "1.4" },
+      { documento: "privacidad", version: LEGAL_DOCUMENTS.privacidad.version },
     ]);
 
     const res = await loginWithCredenciales(asSupabase(supabase), "ana", "pw");
 
     if (!res.ok) throw new Error("expected a successful login");
     expect(res.pendientes).toEqual([
-      { documento: "terminos", version: "1.4" },
+      { documento: "terminos", version: LEGAL_DOCUMENTS.terminos.version },
     ]);
     // The read is (empresa, usuario)-scoped and the RLS-safe shape.
     expect(tx.usuarioAceptacion.findMany).toHaveBeenCalledWith({

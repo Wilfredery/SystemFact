@@ -12,8 +12,8 @@
 export const LEGAL_DOCUMENTS = {
   privacidad: {
     path: "/privacidad",
-    version: "1.4",
-    vigenteDesde: "2026-12-11",
+    version: "1.5",
+    vigenteDesde: "2026-12-23",
   },
   terminos: {
     path: "/terminos",
