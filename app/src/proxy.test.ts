@@ -131,6 +131,17 @@ describe("proxy auth gate", () => {
       expect(getClaims).not.toHaveBeenCalled();
     });
 
+    it("a look-alike of a public path is still protected (getClaims, never getUser)", async () => {
+      getClaims.mockResolvedValue(SIN_SESION);
+
+      const response = await proxy(request("/loginx"));
+
+      expect(response.status).toBe(307);
+      expect(new URL(response.headers.get("location")!).pathname).toBe("/login");
+      expect(getClaims).toHaveBeenCalledTimes(1);
+      expect(getUser).not.toHaveBeenCalled();
+    });
+
     it("a revoked session cannot loop: /login serves the form and clears the stale cookie", async () => {
       // A revoked session: claims would say authenticated, Auth says no user.
       getClaims.mockResolvedValue(SESION_OK_CLAIMS);
