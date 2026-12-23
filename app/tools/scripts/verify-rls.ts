@@ -54,8 +54,10 @@ async function main() {
   }
 
   await verifyV2r01IdentityControls();
+  await verifyLoginFlowColumnGuard();
   await verifyEveryTableHasRls();
   await verifyEmpresaWritePoliciesAreBootstrapOnly();
+  await verifySucursalWritePoliciesBindBranch();
   await verifyPreferenciaUsuarioPoliciesAreSelfOnly();
   await verifyPersonalizacionEmpresaPoliciesAreAdminOnly();
 
@@ -131,6 +133,148 @@ async function verifyV2r01IdentityControls(): Promise<void> {
   }
 
   console.log(`OK: v2r-01 controls present (index "${bindingIndex.indexname}", trigger trg_usuario_auth_user_id_no_null)`);
+}
+
+/**
+ * The branch-anchored child tables must bind the branch on the WRITE side too
+ * (hardening slice B1, spec S2 of odd/tasks/hardening-slices-bc.md).
+ *
+ * `20260902120000_enable_rls` created the four `*_isolation` policies FOR ALL
+ * with a branch-aware USING but an EMPRESA-only WITH CHECK, so a session
+ * pinned to branch A1 could INSERT an INVENTARIO / DETALLE_VENTA /
+ * DETALLE_NOTA_CREDITO / DETALLE_COMPRA row belonging to a sibling branch of
+ * its own empresa. Migration `20261223120000_rls_withcheck_sucursal` mirrors
+ * the USING branch disjunct into WITH CHECK. Neither a table-existence check
+ * nor `verifyEveryTableHasRls` can see WHICH columns a predicate binds, and
+ * unit tests pass without the DB, so this reads `pg_policy` and asserts the
+ * semantic tokens (never the rendered expression, which Postgres rewrites
+ * with `::text` casts):
+ *   - the policy exists, is PERMISSIVE and covers every command (`polcmd = '*'`);
+ *   - its WITH CHECK still carries the empresa anchor
+ *     (`app.current_empresa_id = <parent>."empresaId"` via the EXISTS join);
+ *   - its WITH CHECK ALSO carries the branch disjunct: `app.current_sucursal_id`
+ *     compared with the table's branch column (`s.id` for INVENTARIO via
+ *     "SUCURSAL", `<alias>."sucursalId"` for the three detalle tables via
+ *     their fiscal parent). A WITH CHECK that lost only the branch half is the
+ *     exact regression this catches.
+ * `MOVIMIENTO_INVENTARIO` is deliberately absent: slice B2 makes its policy
+ * per-command and asserts it there.
+ */
+async function verifySucursalWritePoliciesBindBranch(): Promise<void> {
+  type SucursalPolicyRow = {
+    polname: string;
+    tabla: string;
+    polpermissive: boolean;
+    cmd: string;
+    with_check: string;
+  };
+
+  const esperadas = [
+    { tabla: "INVENTARIO", polname: "inventario_isolation", sucursal: "s.id" },
+    { tabla: "DETALLE_VENTA", polname: "detalleventa_isolation", sucursal: 'v."sucursalId"' },
+    { tabla: "DETALLE_NOTA_CREDITO", polname: "detallemnc_isolation", sucursal: 'nc."sucursalId"' },
+    { tabla: "DETALLE_COMPRA", polname: "detallecompra_isolation", sucursal: 'c."sucursalId"' },
+  ] as const;
+
+  const politicas = await prisma.$queryRaw<SucursalPolicyRow[]>`
+    SELECT p.polname::text AS polname,
+           c.relname::text AS tabla,
+           p.polpermissive,
+           p.polcmd::text AS cmd,
+           COALESCE(pg_get_expr(p.polwithcheck, p.polrelid), '') AS with_check
+    FROM pg_policy p
+    JOIN pg_class c ON c.oid = p.polrelid
+    JOIN pg_namespace ns ON ns.oid = c.relnamespace
+    WHERE ns.nspname = current_schema()
+      AND p.polname IN ('inventario_isolation', 'detalleventa_isolation', 'detallemnc_isolation', 'detallecompra_isolation')
+    ORDER BY p.polname`;
+
+  const errores: string[] = [];
+  // Escapes for the regex literals built from the branch-column tokens.
+  const escapar = (token: string) => token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  for (const { tabla, polname, sucursal } of esperadas) {
+    // Match by BOTH name and table: a same-named policy that migrated to
+    // another table must fail here, not silently pass.
+    const p = politicas.find((x) => x.polname === polname && x.tabla === tabla);
+    if (p === undefined) {
+      errores.push(
+        `policy "${polname}" is missing on "${tabla}" — the table must carry the tenant isolation policy`,
+      );
+      continue;
+    }
+    if (!p.polpermissive) {
+      errores.push(`policy "${polname}" on "${tabla}" is RESTRICTIVE; the tenant isolation policies are permissive`);
+    }
+    if (p.cmd !== "*") {
+      errores.push(
+        `policy "${polname}" on "${tabla}" covers command "${p.cmd}" instead of ALL (*); the tenant isolation must apply to every verb`,
+      );
+    }
+    if (!/app\.current_empresa_id/.test(p.with_check)) {
+      errores.push(
+        `policy "${polname}" on "${tabla}" lost the app.current_empresa_id anchor in WITH CHECK: any empresa could write`,
+      );
+    }
+    if (!/app\.current_sucursal_id/.test(p.with_check)) {
+      errores.push(
+        `policy "${polname}" on "${tabla}" has no app.current_sucursal_id token in WITH CHECK: a branch-pinned session could still write a sibling branch's row`,
+      );
+    }
+    // Postgres renders the cast as `= (COALESCE(NULLIF(current_setting('app...
+    // ::text, ...), ...))::integer`; the optional `(` keeps the token check
+    // stable across rendering variants (semantic tokens, never the expression).
+    const disjunctoSucursal = new RegExp(`${escapar(sucursal)}\\s*=\\s*\\(?\\s*COALESCE\\(NULLIF\\(current_setting\\('app\\.current_sucursal_id'`);
+    if (!disjunctoSucursal.test(p.with_check)) {
+      errores.push(
+        `policy "${polname}" on "${tabla}" does not compare ${sucursal} with the app.current_sucursal_id GUC inside WITH CHECK: the branch disjunct must be mirrored from USING into WITH CHECK`,
+      );
+    }
+  }
+
+  if (errores.length > 0) {
+    throw new Error(
+      `Sucursal-bound WITH CHECK is incomplete — ${errores.join(" | ")}. ` +
+        "Migration 20261223120000_rls_withcheck_sucursal must keep the empresa EXISTS plus the USING " +
+        "branch disjunct (empty GUC = company-wide escape) in the WITH CHECK of inventario_isolation, " +
+        "detalleventa_isolation, detallemnc_isolation and detallecompra_isolation.",
+    );
+  }
+
+  console.log(
+    `OK: ${esperadas.length} child-table isolation policies bind the branch in WITH CHECK (${esperadas
+      .map((e) => e.polname)
+      .join(", ")})`,
+  );
+}
+
+/**
+ * The login-flow column guard on "USUARIO" must exist (hardening slice B1,
+ * spec S3 of odd/tasks/hardening-slices-bc.md — the assert, not the trigger).
+ *
+ * Migration `20261114130000_usuario_login_flow_column_guard` adds a BEFORE
+ * UPDATE trigger that, under `app.is_login_flow = 'true'` (and neither
+ * es_admin nor bootstrap), freezes every USUARIO column except `authUserId`
+ * and `updatedAt`. RLS cannot restrict COLUMNS, so this trigger is the only
+ * wall against a login-flow UPDATE rewriting `passwordHash`/`activo`/`sucursalId`
+ * while it binds a sub. The object lives only in SQL — invisible to the
+ * compiler, a schema diff and every unit test — so a dropped trigger fails
+ * silently unless the runtime smoke reads pg_trigger (same reasoning as the
+ * v2r-01 controls above).
+ */
+async function verifyLoginFlowColumnGuard(): Promise<void> {
+  const triggers = await prisma.$queryRaw<TriggerRow[]>`
+    SELECT tgname FROM pg_trigger
+    WHERE tgrelid = '"USUARIO"'::regclass
+      AND NOT tgisinternal`;
+
+  if (!triggers.some((t) => t.tgname === "usuario_login_flow_column_guard")) {
+    throw new Error(
+      'missing trigger usuario_login_flow_column_guard on "USUARIO": without it, a login-flow UPDATE can change columns beyond authUserId (passwordHash, activo, sucursalId)',
+    );
+  }
+
+  console.log("OK: login-flow column guard present (trigger usuario_login_flow_column_guard on USUARIO)");
 }
 
 /**

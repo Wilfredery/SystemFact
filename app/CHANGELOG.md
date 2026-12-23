@@ -1,3 +1,9 @@
+## [0.87.7](https://github.com/Wilfredery/SystemFact/compare/v0.87.6...v0.87.7) (2026-12-23)
+
+### Bug Fixes
+
+* **seguridad:** hardening slice B1 (auditoría 2026-12-13, S2): la migración `20261223120000_rls_withcheck_sucursal` replica el predicado de sucursal del `USING` en el `WITH CHECK` de `inventario_isolation`, `detalleventa_isolation`, `detallemnc_isolation` y `detallecompra_isolation` (antes el `WITH CHECK` anclaba solo la empresa: una sesión fijada a una sucursal podía insertar filas de una sucursal hermana); la escapatoria de GUC vacío (contexto empresa-wide de aprovisionamiento) se conserva; `verify-rls.ts` afirma los tokens semánticos de las cuatro políticas y el trigger `usuario_login_flow_column_guard`; prueba de integración de forma y comportamiento (inserción/actualización foráneas rechazadas, propias permitidas). `MOVIMIENTO_INVENTARIO` queda en el slice B2.
+
 ## [0.87.6](https://github.com/Wilfredery/SystemFact/compare/v0.87.5...v0.87.6) (2026-12-23)
 
 ### Chores
