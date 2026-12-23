@@ -1,3 +1,9 @@
+## [0.87.5](https://github.com/Wilfredery/SystemFact/compare/v0.87.4...v0.87.5) (2026-12-23)
+
+### Bug Fixes
+
+* **ci:** elimina el binding sin uso `manifestBase` en `versionIncreased` del guardián de version bump (`app/tools/scripts/check-version-bump.mjs`); sin cambio de comportamiento (59 pruebas del guardián en verde) y sin advertencia de lint. Solo CI: sin deploy.
+
 ## [0.87.4](https://github.com/Wilfredery/SystemFact/compare/v0.87.3...v0.87.4) (2026-12-22)
 
 ### Bug Fixes
