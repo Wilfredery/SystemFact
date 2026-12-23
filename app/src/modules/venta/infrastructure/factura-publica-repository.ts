@@ -75,21 +75,21 @@ export async function leerFacturaPublicaEnTx(
   });
   if (factura === null || factura.venta === null) return null;
 
-  const [empresa, sucursal, revocacion, reloj] = await Promise.all([
-    tx.empresa.findFirst({
-      where: { id: input.empresaId },
-      select: { razonSocial: true, rnc: true, direccionFiscal: true, activa: true },
-    }),
-    tx.sucursal.findFirst({
-      where: { id: input.sucursalId, empresaId: input.empresaId },
-      select: { nombre: true, direccion: true },
-    }),
-    tx.facturaEnlaceRevocado.findFirst({
-      where: { facturaId: input.facturaId, empresaId: input.empresaId },
-      select: { facturaId: true },
-    }),
-    tx.$queryRaw<{ ahora: Date }[]>`SELECT now() AS ahora`,
-  ]);
+  // Sequential on purpose: one interactive-transaction connection must never run
+  // concurrent queries (pg 8 + @prisma/adapter-pg deprecation, AGENTS.md "Dependencies").
+  const empresa = await tx.empresa.findFirst({
+    where: { id: input.empresaId },
+    select: { razonSocial: true, rnc: true, direccionFiscal: true, activa: true },
+  });
+  const sucursal = await tx.sucursal.findFirst({
+    where: { id: input.sucursalId, empresaId: input.empresaId },
+    select: { nombre: true, direccion: true },
+  });
+  const revocacion = await tx.facturaEnlaceRevocado.findFirst({
+    where: { facturaId: input.facturaId, empresaId: input.empresaId, sucursalId: input.sucursalId },
+    select: { facturaId: true },
+  });
+  const reloj = await tx.$queryRaw<{ ahora: Date }[]>`SELECT now() AS ahora`;
   const ahora = reloj[0]?.ahora ?? null;
   if (empresa === null || sucursal === null) return null;
 
