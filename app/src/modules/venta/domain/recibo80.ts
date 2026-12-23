@@ -72,6 +72,11 @@ export interface Recibo80Entrada {
   readonly montoRecibido: string | null;
   readonly montoPagado: string | null;
   readonly qrUrl: string | null;
+  /**
+   * factura-pdf-qr T6: true only when `qrUrl` is the server-minted PUBLIC link (PDF download).
+   * Absent/false = the authenticated app link, whose receipt text stays exactly as before.
+   */
+  readonly qrEnlacePublico?: boolean;
 }
 
 /**
@@ -119,9 +124,15 @@ export interface Recibo80Layout {
   readonly columnas: number;
   readonly filas: readonly Recibo80Fila[];
   readonly qrUrl: string | null;
+  /** True when `qrUrl` is the public PDF link (caption "Descargar factura (PDF):"). */
+  readonly qrEnlacePublico?: boolean;
   readonly fechaEmision: string;
   readonly usuarioNombre: string;
 }
+
+/** Caption under the QR for each link kind; shared by the HTML and ESC/POS lanes. */
+export const LEYENDA_QR_APP = "Ver esta factura en la app:";
+export const LEYENDA_QR_PUBLICO = "Descargar factura (PDF):";
 
 const COLUMNAS_POR_DEFECTO = 48;
 const LETRAS_MARCADOR = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -264,6 +275,7 @@ export function construirRecibo80Layout(
       columnas,
       filas: f,
       qrUrl: e.qrUrl,
+      qrEnlacePublico: e.qrUrl !== null && e.qrEnlacePublico === true,
       fechaEmision: e.fechaEmision,
       usuarioNombre: e.usuarioNombre,
     },

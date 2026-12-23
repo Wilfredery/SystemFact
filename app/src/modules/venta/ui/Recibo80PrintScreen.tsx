@@ -25,6 +25,8 @@ import {
 } from "@/modules/venta/http/actions.lectura";
 import {
   construirRecibo80Layout,
+  LEYENDA_QR_APP,
+  LEYENDA_QR_PUBLICO,
   type Recibo80Fila,
   type Recibo80Layout,
 } from "@/modules/venta/domain/recibo80";
@@ -40,9 +42,13 @@ function formatoFechaRecibo(iso: string): string {
 }
 
 function construirEstado(vista: FacturaParaImpresionDto): Estado {
+  // factura-pdf-qr T6: the server-minted public link wins when present; otherwise the
+  // authenticated link built on the client, exactly as before the feature existed.
+  const enlacePublico = vista.enlaceQrPublico ?? null;
   const r = construirRecibo80Layout({
     ...vista,
-    qrUrl: `${window.location.origin}/venta/factura/${vista.facturaId}`,
+    qrUrl: enlacePublico ?? `${window.location.origin}/venta/factura/${vista.facturaId}`,
+    qrEnlacePublico: enlacePublico !== null,
   });
   if (!r.ok) return { kind: "error", mensaje: r.message };
   return { kind: "vista", layout: r.data };
@@ -162,10 +168,16 @@ function Recibo80Documento({ layout }: { readonly layout: Recibo80Layout }) {
             bgColor="#ffffff"
             level="M"
             data-testid="recibo80-qr"
-            aria-label="QR no fiscal: enlace a esta factura en la app"
+            aria-label={
+              layout.qrEnlacePublico === true
+                ? "QR no fiscal: enlace para descargar esta factura en PDF"
+                : "QR no fiscal: enlace a esta factura en la app"
+            }
           />
           <p className="text-center font-bold">QR NO FISCAL</p>
-          <p className="text-center">Ver esta factura en la app:</p>
+          <p className="text-center">
+            {layout.qrEnlacePublico === true ? LEYENDA_QR_PUBLICO : LEYENDA_QR_APP}
+          </p>
           <p className="break-all text-center">{layout.qrUrl}</p>
         </div>
       ) : null}

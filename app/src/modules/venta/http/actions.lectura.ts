@@ -6,7 +6,9 @@ import { consultarFacturaParaImpresion, type FacturaParaImpresionVista } from ".
 // R-K1: the collections role group reaches venta ONLY through the cobros
 // application port, never the cobros HTTP adapter and never a duplicated list.
 import { ROLES_COBROS } from "@/modules/cobros/application/credit-port";
-import { tieneRolPermitidoEnTx } from "../infrastructure/venta-repository";
+import { cargarConfigEnlace, cargarOrigenPublico } from "@/lib/factura-enlace-config";
+import { construirEnlaceQrPublico } from "../application/enlace-qr-publico";
+import { leerSucursalDeFacturaEnTx, tieneRolPermitidoEnTx } from "../infrastructure/venta-repository";
 import type { VentaDetalle } from "../infrastructure/venta-repository";
 import {
   zListarVentasQuery,
@@ -168,7 +170,13 @@ export async function obtenerVentaAction(
 }
 
 /** The print-view DTO crosses as-is: every field is already a string/primitive. */
-export type FacturaParaImpresionDto = FacturaParaImpresionVista;
+export type FacturaParaImpresionDto = FacturaParaImpresionVista & {
+  /**
+   * factura-pdf-qr T6: server-minted public link (`<origin>/f/<segmento>`) for the receipt QR,
+   * or null/absent = keep the authenticated QR. Only the final URL travels; never a key.
+   */
+  readonly enlaceQrPublico?: string | null;
+};
 
 /**
  * Printable fiscal invoice (factura-print.md T2): thin adapter, the SAME three
@@ -202,6 +210,24 @@ export async function consultarFacturaParaImpresionAction(
     );
     const result = await consultarFacturaParaImpresion(tx, ctx, parsed.data, verSaldo);
     if (!result.ok) return fail(result.code, result.message);
-    return ok(result.data);
+    // T6: minted server-side. The link signs the INVOICE's own sucursalId (read tenant-
+    // scoped, only when the feature is enabled), never the reprinting user's branch.
+    // Flag off / bad config / bad origin / unreadable branch => null => old QR. Never throws.
+    const config = cargarConfigEnlace();
+    const sucursalFactura =
+      config.estado === "activo"
+        ? await leerSucursalDeFacturaEnTx(tx, ctx, result.data.facturaId)
+        : null;
+    const enlaceQrPublico =
+      sucursalFactura === null
+        ? null
+        : construirEnlaceQrPublico({
+            config,
+            origen: cargarOrigenPublico(),
+            empresaId: ctx.empresaId,
+            sucursalId: sucursalFactura,
+            facturaId: result.data.facturaId,
+          });
+    return ok({ ...result.data, enlaceQrPublico });
   }, { suscripcion: "omitir" });
 }

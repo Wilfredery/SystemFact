@@ -273,3 +273,28 @@ describe("DENOMINACION_POR_TIPO", () => {
     });
   });
 });
+
+describe("construirRecibo80Layout — public QR link flag (T6)", () => {
+  const PUBLICO = "https://systemfact.vercel.app/f/v1.5.9.1234.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+
+  it("PRESERVE: default layout is the old authenticated link (no public flag)", () => {
+    const r = construirRecibo80Layout(entrada());
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.qrUrl).toBe("https://systemfact.vercel.app/facturas/abc");
+    expect(r.data.qrEnlacePublico).toBe(false);
+  });
+
+  it("carries the public URL and flag to every renderer", () => {
+    const r = construirRecibo80Layout(entrada({ qrUrl: PUBLICO, qrEnlacePublico: true }));
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.qrUrl).toBe(PUBLICO);
+    expect(r.data.qrEnlacePublico).toBe(true);
+  });
+
+  it("a null qrUrl never reports a public link", () => {
+    const r = construirRecibo80Layout(entrada({ qrUrl: null, qrEnlacePublico: true }));
+    if (!r.ok) throw new Error("expected ok");
+    expect(r.data.qrUrl).toBeNull();
+    expect(r.data.qrEnlacePublico).toBe(false);
+  });
+});

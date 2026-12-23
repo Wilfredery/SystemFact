@@ -3,7 +3,7 @@
  * Pure: reads an env object passed in, never `process.env`, never throws.
  */
 
-import { cargarConfigEnlace } from "./factura-enlace-config";
+import { cargarConfigEnlace, cargarOrigenPublico } from "./factura-enlace-config";
 
 const K1 = Buffer.alloc(32, 7).toString("base64url");
 const K2 = Buffer.alloc(40, 9).toString("base64url");
@@ -123,5 +123,38 @@ describe("cargarConfigEnlace", () => {
 
   it("defaults to process.env and does not throw on a hostile env", () => {
     expect(() => cargarConfigEnlace()).not.toThrow();
+  });
+});
+
+describe("cargarConfigEnlace — versionActual (T6)", () => {
+  it("exposes the CURRENT version id (never the previous) so the minter signs with it", () => {
+    const cfg = cargarConfigEnlace(
+      env({
+        FACTURA_PDF_PUBLICO: "true",
+        FACTURA_LINK_KEY_VERSION: "v2",
+        FACTURA_LINK_KEY_V2: K2,
+        FACTURA_LINK_KEY_PREVIOUS_VERSION: "v1",
+        FACTURA_LINK_KEY_V1: K1,
+      }),
+    );
+    if (cfg.estado !== "activo") throw new Error("expected activo");
+    expect(cfg.versionActual).toBe("v2");
+  });
+});
+
+describe("cargarOrigenPublico (APP_PUBLIC_ORIGIN, T6)", () => {
+  it.each([
+    [undefined, null],
+    ["", null],
+    ["https://systemfact.vercel.app", "https://systemfact.vercel.app"],
+    ["https://systemfact.vercel.app/", "https://systemfact.vercel.app"],
+    ["http://localhost:3000", "http://localhost:3000"],
+    ["http://systemfact.vercel.app", null],
+    ["https://systemfact.vercel.app/x", null],
+    ["https://u:p@systemfact.vercel.app", null],
+    ["javascript:alert(1)", null],
+    ["nope", null],
+  ])("APP_PUBLIC_ORIGIN %j => %j", (valor, esperado) => {
+    expect(cargarOrigenPublico(env({ APP_PUBLIC_ORIGIN: valor }))).toBe(esperado);
   });
 });

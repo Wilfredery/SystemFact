@@ -222,3 +222,39 @@ describe("Recibo80PrintScreen (factura-print-80mm.md T2)", () => {
     for (const frase of FORBIDDEN) expect(recibo.textContent).not.toContain(frase);
   });
 });
+
+describe("Recibo80PrintScreen — public QR link (factura-pdf-qr T6)", () => {
+  const PUBLICO =
+    "https://systemfact.vercel.app/f/v1.5.9.77.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+
+  it("uses the server-minted link and the PDF caption; keeps QR NO FISCAL", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: { ...VISTA_BASE, enlaceQrPublico: PUBLICO } });
+    render(<Recibo80PrintScreen facturaId={77} />);
+    const recibo = await screen.findByTestId("recibo80-print");
+    const texto = recibo.textContent ?? "";
+    const qr = screen.getByTestId("recibo80-qr");
+    expect(qr.tagName.toLowerCase()).toBe("svg");
+    expect(qr.getAttribute("aria-label")).toContain("QR no fiscal");
+    expect(texto).toContain("QR NO FISCAL");
+    expect(texto).toContain("Descargar factura (PDF):");
+    expect(texto).toContain(PUBLICO);
+    expect(texto).not.toContain("Ver esta factura en la app:");
+    expect(texto).not.toContain("/venta/factura/77");
+  });
+
+  it("PRESERVE: link null or absent keeps the old authenticated URL and caption", async () => {
+    for (const data of [
+      { ...VISTA_BASE, enlaceQrPublico: null },
+      VISTA_BASE,
+    ]) {
+      cleanup();
+      mockAction.mockResolvedValue({ ok: true, data });
+      render(<Recibo80PrintScreen facturaId={77} />);
+      const texto = (await screen.findByTestId("recibo80-print")).textContent ?? "";
+      expect(texto).toContain("QR NO FISCAL");
+      expect(texto).toContain("Ver esta factura en la app:");
+      expect(texto).toContain(`${window.location.origin}/venta/factura/77`);
+      expect(texto).not.toContain("Descargar factura");
+    }
+  });
+});

@@ -256,3 +256,55 @@ describe("renderizarReciboEscpos — banner and widths", () => {
     expect(indiceDe(b, [0x1b, 0x45, 0x01])).toBeGreaterThan(0);
   });
 });
+
+describe("renderizarReciboEscpos — public QR link (T6)", () => {
+  const PUBLICO =
+    "https://systemfact.vercel.app/f/v1.5.9.1234.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+
+  it("PRESERVE: old link keeps the exact QR block and ONLY the 'QR NO FISCAL' caption", () => {
+    const b = renderizarReciboEscpos(layout());
+    const largo = QR_URL.length + 3;
+    const bloque = [
+      0x1d, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00,
+      0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x03,
+      0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31,
+      0x1d, 0x28, 0x6b, largo & 0xff, largo >> 8, 0x31, 0x50, 0x30,
+      ...Array.from(QR_URL, (c) => c.charCodeAt(0)),
+      0x1d, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30,
+    ];
+    expect(indiceDe(b, bloque)).toBeGreaterThan(0);
+    const texto = interpretarEscpos(b);
+    expect(texto).toContain("QR NO FISCAL");
+    expect(texto).not.toContain("Descargar factura");
+  });
+
+  it("public link: store block length (16-bit) matches and the data round-trips", () => {
+    expect(PUBLICO.length).toBeGreaterThan(80);
+    const b = renderizarReciboEscpos(layout({ qrUrl: PUBLICO, qrEnlacePublico: true }));
+    const largo = PUBLICO.length + 3;
+    const almacena = indiceDe(b, [...GS_K, largo & 0xff, largo >> 8, 0x31, 0x50, 0x30]);
+    expect(almacena).toBeGreaterThan(0);
+    expect(String.fromCharCode(...b.slice(almacena + 8, almacena + 8 + PUBLICO.length))).toBe(PUBLICO);
+    expect(indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x45, 0x31])).toBeLessThan(almacena);
+    expect(indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x51, 0x30])).toBeGreaterThan(almacena);
+  });
+
+  it("public link: prints 'QR NO FISCAL' then 'Descargar factura (PDF):' right before the QR", () => {
+    const lineas = interpretarEscpos(
+      renderizarReciboEscpos(layout({ qrUrl: PUBLICO, qrEnlacePublico: true })),
+    ).split("\n");
+    const i = lineas.findIndex((l) => l.startsWith("<<QR"));
+    expect(lineas[i - 2]!.trim()).toBe("QR NO FISCAL");
+    expect(lineas[i - 1]!.trim()).toBe("Descargar factura (PDF):");
+    expect(lineas[i]).toBe(`<<QR ${PUBLICO}>>`);
+    expect(interpretarEscpos(renderizarReciboEscpos(layout({ qrUrl: PUBLICO, qrEnlacePublico: true })))).not.toContain(
+      "Ver esta factura",
+    );
+  });
+
+  it("PRESERVE: qrUrl null emits nothing, even with the public flag", () => {
+    const b = renderizarReciboEscpos(layout({ qrUrl: null, qrEnlacePublico: true }));
+    expect(indiceDe(b, GS_K)).toBe(-1);
+    expect(interpretarEscpos(b)).not.toContain("QR NO FISCAL");
+  });
+});

@@ -1115,6 +1115,23 @@ function d2(v: Prisma.Decimal | null): string {
 }
 
 /**
+ * The branch an invoice BELONGS to (id + empresaId, tenant-scoped like every read here).
+ * factura-pdf-qr T6: the public link signs the invoice's OWN sucursalId, never the
+ * reprinting user's branch. `null` when the invoice does not exist for the tenant.
+ */
+export async function leerSucursalDeFacturaEnTx(
+  tx: PrismaTx,
+  ctx: TenantCtx,
+  facturaId: number,
+): Promise<number | null> {
+  const fila = await tx.factura.findFirst({
+    where: { id: facturaId, empresaId: ctx.empresaId },
+    select: { sucursalId: true },
+  });
+  return fila === null ? null : fila.sucursalId;
+}
+
+/**
  * Everything the printed fiscal invoice needs (factura-print.md T1/S3), read
  * from persisted data ONLY: invoice identity + totals, the frozen sale lines,
  * emisor (empresa/sucursal), receptor identity, the issuing user, and the NCF
