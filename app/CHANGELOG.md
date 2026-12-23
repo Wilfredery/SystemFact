@@ -1,3 +1,9 @@
+## [0.87.19](https://github.com/Wilfredery/SystemFact/compare/v0.87.18...v0.87.19) (2026-12-23)
+
+### Features
+
+* **venta:** generador del PDF público de factura (factura-pdf-qr T5a, solo el constructor, sin ruta y sin cambio de runtime: nada lo importa todavía). `factura-publica-pdf.ts`: `generarPdfFacturaPublica(vista)` con pdfkit y Helvetica estándar (como el PDF de cierre de caja), A4, saltos de página automáticos con encabezado de tabla repetido (hasta 500 líneas), cliente o "Consumidor final", ITBIS por tasa, descuento, total, método de pago, las dos etiquetas obligatorias, fecha y hora de generación en America/Santo_Domingo y estado al generar. Montos desde cadenas Decimal (nunca number); caracteres fuera de WinAnsi se sustituyen por "?"; metadatos mínimos (título "Factura"). Pruebas unitarias sin base de datos que extraen el texto del PDF.
+
 ## [0.87.18](https://github.com/Wilfredery/SystemFact/compare/v0.87.17...v0.87.18) (2026-12-23)
 
 ### Features
