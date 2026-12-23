@@ -58,6 +58,40 @@ Rule: one PR at a time (AGENTS.md). Suggested order below. Each item: file:line,
 RLS WITH CHECK on INVENTARIO/DETALLE_VENTA/DETALLE_NOTA_CREDITO/DETALLE_COMPRA/MOVIMIENTO_INVENTARIO binds empresa only (enable_rls.sql:460,489,514,539,565): add sucursal predicate + assert in verify-rls.ts; MOVIMIENTO_INVENTARIO no DB append-only guard; verify-rls.ts does not assert usuario_login_flow_column_guard; suscripcion trigger sets is_bootstrap for whole tx (migration 20261210230000:307); audit_select admits NULL-sucursal rows (enable_rls.sql:433); is_login_flow/is_bootstrap are plain GUC flags (consider SECURITY DEFINER lookup); tieneRolPermitidoEnTx copied in 8 modules; reads that filter empresa only and rely on RLS for branch (venta-repository.ts:1120, pago-repository.ts:130); fiscal 607 JOIN FACTURA and dashboard PRODUCTO join lack empresaId pin; cliente-repository.ts:688 fabricates esAdmin; reemplazarRolesEnTx deleteMany without empresaId; widen helper restores ctx.sucursalId and has 3 inline copies (venta-repository.ts:739-749); cancel vs return deadlock lock order (take FACTURA before VENTA flip); listarSucursales* actions lack action-level gate; admin page reads before puedeVer; estado-cuenta page ignores clienteId; cancelar-compra lacks sucursal guard (RLS covers); first ITBIS save no lock; ULTIMA_ACTIVA count unlocked; logout no explicit origin check; ajustar-inventario toFixed(3) rounding for non-HTTP callers; DGII rellenarAlnum UTF-16 vs UTF-8 width; inactive-but-authenticated user redirect loop /login<->/dashboard (proxy.ts:92, layout.tsx:29); proxy matcher image suffix: delete x-sf-path before matcher skip (optional).
 Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtime uses systemfact_app so low); FORCE RLS missing only on _prisma_migrations and LOGIN_INTENTO (by design).
 
+### Hardening slices B + C — disposition (2026-12-23)
+
+> Source: `odd/tasks/hardening-slices-bc.md` + `odd/tasks/hardening-slices-bc-design.md` (round 3,
+> Judgment Day dual blind review, 2 fix rounds). Slices already shipped: **B1 v0.87.7**
+> (migration 20261223120000_rls_withcheck_sucursal — branch predicate in WITH CHECK of the four
+> isolation policies + verify-rls asserts, PR #471) and **B2 v0.87.8**
+> (migration 20261223130000_audit_select_and_movinventario_appendonly — audit_select NULL-sucursal
+> admin gate + MOVIMIENTO_INVENTARIO per-command policies + append-only trigger, PR #472).
+
+- **S5 FIXED (slice B3, this PR)**: migration `20261223140000_suscripcion_bootstrap_scope` —
+  `systemfact_suscripcion_empresa_insert()` now captures the caller's `app.is_bootstrap`, sets
+  'true' only around its SUSCRIPCION insert and restores `COALESCE(v_prev, '')`; provisioning keeps
+  its own flag, every other transaction reverts to non-bootstrap. Trigger definition untouched.
+  Guard: `suscripcion-bootstrap-scope.integration.test.ts` (real DB, RED→GREEN).
+- **S6 DEFERRED (design D6)**: replacing the plain `app.is_login_flow`/`app.is_bootstrap` GUC flags
+  with a SECURITY DEFINER lookup is deferred. Rationale: the flags are set only server-side
+  (`tenant/infrastructure/login-flow.ts`, provisioning, operator script, triggers) via
+  `set_config(..., true)`; no production raw-SQL surface takes client input (savepoint names are
+  static/validated, everything else parameterized); transaction-mode pooling keeps the GUCs
+  transaction-local. The threat needs an SQL-injection primitive that does not exist today.
+  **Revisit trigger: any future raw-SQL surface that takes client input** (string-concatenated SQL
+  reachable from an action/route/worker) — then the lookup function replaces the flags before that
+  surface ships.
+- **S7 DECIDED — empresa-wide by design (design D7), no code**: `venta-repository.ts`
+  `leerFacturaParaImpresionEnTx` and `pago-repository.ts` `leerReciboEnTx` / idempotency read /
+  pagos-by-factura filter by `empresaId` only and read by unique key inside the empresa; fiscal
+  documents are an empresa property (printing/collection may legitimately cross branches) and the
+  docblocks already declare the intent. RLS stays the branch wall for everything else.
+- **S17 DROPPED (design D17)**: the proxy matcher image-suffix item is dropped — image-suffix
+  requests never reach a protected app route or the `(app)` layout that reads `x-sf-path`, so
+  deleting the header before the matcher skip would guard an unreachable path (the JD round-1
+  review showed the original premise false; re-verified at implementation time).
+- Remaining slice C items (C1–C5, close-out) are tracked in `odd/tasks/hardening-slices-bc.md`.
+
 ## Owner open items
 - RESOLVED 2026-12-14 (owner decision): pending legal terms not enforced by write Server Actions → **ACCEPT RISK** (documented limitation, auth/README.md:218-220); the login acceptance gate still applies; revisit before the first sale.
 - RESOLVED 2026-12-14 (PR-9): Admin of branch A can move a branch-B user then edit them (approved spec) — misleading comment in tenant/http/shared.ts corrected to "move first, then edit".
