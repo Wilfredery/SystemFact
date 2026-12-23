@@ -217,6 +217,7 @@ model Empresa {
   eventosPaddle          EventoPaddle[]
   ventas                 Venta[]
   aceptacionesLegales    UsuarioAceptacion[]
+  enlacesFacturaRevocados FacturaEnlaceRevocado[]
 
   @@map("EMPRESA")
 }
@@ -238,6 +239,7 @@ model Sucursal {
   empresa        Empresa               @relation(fields: [empresaId], references: [id], onDelete: Restrict)
   usuarios       Usuario[]
   inventarios    Inventario[]
+  enlacesFacturaRevocados FacturaEnlaceRevocado[]
   ventas         Venta[]
   compras        Compra[]
   pagos          Pago[]
@@ -289,6 +291,7 @@ model Usuario {
   movimientosAuditoria       MovimientoAuditoria[]
   movimientosInventario      MovimientoInventario[]
   aceptacionesLegales        UsuarioAceptacion[]
+  enlacesFacturaRevocados    FacturaEnlaceRevocado[]
 
   // The unique index on `authUserId` is a PARTIAL index written by hand in
   // migration 20260930120000_usuario_auth_user_id, because the Prisma DSL cannot
@@ -537,6 +540,7 @@ model Factura {
   pagos        Pago[]
   notasCredito NotaCredito[] @relation("NotaCreditoFacturaOriginal")
   notasDebito  NotaDebito[]  @relation("NotaDebitoFacturaOriginal")
+  enlaceRevocado FacturaEnlaceRevocado?
 
   @@unique([empresaId, ncf]) // NCF único por empresa (fiscal)
   @@unique([ventaId])
@@ -893,6 +897,26 @@ model UsuarioAceptacion {
 
   @@unique([empresaId, usuarioId, documento, version], map: "USUARIO_ACEPTACION_empresaId_usuarioId_documento_version_key")
   @@map("USUARIO_ACEPTACION")
+}
+
+// FACTURA_ENLACE_REVOCADO — insert-only list of invoices whose PUBLIC PDF link was revoked
+// by an admin (odd/tasks/factura-pdf-qr.md S7, Judgment Day APPROVED 2026-12-23). The link
+// itself is a stateless HMAC (nothing is stored per link); this table only records a
+// revocation. One row per invoice (PK facturaId = idempotent re-revoke). The append-only
+// trigger refuses UPDATE/DELETE, so a revocation can never be undone by the app.
+model FacturaEnlaceRevocado {
+  facturaId            Int      @id
+  empresaId            Int
+  sucursalId           Int
+  revocadoPorUsuarioId Int
+  revocadoEn           DateTime @default(now()) @db.Timestamptz(6)
+
+  factura  Factura  @relation(fields: [facturaId], references: [id], onDelete: Restrict)
+  empresa  Empresa  @relation(fields: [empresaId], references: [id], onDelete: Restrict)
+  sucursal Sucursal @relation(fields: [sucursalId], references: [id], onDelete: Restrict)
+  usuario  Usuario  @relation(fields: [revocadoPorUsuarioId], references: [id], onDelete: Restrict)
+
+  @@map("FACTURA_ENLACE_REVOCADO")
 }
 
 // SUSCRIPCION — append-only subscription ledger (20261210230000_suscripcion,
