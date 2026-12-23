@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cobros — Tipografía pura</title>
+<style>
+  :root {
+    --ink: #2b2b2b; --ink-muted: #666666; --surface: #ffffff;
+    --line: #e0e0e0; --accent: #2e7d32; --accent-fg: #ffffff; --danger: #8b0000; --link: #0066cc;
+  }
+  * { margin: 0; box-sizing: border-box; }
+  body {
+    background: var(--surface); color: var(--ink);
+    font-family: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+    padding: 32px 40px;
+  }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+
+  /* 02: ONE header row — title left, figures inline right, no containers at all. */
+  .fila { display: flex; align-items: flex-end; gap: 32px; flex-wrap: wrap; }
+  .titulo h1 { font-size: 30px; font-weight: 400; letter-spacing: 0.2px; }
+  .titulo .sub { margin-top: 4px; font-size: 14px; color: var(--ink-muted); max-width: 34ch; }
+  .dato { padding-left: 32px; border-left: 1px dotted var(--ink-muted); }
+  .dato .etiqueta { font-size: 12px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ink-muted); }
+  .dato .valor { margin-top: 4px; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.1; }
+  .dato .detalle { font-size: 13px; color: var(--ink-muted); margin-top: 2px; white-space: nowrap; }
+  .protagonista .valor { font-size: 34px; }
+  .mora .valor, .mora .detalle strong { color: var(--danger); }
+
+  .acciones { margin-top: 24px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    padding-top: 18px; border-top: 1px solid var(--line); }
+  .acciones label { font-size: 14px; font-weight: 600; }
+  .buscar {
+    flex: 0 1 420px; min-height: 44px; padding: 0 14px; font-size: 15px;
+    border: 1px solid var(--line); border-radius: 8px; color: var(--ink-muted);
+  }
+  .btn { min-height: 44px; padding: 0 20px; font-size: 15px; font-weight: 600;
+    border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-fg); }
+  .btn-fantasma { background: transparent; color: var(--link); border: 1px solid var(--line); }
+  :is(.buscar, .btn):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <header class="fila">
+    <div class="titulo">
+      <h1 class="serif">Cuentas por cobrar</h1>
+      <p class="sub">Pendientes, parciales y en mora — saldo derivado de la consulta canónica única.</p>
+    </div>
+    <div class="dato protagonista">
+      <p class="etiqueta">Total pendiente</p>
+      <p class="valor">RD$ 23,810.00</p>
+      <p class="detalle">hoy 18:12</p>
+    </div>
+    <div class="dato">
+      <p class="etiqueta">Facturas pendientes</p>
+      <p class="valor">58</p>
+      <p class="detalle">de 214 emitidas</p>
+    </div>
+    <div class="dato mora">
+      <p class="etiqueta">En mora</p>
+      <p class="valor">34</p>
+      <p class="detalle"><strong>RD$ 6,240.00</strong> vencido</p>
+    </div>
+  </header>
+
+  <div class="acciones">
+    <label for="q">Buscar cliente o factura</label>
+    <input id="q" class="buscar" type="search" placeholder="Nombre del cliente o # de factura">
+    <button class="btn" type="button">Buscar</button>
+    <span style="flex:1"></span>
+    <label for="recibo">Reimprimir recibo #</label>
+    <input id="recibo" class="buscar" style="flex:0 1 160px" type="text">
+    <button class="btn btn-fantasma" type="button">Abrir</button>
+  </div>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factura 80mm — 01 B02 clásica sin QR</title>
+<style>
+  :root{
+    --ink:#2b2b2b; --ink-muted:#666666; --surface:#ffffff; --surface-muted:#f2f2f2;
+    --surface-raised:#e8e8e8; --line:#e0e0e0; --accent:#2e7d32; --accent-fg:#ffffff;
+    --warn:#856404; --warn-bg:#fff3cd; --link:#0066cc; --danger:#8b0000;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--surface-muted); color:var(--ink);
+    font-family:"Source Sans 3",ui-sans-serif,system-ui,sans-serif;
+    padding:24px; display:flex; gap:28px; flex-wrap:wrap; align-items:flex-start;
+  }
+  .panel{max-width:330px}
+  h1{font-size:20px; margin:0 0 6px}
+  .kicker{font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-muted); margin:0 0 14px}
+  .check{background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin:0 0 12px}
+  .check h2{font-size:13px; margin:0 0 8px}
+  .check ul{margin:0; padding-left:18px; font-size:13px; line-height:1.55; color:var(--ink)}
+  .check li{margin-bottom:6px}
+  .decision{background:var(--warn-bg); border:1px solid var(--line); border-radius:8px; padding:12px 16px; font-size:13px; line-height:1.5; color:var(--warn)}
+  .scale{font-size:12px; color:var(--ink-muted); margin-top:10px}
+  /* ---- thermal receipt, 150% of real 80mm (80mm = 302px @96dpi; shown 453px) ---- */
+  .ticket{
+    background:#fff; color:#000; width:453px; padding:26px 24px 30px;
+    font-family:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+    font-size:15px; line-height:1.5; letter-spacing:.01em;
+    box-shadow:0 1px 0 var(--surface-raised), 0 8px 24px rgba(0,0,0,.12);
+  }
+  .ticket .cut{border-top:2px dashed #000; width:100%; margin:18px 0 0; position:relative}
+  .center{text-align:center}
+  .biz{font-size:22px; font-weight:700; letter-spacing:.06em; margin-bottom:2px}
+  .rule{border-top:1px dashed #000; margin:10px 0}
+  .row{display:flex; gap:8px}
+  .row .lbl{flex:1 1 auto}
+  .row .num{flex:0 0 auto; font-variant-numeric:tabular-nums; white-space:pre}
+  .cols{display:flex; font-weight:700}
+  .cols span:first-child{flex:1 1 auto}
+  .cols span:nth-child(2){width:88px; text-align:right}
+  .cols span:nth-child(3){width:104px; text-align:right}
+  .item{margin:6px 0 10px}
+  .item .q{font-variant-numeric:tabular-nums}
+  .item .desc{font-weight:700}
+  .item .code{color:#000; font-size:13px}
+  .item .line{display:flex; align-items:baseline}
+  .item .line .mk{flex:1 1 auto}
+  .item .line .it{width:88px; text-align:right; font-variant-numeric:tabular-nums}
+  .item .line .vl{width:104px; text-align:right; font-variant-numeric:tabular-nums}
+  .total{font-weight:700; font-size:17px; margin-top:8px}
+  .banner{
+    border:2px solid #000; text-align:center; font-weight:700; letter-spacing:.12em;
+    padding:4px 6px; margin:10px 0;
+  }
+  .thanks{margin-top:12px}
+</style>
+</head>
+<body>
+  <header class="panel">
+    <h1>Factura 80mm — B02 clásica, sin QR</h1>
+    <p class="kicker">Baseline · strictly classic 254-06 NCF</p>
+    <section class="check" aria-label="What to verify">
+      <h2>What this artboard decides</h2>
+      <ul>
+        <li>Classic NCF content only — <strong>no</strong> “AUTORIZADO POR DGII”, e‑NCF, security code, signature date or DGII QR (out of scope, JD‑A‑001).</li>
+        <li>Title is <strong>“FACTURA DE CONSUMO”</strong> (254‑06), not “…ELECTRONICA”.</li>
+        <li>NCF + expiry (“Vence”) printed under the header.</li>
+        <li>Data‑driven rate markers: A = 18%, B = exento — assigned by first appearance, never a fixed table.</li>
+        <li>No CAMBIO line (Phase 1: not derivable from stored data).</li>
+        <li>No barcode in Phase 1.</li>
+      </ul>
+    </section>
+    <p class="decision" role="note"><strong>Decision point:</strong> if this baseline is right, pick artboard 02 only if you want the non‑fiscal QR, and 03 to confirm the B01 client block.</p>
+    <p class="scale">Paper shown at 150% (real: 80mm ≈ 48 monospace columns).</p>
+  </header>
+
+  <main aria-label="Receipt preview">
+    <article class="ticket" lang="es">
+      <p class="biz center">COLMADO LA ESQUINA</p>
+      <p class="center">Sucursal: Av. Duarte #45<br>
+      Santiago, RD &nbsp; Tel. (809) 555‑0134<br>
+      RNC: 131456789</p>
+      <p class="center">21/12/26 14:03:22</p>
+      <div class="rule"></div>
+      <p class="row"><span class="lbl">NCF: B0200000031</span><span class="num">Vence: 31/12/27</span></p>
+      <div class="rule"></div>
+      <p class="center"><strong>FACTURA DE CONSUMO</strong></p>
+      <div class="rule"></div>
+      <div class="cols"><span>DESCRIPCION</span><span>ITBIS</span><span>VALOR</span></div>
+      <div class="rule"></div>
+
+      <div class="item">
+        <p class="q">2 x 65.00</p>
+        <p class="desc">ARROZ CINCO HERMANOS 5 LB</p>
+        <p class="code">746016383977</p>
+        <p class="line"><span class="mk">A</span><span class="it">23.40</span><span class="vl">130.00</span></p>
+      </div>
+      <div class="item">
+        <p class="q">1 x 199.00</p>
+        <p class="desc">ACEITE VEGETAL CRISTAL 1 L</p>
+        <p class="code">746015649377</p>
+        <p class="line"><span class="mk">A</span><span class="it">35.82</span><span class="vl">199.00</span></p>
+      </div>
+      <div class="item">
+        <p class="q">1 x 45.00</p>
+        <p class="desc">HUEVOS DOCENA</p>
+        <p class="code">000030546456</p>
+        <p class="line"><span class="mk">B</span><span class="it">0.00</span><span class="vl">45.00</span></p>
+      </div>
+
+      <div class="rule"></div>
+      <p class="row total"><span class="lbl">TOTAL A PAGAR</span><span class="num">374.00</span></p>
+      <p class="row"><span class="lbl">Efectivo</span><span class="num">374.00</span></p>
+      <div class="rule"></div>
+      <p>Items A grabados con 18.00% ITBIS&nbsp;&nbsp;59.22</p>
+      <p>Items B exentos&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;0.00</p>
+      <p class="row"><span class="lbl"><strong>TOTAL ITBIS</strong></span><span class="num">59.22</span></p>
+      <p class="center">LA COLUMNA VALOR<br>INCLUYE ITBIS</p>
+      <div class="rule"></div>
+      <p class="thanks">GRACIAS POR SU COMPRA<br>
+      Le Atendió: Yudelka</p>
+      <div class="cut" role="presentation"></div>
+    </article>
+  </main>
+</body>
+</html>

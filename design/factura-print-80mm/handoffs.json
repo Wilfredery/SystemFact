@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "chosen": "02-b02-con-qr-no-fiscal.html",
+  "handoffs": {
+    "02-b02-con-qr-no-fiscal.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-12-21T20:26:36.525Z",
+      "startedAt": "2026-12-21T20:27:11.534Z",
+      "implementedAt": "2026-12-21T21:06:44.322Z",
+      "feature": "odd/tasks/factura-print-80mm.md",
+      "note": "Implemented in the real stack: /venta/recibo80/[facturaId] preview route + Recibo80PrintScreen island (same Recibo80Layout as the ESC/POS renderer), scoped @page 80mm print CSS, non-fiscal QR (qrcode.react) linking to the invoice view. 9 island tests, 136 unit tests green, integration 5/5 on real Postgres, tsc+eslint clean. Auth gate redirects anonymous visitors.",
+      "previewUrl": "http://localhost:3000/venta/recibo80/1"
+    }
+  }
+}

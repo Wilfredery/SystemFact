@@ -59,6 +59,12 @@ test-results/
 # --- Memoria / artefactos de diseño (binarios locales) ---
 .engram/
 *.penpot
+# Reports written by the unslop-anything `review` command — never commit (AGENTS.md)
+.unslop-anything/
+
+# --- Local reference material / UI triage evidence (binary, not code) ---
+/Factura/
+/fix/
 
 # --- Backups de base de datos (un dump fiscal NUNCA se versiona) ---
 # El script de respaldo escribe fuera del repo por defecto;
