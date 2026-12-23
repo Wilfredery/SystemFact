@@ -155,6 +155,7 @@ describe("Recibo80PrintScreen (factura-print-80mm.md T2)", () => {
     expect(qr.tagName.toLowerCase()).toBe("svg");
     expect(qr.getAttribute("aria-label")).toContain("QR no fiscal");
     expect(texto).toContain("Ver esta factura en la app:");
+    expect(texto).toContain("QR NO FISCAL");
     expect(texto).toContain(`${window.location.origin}/venta/factura/77`);
     expect(screen.queryByTestId("recibo80-banner-estado")).toBeNull();
     expect(screen.getByTestId("recibo80-boton-imprimir")).toBeTruthy();

@@ -1,3 +1,9 @@
+## [0.87.15](https://github.com/Wilfredery/SystemFact/compare/v0.87.14...v0.87.15) (2026-12-23)
+
+### Bug Fixes
+
+* **venta:** endurecimiento del recibo 80mm y su QR (auditoría 2026-12-23: M1, M3, M4, L1): el QR ahora dice en texto visible `QR NO FISCAL` en ambos carriles (pantalla/HTML y papel ESC/POS, línea previa al QR), el nivel de corrección de errores del QR se fija en `M` de forma explícita en HTML (`level="M"`) y en ESC/POS (`GS ( k` función 69), y el codificador ESC/POS ya no deja pasar bytes de control (`< 0x20` y `0x7F`) desde texto controlado por el usuario —por ejemplo un nombre de producto con `ESC`/`GS`— sino que los imprime como espacio, cerrando la inyección de comandos de impresora. Pruebas RED→GREEN en `recibo80-escpos.test.ts` y `recibo80-print.spec.tsx`.
+
 ## [0.87.14](https://github.com/Wilfredery/SystemFact/compare/v0.87.13...v0.87.14) (2026-12-23)
 
 ### Bug Fixes

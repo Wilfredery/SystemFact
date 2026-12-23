@@ -160,9 +160,11 @@ function Recibo80Documento({ layout }: { readonly layout: Recibo80Layout }) {
             size={96}
             fgColor="#000000"
             bgColor="#ffffff"
+            level="M"
             data-testid="recibo80-qr"
             aria-label="QR no fiscal: enlace a esta factura en la app"
           />
+          <p className="text-center font-bold">QR NO FISCAL</p>
           <p className="text-center">Ver esta factura en la app:</p>
           <p className="break-all text-center">{layout.qrUrl}</p>
         </div>
