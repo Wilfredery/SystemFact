@@ -161,7 +161,7 @@ export function compareVersions(a, b) {
  */
 export function versionIncreased(versions) {
   if (!versions) return false;
-  const { pkgBase, pkgHead, manifestBase, manifestHead } = versions;
+  const { pkgBase, pkgHead, manifestHead } = versions;
   if (
     typeof pkgBase !== "string" ||
     typeof pkgHead !== "string" ||
