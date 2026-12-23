@@ -1,3 +1,9 @@
+## [0.87.16](https://github.com/Wilfredery/SystemFact/compare/v0.87.15...v0.87.16) (2026-12-23)
+
+### Features
+
+* **venta:** `FACTURA_ENLACE_REVOCADO` (factura-pdf-qr T2, diseño aprobado por Judgment Day): tabla insert-only que registra la revocación admin del enlace PDF público de una factura (PK `facturaId` = revocar dos veces es idempotente). RLS ENABLE+FORCE con políticas SELECT e INSERT por empresa + disyunción de sucursal (igual que `FACTURA`); el INSERT exige además que la factura exista en esa misma empresa y sucursal (subconsulta con columnas de la fila calificadas: sin calificar, Postgres las ligaba al alias `f` y el chequeo era una tautología; lo cazó la prueba de integración con GUC de sucursal vacío). `UPDATE`/`DELETE` revocados al rol de la app y bloqueados por trigger (`ENLACE_REVOCADO_INMUTABLE`, `search_path` fijado). Sin cambio de runtime todavía: ninguna ruta pública ni código lee esta tabla. Pruebas de integración contra BD real (14): aislamiento entre tenants, factura de otra empresa/sucursal, rol de sucursal fija, PK, inmutabilidad (rol app y superusuario), RLS forzado, políticas y privilegios.
+
 ## [0.87.15](https://github.com/Wilfredery/SystemFact/compare/v0.87.14...v0.87.15) (2026-12-23)
 
 ### Bug Fixes
