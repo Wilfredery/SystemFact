@@ -1,3 +1,9 @@
+## [0.87.4](https://github.com/Wilfredery/SystemFact/compare/v0.87.3...v0.87.4) (2026-12-22)
+
+### Bug Fixes
+
+* **auth:** el gate del proxy verifica el JWT localmente con `getClaims()` (JWKS ES256 cacheado) en rutas protegidas y conserva `getUser()` en `/login` para romper el ciclo de sesión revocada (Judgment Day ronda 1: JD-A-001/JD-B-001 verificados); un error o throw de `getClaims()` falla cerrado a `/login`; pruebas de la división por ruta (20/20) y viaje E2E de sesión revocada con cookies limpiadas y sin violaciones CSP.
+
 ## [0.87.3](https://github.com/Wilfredery/SystemFact/compare/v0.87.2...v0.87.3) (2026-12-22)
 
 ### Bug Fixes

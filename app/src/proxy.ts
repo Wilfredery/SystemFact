@@ -90,17 +90,32 @@ export async function proxy(request: NextRequest) {
   }
 
   const supabase = createProxyClient(request, response);
-
-  // Refresh the session before any protected route handler runs.
-  // Also triggers Set-Cookie refresh on the response if the token is stale.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
   const isPublic = isPublicPath(pathname);
 
+  // Session check split by path (JD-A-001 / JD-B-001, odd/tasks/proxy-getclaims-jd-ledger.md):
+  // only a public path (/login) can start a redirect cycle, because it is the only branch
+  // that sends an authenticated user AWAY from /login. Keep the server check there (Auth
+  // rejects a revoked session and the ssr cookie adapter clears it); protected paths
+  // verify the JWT locally with the cached ES256 JWKS, and the server render still
+  // resolves identity with getUser() in tenant-runtime/auth-identity.
+  let autenticado: boolean;
+  if (isPublic) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    autenticado = user !== null;
+  } else {
+    try {
+      const { data } = await supabase.auth.getClaims();
+      autenticado = data?.claims != null;
+    } catch {
+      // getClaims rethrows non-Auth errors (malformed JWT/unsupported alg): fail closed.
+      autenticado = false;
+    }
+  }
+
   // Authenticated user visiting a public (login) route -> go to dashboard.
-  if (user && isPublic) {
+  if (autenticado && isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     url.search = "";
@@ -111,7 +126,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // Unauthenticated user visiting a protected route -> go to login.
-  if (!user && !isPublic) {
+  if (!autenticado && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
