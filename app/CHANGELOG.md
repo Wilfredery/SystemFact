@@ -1,3 +1,9 @@
+## [0.87.6](https://github.com/Wilfredery/SystemFact/compare/v0.87.5...v0.87.6) (2026-12-23)
+
+### Chores
+
+* **repo:** versiona los artboards de diseño ya implementados (`design/cobros-header/`, `design/factura-print-80mm/`) e ignora en `.gitignore` los artefactos locales de trabajo (`.unslop-anything/`, `/Factura/`, `/fix/`). Sin cambios en `app/`: sin deploy.
+
 ## [0.87.5](https://github.com/Wilfredery/SystemFact/compare/v0.87.4...v0.87.5) (2026-12-23)
 
 ### Bug Fixes
