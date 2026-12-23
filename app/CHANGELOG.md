@@ -1,3 +1,9 @@
+## [0.87.18](https://github.com/Wilfredery/SystemFact/compare/v0.87.17...v0.87.18) (2026-12-23)
+
+### Features
+
+* **venta:** lectura pública de factura por enlace firmado (factura-pdf-qr T4, solo application + infrastructure, sin ruta y sin cambio de runtime: nada lo importa todavía). `contexto-publico.ts`: `crearContextoPublico(empresaId, sucursalId)` con `usuarioId` centinela 0 (ninguna fila de USUARIO, igual al `COALESCE(...,'0')` de la política `PREFERENCIA_USUARIO`, la única que lee `app.current_usuario_id`) y `esAdmin=false`. `factura-publica-repository.ts` (único acceso Prisma): lectura con `select` explícito por `id AND empresaId AND sucursalId`, reloj de la BD (`now()`) y fila de revocación en la misma transacción; no lee saldo, cajero, autorizador ni costos. `obtener-factura-publica.ts`: verifica el segmento (sin BD si falla) → transacción con contexto público → validez S6 → datos del cliente → DTO; una sola forma de fallo `{ ok: false }` (sin oráculo). Pruebas unitarias (spy: cero llamadas a BD con enlace inválido) e integración contra BD real con el rol de la app (11): ruta feliz sin campos excluidos, cambio entre tenants/sucursales, ANULADA/CANCELADA, cliente anonimizado, empresa inactiva, revocada y vencida.
+
 ## [0.87.17](https://github.com/Wilfredery/SystemFact/compare/v0.87.16...v0.87.17) (2026-12-23)
 
 ### Features
