@@ -1,3 +1,9 @@
+## [0.87.17](https://github.com/Wilfredery/SystemFact/compare/v0.87.16...v0.87.17) (2026-12-23)
+
+### Features
+
+* **venta:** dominio puro del enlace PDF público de factura (factura-pdf-qr T3, solo dominio, sin cambio de runtime: nada lo importa todavía). `factura-enlace.ts`: segmento firmado `<v>.<empresa>.<sucursal>.<factura>.<mac>` con HMAC-SHA256 y verificación estricta (largo máximo, 5 partes, ids canónicos, MAC de 43 caracteres, `timingSafeEqual`, forma única de fallo, claves < 32 bytes = no encontrada). `factura-enlace-validez.ts`: vigencia de 30 días (`DIAS_VIGENCIA_ENLACE`) y reglas de lectura fail-closed. `factura-publica.ts`: decisión de datos del cliente (solo B01 con RNC de 9 dígitos), cliente anonimizado (reusa `ANONIMIZADO_CAMPO`) y DTO público por lista blanca con límite de 500 líneas y etiquetas obligatorias. Pruebas unitarias sin base de datos.
+
 ## [0.87.16](https://github.com/Wilfredery/SystemFact/compare/v0.87.15...v0.87.16) (2026-12-23)
 
 ### Features
