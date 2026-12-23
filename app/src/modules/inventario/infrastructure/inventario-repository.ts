@@ -25,6 +25,7 @@ import {
 import { Decimal } from "decimal.js";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   CANTIDAD_INVALIDA,
@@ -572,26 +573,24 @@ export interface EntradaMovimientoAplicado extends MovimientoAplicado {
  * GUC — `COALESCE(...,'') = '' OR s.id = ...` — while always pinning
  * `app.current_empresa_id`. This transaction-local widen only enters that
  * intended all-branches-within-empresa case for a read-only aggregate and is
- * restored in `finally` before any branch-scoped write, so no unanchored
- * window exists.
+ * restored in the helper's `finally` before any branch-scoped write, so no
+ * unanchored window exists. The widen window itself is the shared
+ * `conSucursalAmpliadaEnTx` helper (T8 dedup).
  */
 async function stockTotalEmpresaEnTx(
   tx: PrismaTx,
   ctx: TenantCtx,
   productoId: number,
 ): Promise<Decimal> {
-  await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', '', true)`;
-  try {
-    const rows = await tx.$queryRaw<{ total: string | null }[]>`
+  const rows = await conSucursalAmpliadaEnTx(tx, ctx, (txAmpliada) =>
+    txAmpliada.$queryRaw<{ total: string | null }[]>`
       SELECT SUM(i."cantidad")::text AS total
       FROM "INVENTARIO" i
       JOIN "SUCURSAL" s ON s."id" = i."sucursalId"
       WHERE i."productoId" = ${productoId}
-        AND s."empresaId" = ${ctx.empresaId}`;
-    return new Decimal(rows[0]?.total ?? "0");
-  } finally {
-    await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', ${String(ctx.sucursalId)}, true)`;
-  }
+        AND s."empresaId" = ${ctx.empresaId}`,
+  );
+  return new Decimal(rows[0]?.total ?? "0");
 }
 
 /**

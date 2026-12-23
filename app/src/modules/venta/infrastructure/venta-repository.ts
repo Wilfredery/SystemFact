@@ -33,6 +33,7 @@ import {
 } from "@/generated/prisma/client";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import {
   ESTADO_VENTA,
@@ -733,13 +734,14 @@ export interface FacturaPersistencia {
  * Allocate the next per-empresa invoice correlativo `FAC-%06d` (R-F3 "Correlativo
  * allocation is atomic"), mirroring the compra `CMP-%06d` precedent:
  *   1. `SELECT ... FOR UPDATE` the EMPRESA row — the durable company-wide anchor.
- *   2. Temporarily clear ONLY the sucursal GUC so the `MAX` spans every branch of
- *      this empresa; the empresa boundary (`app.current_empresa_id`) stays pinned.
+ *   2. Widen through the shared `conSucursalAmpliadaEnTx` helper: it clears ONLY the
+ *      sucursal GUC so the `MAX` spans every branch of this empresa; the empresa
+ *      boundary (`app.current_empresa_id`) stays pinned.
  *   3. Read the company-wide MAX of the trailing digits and add one.
- *   4. Restore the acting branch GUC in a `finally` — BEFORE the caller performs
- *      the branch-scoped FACTURA write. The restore lives in `finally` (not inline)
- *      so a failure inside the MAX read can never leak the cleared sucursal GUC
- *      into a subsequent branch-scoped write (design RLS-restore risk, task 2.9).
+ *   4. The helper restores the acting branch GUC in its `finally` — BEFORE the caller
+ *      performs the branch-scoped FACTURA write. The restore lives in `finally` (not
+ *      inline) so a failure inside the MAX read can never leak the cleared sucursal
+ *      GUC into a subsequent branch-scoped write (design RLS-restore risk, task 2.9).
  * Integers cast `::int` so Prisma returns JS numbers (the ES2020 target cannot emit
  * BigInt literals), matching `asignarCorrelativoSiguienteEnTx` in compra.
  */
@@ -749,20 +751,14 @@ export async function asignarCorrelativoFacturaEnTx(
   sucursalId: number,
 ): Promise<string> {
   await tx.$executeRaw`SELECT "id" FROM "EMPRESA" WHERE "id" = ${empresaId} FOR UPDATE`;
-  await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', '', true)`;
-  try {
-    const rows = await tx.$queryRaw<{ next: number }[]>`
+  return conSucursalAmpliadaEnTx(tx, { sucursalId }, async (txAmpliada) => {
+    const rows = await txAmpliada.$queryRaw<{ next: number }[]>`
       SELECT (COALESCE(MAX(CAST(SUBSTRING("correlativoInterno" FROM '([0-9]+)$') AS BIGINT)), 0) + 1)::int AS next
       FROM "FACTURA"
       WHERE "empresaId" = ${empresaId}`;
     const next = rows[0]?.next ?? 1;
     return `FAC-${next.toString().padStart(6, "0")}`;
-  } finally {
-    // Always restore the acting branch before any downstream branch-scoped write.
-    await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', ${String(
-      sucursalId,
-    )}, true)`;
-  }
+  });
 }
 
 /**

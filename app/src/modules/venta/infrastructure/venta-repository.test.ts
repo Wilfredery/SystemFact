@@ -1,4 +1,5 @@
 import {
+  asignarCorrelativoFacturaEnTx,
   leerClienteParaVentaEnTx,
   leerClienteParaElegibilidadEnTx,
   leerProductosParaLineasVentaEnTx,
@@ -121,4 +122,72 @@ describe("leerProductosParaLineasVentaEnTx (audit PR-4)", () => {
     expect(raw.$queryRaw).not.toHaveBeenCalled();
     expect(raw.producto.findMany).not.toHaveBeenCalled();
   });
+});
+
+/**
+ * T8/S8 — the correlativo widen window is the shared `conSucursalAmpliadaEnTx`
+ * helper. These pins hold after the dedup: the EMPRESA `FOR UPDATE` lock stays
+ * FIRST and inline, the sequence is lock → clear → MAX read → restore, and the
+ * allocator performs NO write of its own — every statement it issues ends with
+ * the restore, so the FACTURA insert (a separate `crearFacturaEnTx` call made
+ * by the app layer after this returns) can never run inside a widened window.
+ * A failed MAX read still restores, and the ORIGINAL read error is the one that
+ * surfaces (the restore failure never masks it).
+ */
+describe("asignarCorrelativoFacturaEnTx (T8 widen dedup)", () => {
+  interface Llamada {
+    readonly tipo: "exec" | "read";
+    readonly sql: string;
+    readonly valores: unknown[];
+  }
+
+  function txCorrelativo(opts: { fallaLectura?: boolean; fallaRestauracion?: boolean } = {}) {
+    const llamadas: Llamada[] = [];
+    const tx = {
+      $executeRaw: jest.fn(async (s: TemplateStringsArray, ...v: unknown[]) => {
+        llamadas.push({ tipo: "exec", sql: s.join("?"), valores: v });
+        return 0;
+      }),
+      $queryRaw: jest.fn(async (s: TemplateStringsArray, ...v: unknown[]) => {
+        llamadas.push({ tipo: "read", sql: s.join("?"), valores: v });
+        if (opts.fallaLectura === true) throw new Error("aborto-lectura");
+        return [{ next: 42 }];
+      }),
+    };
+    // A write would reach a model method the fake does not expose: any Prisma
+    // model call (venta/factura create/update) throws TypeError on the spot.
+    return { tx: tx as unknown as PrismaTx, llamadas };
+  }
+
+  const esWiden = (l: Llamada) =>
+    l.tipo === "exec" && l.sql.includes("app.current_sucursal_id") && l.valores.length === 0;
+  const esRestore = (l: Llamada, sucursalId: number) =>
+    l.tipo === "exec" &&
+    l.sql.includes("app.current_sucursal_id") &&
+    l.valores.length === 1 &&
+    l.valores[0] === String(sucursalId);
+
+  it("lock → clear → MAX read → restore, in that exact order, no write in between", async () => {
+    const { tx, llamadas } = txCorrelativo();
+    const correlativo = await asignarCorrelativoFacturaEnTx(tx, 7, 9);
+    expect(correlativo).toBe("FAC-000042");
+    expect(llamadas).toHaveLength(4);
+    expect(llamadas[0]!.tipo).toBe("exec");
+    expect(llamadas[0]!.sql).toContain('FROM "EMPRESA"');
+    expect(llamadas[0]!.sql).toMatch(/FOR UPDATE\s*$/);
+    expect(llamadas[0]!.valores).toEqual([7]);
+    expect(esWiden(llamadas[1]!)).toBe(true);
+    expect(llamadas[2]!.tipo).toBe("read");
+    expect(llamadas[2]!.sql).toContain('FROM "FACTURA"');
+    expect(llamadas[2]!.valores).toEqual([7]);
+    expect(esRestore(llamadas[3]!, 9)).toBe(true);
+  });
+
+  it("a FAILED MAX read still restores the branch GUC and rethrows the read error", async () => {
+    const { tx, llamadas } = txCorrelativo({ fallaLectura: true });
+    await expect(asignarCorrelativoFacturaEnTx(tx, 7, 9)).rejects.toThrow("aborto-lectura");
+    expect(llamadas).toHaveLength(4);
+    expect(esRestore(llamadas[3]!, 9)).toBe(true);
+  });
+
 });

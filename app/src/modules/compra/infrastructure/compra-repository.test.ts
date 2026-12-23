@@ -9,11 +9,20 @@
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+// The unit config maps the generated client to the test stub, which exposes only
+// a few enums; the confirm path needs the full enum set + Prisma.Decimal.
+jest.mock("@/generated/prisma/client", () => {
+  const enums = jest.requireActual("@/generated/prisma/enums");
+  const { Decimal } = jest.requireActual("decimal.js");
+  return { ...enums, Prisma: { Decimal } };
+});
+
 import {
-  listarComprasEnTx,
+  confirmarCompraEnTx,
   contarComprasEnTx,
   leerProveedorClasificadoEnTx,
   leerProductosParaLineasEnTx,
+  listarComprasEnTx,
 } from "./compra-repository";
 
 const ctx: TenantCtx = {
@@ -173,5 +182,75 @@ describe("leerProductosParaLineasEnTx (audit PR-4)", () => {
     const raw = { $queryRaw: jest.fn(), producto: { findMany: jest.fn() } };
     expect(await leerProductosParaLineasEnTx(raw as unknown as PrismaTx, 1, [])).toEqual([]);
     expect(raw.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * T8/S8 — the CMP correlativo widen is the shared `conSucursalAmpliadaEnTx`
+ * helper. Pinned through the exported `confirmarCompraEnTx`: EMPRESA `FOR
+ * UPDATE` first, clear → MAX read → restore, and the `COMPRA` UPDATE (the only
+ * write) runs strictly AFTER the restore, so the branch-pinned row never lands
+ * inside the company-wide window. A failed MAX read still restores.
+ */
+describe("confirmarCompraEnTx — correlativo widen dedup (T8)", () => {
+  interface Llamada {
+    readonly tipo: "exec" | "read" | "update";
+    readonly sql: string;
+    readonly valores: unknown[];
+  }
+
+  function txConfirmar(opts: { fallaLectura?: boolean } = {}) {
+    const llamadas: Llamada[] = [];
+    const tx = {
+      $executeRaw: jest.fn(async (s: TemplateStringsArray, ...v: unknown[]) => {
+        llamadas.push({ tipo: "exec", sql: s.join("?"), valores: v });
+        return 0;
+      }),
+      $queryRaw: jest.fn(async (s: TemplateStringsArray, ...v: unknown[]) => {
+        llamadas.push({ tipo: "read", sql: s.join("?"), valores: v });
+        if (opts.fallaLectura === true) throw new Error("aborto-lectura");
+        return [{ next: 7 }];
+      }),
+      compra: {
+        updateMany: jest.fn(async () => {
+          llamadas.push({ tipo: "update", sql: "update", valores: [] });
+          return { count: 1 };
+        }),
+      },
+    };
+    return { tx: tx as unknown as PrismaTx, llamadas };
+  }
+
+  const totales = {
+    subtotal: "100.00",
+    subtotalGravado: "100.00",
+    itbis: "18.00",
+    subtotalExento: "0.00",
+    retencionIsr: "0.00",
+    retencionItbis: "0.00",
+    total: "118.00",
+  };
+
+  it("lock → clear → MAX read → restore → UPDATE, in that exact order", async () => {
+    const { tx, llamadas } = txConfirmar();
+    const r = await confirmarCompraEnTx(tx, ctx, 3, totales);
+    expect(r).toEqual({ confirmed: true, correlativo: "CMP-000007" });
+    expect(llamadas.map((l) => l.tipo)).toEqual(["exec", "exec", "read", "exec", "update"]);
+    expect(llamadas[0]!.sql).toContain('FROM "EMPRESA"');
+    expect(llamadas[0]!.sql).toMatch(/FOR UPDATE\s*$/);
+    expect(llamadas[1]!.sql).toContain("app.current_sucursal_id");
+    expect(llamadas[1]!.valores).toEqual([]);
+    expect(llamadas[2]!.sql).toContain('FROM "COMPRA"');
+    expect(llamadas[3]!.sql).toContain("app.current_sucursal_id");
+    expect(llamadas[3]!.valores).toEqual([String(ctx.sucursalId)]);
+    expect(llamadas[4]!.tipo).toBe("update");
+  });
+
+  it("a FAILED MAX read still restores the branch GUC and rethrows", async () => {
+    const { tx, llamadas } = txConfirmar({ fallaLectura: true });
+    await expect(confirmarCompraEnTx(tx, ctx, 3, totales)).rejects.toThrow("aborto-lectura");
+    // Nothing was written: the UPDATE never ran.
+    expect(llamadas.map((l) => l.tipo)).toEqual(["exec", "exec", "read", "exec"]);
+    expect(llamadas[3]!.valores).toEqual([String(ctx.sucursalId)]);
   });
 });

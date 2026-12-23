@@ -11,6 +11,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
+import { conSucursalAmpliadaEnTx } from "@/modules/tenant/infrastructure/widen-sucursal-guc";
 import {
   METODO_PAGO,
   type EstadoPago,
@@ -83,18 +84,13 @@ export async function buscarPagoPorIdempotenciaEnTx(
   ctx: TenantCtx,
   idempotencyKey: string,
 ): Promise<{ readonly id: number } | null> {
-  await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', '', true)`;
-  try {
-    const hit = await tx.pago.findFirst({
+  const hit = await conSucursalAmpliadaEnTx(tx, ctx, (txAmpliada) =>
+    txAmpliada.pago.findFirst({
       where: { empresaId: ctx.empresaId, idempotencyKey },
       select: { id: true },
-    });
-    return hit === null ? null : { id: hit.id };
-  } finally {
-    await tx.$executeRaw`SELECT set_config('app.current_sucursal_id', ${String(
-      ctx.sucursalId,
-    )}, true)`;
-  }
+    }),
+  );
+  return hit === null ? null : { id: hit.id };
 }
 
 /**
