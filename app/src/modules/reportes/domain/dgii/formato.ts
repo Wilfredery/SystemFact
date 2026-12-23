@@ -77,14 +77,20 @@ export const SEPARADOR_LINEA = "\r\n";
  *
  * This is the single choke point for EVERY alphanumeric field of 606/607/608 (RNC, NCF, codes), so
  * the guarantee is structural: no call site can bypass it. Sanitization precedes the width math, so
- * the returned value is ALWAYS exactly `longitud` characters.
+ * the returned value is ALWAYS exactly `longitud` UTF-8 BYTES (slice C5 / D19: the fixed-width
+ * layout is a byte layout; measuring UTF-16 length let a multi-byte value — e.g. `Á` = 2 bytes —
+ * ship a column wider than declared and shift every following field). Spaces pad the difference,
+ * so ASCII fields keep the byte-identical behaviour they always had.
  */
 export function rellenarAlnum(valor: string | null | undefined, longitud: number): string {
   const s = (valor ?? "").replace(/[\x00-\x1F\x7F]/g, "");
-  if (s.length > longitud) {
+  const anchoBytes = new TextEncoder().encode(s).length;
+  if (anchoBytes > longitud) {
     throw new ReporteDomainError(REPORTE_DGII_ANCHO_EXCEDIDO, { campo: "alnum", longitud });
   }
-  return s.padEnd(longitud, " ");
+  // The padding characters are spaces (1 byte each), so the pad count IS the
+  // byte deficit: total width lands on exactly `longitud` bytes.
+  return s + " ".repeat(longitud - anchoBytes);
 }
 
 /**

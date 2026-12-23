@@ -91,7 +91,17 @@ export async function ajustarInventario(
 
   // The seam quantity is the NON-NEGATIVE magnitude; direction is the sign of
   // `delta`. validateAdjustmentQuantity guards the magnitude format.
-  const magnitudeError = validateAdjustmentQuantity(delta.abs().toFixed(3));
+  // Slice C5 / D18 (auditoría 2026-12-13, S15a): the guard must NOT round.
+  // `delta.abs().toFixed(3)` silently turned a 4-decimal delta (`0.0005`,
+  // `1e-4`) into a valid `0.001`/`0.000` for non-HTTP callers. The magnitude is
+  // now compared against its own `toDecimalPlaces(3)` (decimal.js rounds
+  // half-up, so anything that moves has more than 3 decimals) and the parsed
+  // Decimal is passed through untouched below.
+  const magnitude = delta.abs();
+  if (!magnitude.eq(magnitude.toDecimalPlaces(3))) {
+    return buildError(CANTIDAD_INVALIDA);
+  }
+  const magnitudeError = validateAdjustmentQuantity(magnitude.toFixed(3));
   if (magnitudeError !== null) {
     return buildError(magnitudeError);
   }

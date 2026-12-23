@@ -191,6 +191,45 @@ describe("ajustarInventario", () => {
     expect(ajustarStockEnTx).not.toHaveBeenCalled();
   });
 
+  // Slice C5 / D18 (auditoría 2026-12-13, S15a): the magnitude guard must NOT
+  // round. `delta.abs().toFixed(3)` silently turned a 4-decimal delta into a
+  // valid one for non-HTTP callers, so the check now compares the Decimal
+  // against its own toDecimalPlaces(3) and rejects anything that moves.
+  it("accepts a magnitude with exactly 3 decimals and passes the Decimal through as-is", async () => {
+    (ajustarStockEnTx as jest.Mock).mockResolvedValue({
+      inventoryId: 100,
+      previousQuantity: "3.000",
+      newQuantity: "3.125",
+    });
+
+    const result = await ajustarInventario(makeTx(), ctx, {
+      productoId: 5,
+      cantidad: "0.125",
+      motivo: "Conteo físico",
+      claveIdempotencia: "k-c5-0125",
+    });
+
+    expect(result.ok).toBe(true);
+    const passed = (ajustarStockEnTx as jest.Mock).mock.calls[0][2];
+    expect(passed.delta).toBe("0.125");
+  });
+
+  it.each(["0.0005", "1e-4", "-0.0005"])(
+    "rejects the 4-decimal magnitude %s with CANTIDAD_INVALIDA and no DB access (never rounded into validity)",
+    async (cantidad) => {
+      const result = await ajustarInventario(makeTx(), ctx, {
+        productoId: 5,
+        cantidad,
+        motivo: "Conteo físico",
+        claveIdempotencia: `k-c5-${cantidad}`,
+      });
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.code).toBe(CANTIDAD_INVALIDA);
+      expect(ajustarStockEnTx).not.toHaveBeenCalled();
+    },
+  );
+
   it("maps the repository's insufficient-stock rejection to STOCK_INSUFICIENTE", async () => {
     (ajustarStockEnTx as jest.Mock).mockRejectedValue(
       new InventarioDomainError(STOCK_INSUFICIENTE),

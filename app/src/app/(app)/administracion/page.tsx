@@ -4,8 +4,10 @@
  *
  * Server component shell: resolves the tenant context from the Supabase session
  * and redirects to `/login` when there is none, validates the URL contract
- * (`tab`/`page`/`busqueda`/`activo`) and reads the CURRENT tab through the tenant
- * read actions T1 exposed.
+ * (`tab`/`page`/`busqueda`/`activo`), computes the permission gate FIRST and only
+ * then reads the CURRENT tab through the tenant read actions T1 exposed — a
+ * denied caller never fires a data read (audit S10 / design D10; the accepted
+ * cost is one sequential round trip on authorized loads).
  *
  * Writes (Step 7b, `odd/tasks/administracion-writes.md` S11): the Usuarios tab
  * offers role assignment and activate/deactivate to the same Administrador the
@@ -84,38 +86,43 @@ export default async function AdministracionPage({
     activo: activoDesdeParam(primero(params.activo)),
   };
 
-  const [permisos, lectura] = await Promise.all([
-    obtenerPermisosAdministracionAction().catch(() => null),
-    tab === "usuarios"
-      ? listarUsuariosAction(construirQueryUsuarios(filtros, page))
-      : tab === "empresas" || tab === "sucursales"
-        ? listarSucursalesAdministracionAction()
-        : tab === "roles"
-          ? listarRolesAdministracionAction()
-          : consultarConfiguracionAction(),
-  ]);
-
+  // Role gate FIRST (audit S10 / design D10): the tab reads used to ride the
+  // same `Promise.all` as the permission probe, so a denied caller still paid
+  // for a full list round trip. The gate is computed alone; the reads run only
+  // when it passes. Authorized loads now serialize gate-then-read by design.
+  const permisos = await obtenerPermisosAdministracionAction().catch(() => null);
   const puedeVer = permisos !== null && permisos.ok && permisos.data.puedeVer;
 
-  // Each tab's payload is narrowed from the same `Promise.all` slot: only the
-  // current tab's action ran, so exactly one of these is non-null.
+  // Each tab's payload is narrowed from the single read that ran: only the
+  // current tab's action executes, so exactly one of these casts applies.
   let usuarios: UsuariosInicial | null = null;
   let sucursales: SucursalesInicial | null = null;
   let configuracion: ConfiguracionInicial | null = null;
   let roles: RolesInicial | null = null;
 
-  if (tab === "usuarios") {
-    const r = lectura as Awaited<ReturnType<typeof listarUsuariosAction>>;
-    usuarios = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
-  } else if (tab === "empresas" || tab === "sucursales") {
-    const r = lectura as Awaited<ReturnType<typeof listarSucursalesAdministracionAction>>;
-    sucursales = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
-  } else if (tab === "roles") {
-    const r = lectura as Awaited<ReturnType<typeof listarRolesAdministracionAction>>;
-    roles = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
-  } else {
-    const r = lectura as Awaited<ReturnType<typeof consultarConfiguracionAction>>;
-    configuracion = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
+  if (puedeVer) {
+    const lectura =
+      tab === "usuarios"
+        ? await listarUsuariosAction(construirQueryUsuarios(filtros, page))
+        : tab === "empresas" || tab === "sucursales"
+          ? await listarSucursalesAdministracionAction()
+          : tab === "roles"
+            ? await listarRolesAdministracionAction()
+            : await consultarConfiguracionAction();
+
+    if (tab === "usuarios") {
+      const r = lectura as Awaited<ReturnType<typeof listarUsuariosAction>>;
+      usuarios = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
+    } else if (tab === "empresas" || tab === "sucursales") {
+      const r = lectura as Awaited<ReturnType<typeof listarSucursalesAdministracionAction>>;
+      sucursales = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
+    } else if (tab === "roles") {
+      const r = lectura as Awaited<ReturnType<typeof listarRolesAdministracionAction>>;
+      roles = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
+    } else {
+      const r = lectura as Awaited<ReturnType<typeof consultarConfiguracionAction>>;
+      configuracion = r.ok ? { ok: true, data: r.data } : { ok: false, message: r.error.message };
+    }
   }
 
   return (

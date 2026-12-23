@@ -104,6 +104,45 @@ describe("dgii/formato — rellenarAlnum strips ASCII control chars (one physica
   });
 });
 
+describe("dgii/formato — rellenarAlnum measures UTF-8 BYTES (slice C5 / D19)", () => {
+  const bytes = (s: string): number => new TextEncoder().encode(s).length;
+
+  it("pads a multi-byte value so the field is exactly `longitud` BYTES (Á is 2 bytes, not 1)", () => {
+    // UTF-16 length 1 fits 11, so the old code padded 10 spaces and shipped a
+    // 12-byte column, shifting every following field. Byte-aware padding adds 9.
+    const salida = rellenarAlnum("Á", 11);
+    expect(bytes(salida)).toBe(11);
+    expect(salida).toBe("Á" + " ".repeat(9));
+  });
+  it("counts the padding in bytes across the width boundary (5 × Ñ = 10 bytes gains 1 space at 11)", () => {
+    const salida = rellenarAlnum("Ñ".repeat(5), 11);
+    expect(bytes(salida)).toBe(11);
+    expect(salida).toBe("Ñ".repeat(5) + " ");
+  });
+  it("accepts a value whose byte width is exactly the declared column (no pad, no throw)", () => {
+    const salida = rellenarAlnum("ÑÑÑÑÑ5", 11); // 5*2 + 1 = 11 bytes
+    expect(bytes(salida)).toBe(11);
+    expect(salida).toBe("ÑÑÑÑÑ5");
+  });
+  it("rejects a value that fits in UTF-16 characters but overflows in bytes (6 × Ñ = 12 > 11)", () => {
+    // The old `s.length > longitud` guard saw 6 characters and emitted a
+    // 12-byte field into an 11-byte column. Byte overflow is a mapping defect:
+    // it must throw the same typed error as character overflow, never widen.
+    try {
+      rellenarAlnum("Ñ".repeat(6), 11);
+      throw new Error("rellenarAlnum did not throw");
+    } catch (e) {
+      expect(e).toBeInstanceOf(ReporteDomainError);
+      expect((e as ReporteDomainError).code).toBe(REPORTE_DGII_ANCHO_EXCEDIDO);
+    }
+  });
+  it("is byte-identical for pure-ASCII fields (byte width equals character width)", () => {
+    expect(rellenarAlnum("130000000", 11)).toBe("130000000  ");
+    expect(rellenarAlnum("B0100000001", 11)).toBe("B0100000001");
+    expect(bytes(rellenarAlnum(null, 11))).toBe(11);
+  });
+});
+
 describe("dgii/formato — rellenarEnteroIzq (zero left-pad)", () => {
   it("zero-left-pads a count to the declared width", () => {
     expect(rellenarEnteroIzq(7, 12)).toBe("000000000007");
