@@ -1,9 +1,9 @@
 # Factura PDF via QR — customer downloads the invoice on their phone
 
-> **Status:** DESIGN ONLY, 2026-12-23. NO CODE until Judgment Day APPROVED + owner
-> green light. High-risk (public, login-less read of personal data; schema; new
-> privileged read path) → AGENTS.md "Judgment Day any design BEFORE building".
-> Run the JD in its OWN single-topic session.
+> **Status:** JUDGMENT: APPROVED (2026-12-23). Round 1 ledger JD-A-001..012,
+> JD-B-001..015 fixed docs-only; round 2 both judges verified all 10 severe IDs, no
+> regressions. NO CODE until owner green light. High-risk (public login-less read of personal data, schema, RLS)
+> → AGENTS.md "Judgment Day any design BEFORE building code".
 
 ## Specs
 
@@ -11,52 +11,108 @@
   invoice pdf that the user can download it? I think that way to use the QR its a
   good one ... Before do a check, recheck, audit and evaluate before implements,
   this step is very important."
-- **S2** (owner decisions, 2026-12-23): link lifetime **30 days**; the public PDF
-  shows the **client name only if the invoice has an RNC** (otherwise
-  "Consumidor final"); **Judgment Day on the design first**.
-- **S3** The QR on the 80mm receipt points to a public, login-less URL that
-  returns the invoice as a PDF download. The existing authenticated
-  `/venta/factura/[id]` page stays for logged-in users.
-- **S4** Capability URL: random 256-bit token, stored HASHED (SHA-256), with
-  `expiraEn` (emission + 30 days) and `revocadoEn`. The raw token only ever
-  exists in the QR/URL.
-- **S5** Narrow privileged read: ONE resolver token-hash → invoice id + empresaId,
-  then the normal `withTenantTransaction` read with that ctx. NO service role,
-  NO reuse of `app.is_bootstrap` (audit: it would widen a privileged switch).
-  Must pass `pnpm rls:verify`; the runtime role stays NOBYPASSRLS.
-- **S6** PDF content (customer-safe): company legal name/RNC/address, branch,
+- **S2** (owner decisions, 2026-12-23): link lifetime **30 days**; Judgment Day on
+  the design first; **signed link + per-invoice revoke flag**; client name and RNC
+  on the public PDF **only for B01 invoices with a 9-digit company RNC**, everyone
+  else shows "Consumidor final" (never a personal cédula); privacy notice ships in
+  the **same PR** as the public route.
+- **S3** The 80mm receipt QR points to a public, login-less URL that returns the
+  invoice as a PDF download. The authenticated `/venta/factura/[id]` stays for
+  logged-in users. Receipts printed before the switch keep their old QR.
+- **S4 Signed link (replaces stored tokens; fixes JD-A-001/B-001, A-002/B-003,
+  A-003/B-002, A-005/B-004).** URL: `/f/<v>.<empresaId>.<sucursalId>.<facturaId>.<mac>`
+  where `mac = base64url(HMAC-SHA256(key_v, "factura-pdf:v1|empresaId|sucursalId|facturaId"))`.
+  - Key: env `FACTURA_LINK_KEY_<v>` (≥32 random bytes, never in repo); the server
+    accepts the current and the previous version (rotation). Rotating without a
+    previous = kill switch for ALL links.
+  - The URL is deterministic: reprints, ESC/POS retries and second printers rebuild
+    the SAME link; nothing raw is stored, no token table, no growth, no cleanup.
+  - The MAC is verified (constant-time, `timingSafeEqual`) AFTER a strict format
+    and length check and BEFORE any database call. Malformed or forged requests
+    cost no DB connection and return the generic 404.
+  - The server action that feeds the receipt mints the URL (key stays server-side)
+    on a canonical origin from env, not `window.location.origin` (audit L2).
+- **S5 No privileged resolver.** The ids in the verified URL are MAC-bound, so the
+  read runs through the normal `withTenantTransaction` with a dedicated
+  **public ctx**: `empresaId` + `sucursalId` from the URL, `esAdmin=false`,
+  `usuarioId` = a non-user sentinel (never a real cashier; T4 verifies what
+  `TenantCtx`/GUC policies accept without impersonation). No SECURITY DEFINER, no
+  service role, no `app.is_bootstrap`, no BYPASSRLS. Query: `factura` by
+  `id AND empresaId AND sucursalId`, explicit `select` whitelist, no `include`.
+  Any mismatch or missing row → the generic 404.
+- **S6 Read-time validity (fixes JD-A-004/B-005, A-009).** A request is served only if
+  ALL hold, evaluated per request, fail-closed, in this order: link version known;
+  MAC valid; `now() (DB clock, UTC) <= factura.fechaEmision + 30 days`;
+  `factura.estado = VIGENTE`; `empresa.activa = true`; the client is not
+  anonymized; no row in `FACTURA_ENLACE_REVOCADO`. Void, cancel, anonymization and
+  tenant shutdown therefore kill links with no write-time hook to forget.
+- **S7 Per-invoice revoke.** Table `FACTURA_ENLACE_REVOCADO(facturaId PK FK, empresaId,
+  sucursalId, revocadoEn, revocadoPorUsuarioId)`: insert-only, tenant RLS like
+  `FACTURA`, no UPDATE/DELETE. An admin action revokes one invoice's link. Not on
+  `FACTURA` (keeps fiscal rows untouched and the lock scope minimal).
+- **S8 PDF content.** A narrow public DTO (NOT `FacturaParaImpresionVista`, which
+  carries `usuarioNombre` and `saldo`): company legal name/RNC/address, branch,
   NCF + type, emission date, lines, ITBIS per rate, totals, payment method.
-  EXCLUDED: `saldo`, `descuentoAutorizadoPor`, costs, `nombreUsuario`, cashier
-  name, client phone/address. Labelled as a copy/representation, NOT an e-CF.
-- **S7** Revocation: link dies on `ANULADA`/`CANCELADA` invoice, on client
-  anonymization/erasure, and by an admin action. Expired/revoked/unknown token →
-  one identical generic 404 (no oracle).
-- **S8** Abuse and leakage controls: per-IP and per-token rate limit; `Cache-Control:
-  no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex`; token never
-  logged (hash only); no cookies (ADR-022).
-- **S9** Privacy: `/privacidad` text and version (v1.4 → v1.5) updated in the SAME
-  PR as the public route (AGENTS.md ADR-022 rule).
-- **S10** Tests: domain (token/expiry), integration + RLS (no cross-tenant read,
-  revoked/expired/anonymized), route handler (404 uniformity, headers), public
-  smoke entry (`e2e-prod/public-smoke.spec.ts`), journey E2E (scan → download).
+  Client name + RNC only per S2. EXCLUDED: `saldo`, `descuentoAutorizadoPor`, costs,
+  `nombreUsuario`, cashier name, client phone/address, any cédula.
+  Mandatory labels: "COPIA / REPRESENTACIÓN IMPRESA — sin valor fiscal propio — no
+  es comprobante fiscal electrónico", the generation timestamp (America/Santo_Domingo)
+  and the invoice state at generation, plus "Notas de crédito posteriores no se
+  reflejan en esta copia". Max 500 lines per PDF; more → generic 404 and a log line.
+- **S9 Response and abuse controls (fixes JD-A-005/B-004, B-010, B-013).**
+  `Cache-Control: no-store`, `Referrer-Policy: no-referrer`,
+  `X-Robots-Tag: noindex`, `X-Content-Type-Options: nosniff`,
+  `Content-Disposition: attachment; filename="factura.pdf"` (no NCF/name in the
+  filename), no cookies (ADR-022). The DB read runs in a short transaction that
+  closes BEFORE pdfkit runs (no pool connection held during generation). The real
+  rate limit is a Vercel Firewall rate-limit rule on `/f/*` (documented in the PR,
+  verified by the owner), NOT an in-memory counter. Cold-start/duration of the PDF
+  is measured on the real Vercel plan in T5 before the flag is turned on.
+- **S10 Honest limits (fixes JD-A-008/B-009, B-012).** The link is a bearer URL:
+  anyone holding the paper can download within 30 days. The token is in the path, so
+  Vercel platform logs and the phone's history record it; application code never
+  logs the URL, and the doc accepts the platform-log exposure (team access only).
+  After 30 days the customer cannot re-download; a saved PDF cannot be revoked.
+- **S11 Rollout and rollback (fixes JD-B-015, A-007/B-011).** Feature flag
+  `FACTURA_PDF_PUBLICO` (env, default OFF): OFF = route returns the generic 404 and
+  the QR keeps the old authenticated URL. The privacy notice (`/privacidad` v1.4 →
+  v1.5) ships in the SAME PR as the route. Note: bumping the version sends every
+  user of every tenant through the re-acceptance gate once. Notice discloses: public
+  PDF, 30-day bearer link, client name + company RNC on B01, the data subject is the
+  customer. Rollback = flag OFF (links die instantly; receipts already printed carry
+  a dead link; the signature key is untouched).
+- **S13 Implementation notes from round 2 (non-severe, binding for T3-T5).**
+  (a) Reject non-canonical ids in the URL (leading zeros, `+`, whitespace) before the
+  MAC check and test it. (b) "Client anonymized" = `telefono` and `direccion` both
+  equal `ANONIMIZADO_CAMPO` (`cliente/domain/anonimizacion.ts:101`; also covers
+  PARCIAL anonymization) — name it in T3 and test it. (c) Flag ON with a missing or
+  short key env → generic 404 plus an alert, never a crash or an unsigned link.
+  (d) The Vercel Firewall rate-limit rule on `/f/*` is a PRECONDITION to turn the
+  flag on (confirm it exists on the current plan). (e) The `usuarioId` sentinel for
+  the public ctx is verified in T4 against `ajustes_preferencias` policies.
+- **S12 Tests.** Pure domain: MAC build/verify (tamper each field, wrong version,
+  truncated, wrong length, constant-time path), expiry boundary at exactly 30 days
+  (DB clock), client-visibility rule (B01+9 digits vs cédula vs B02), DTO whitelist.
+  Integration + RLS: public ctx reads only its own invoice; cross-tenant swap of
+  empresaId/sucursalId with a valid MAC for another invoice → 404; ANULADA,
+  CANCELADA, anonymized client, `activa=false`, revoked row → 404; same body for
+  every failure (no oracle). Route handler: headers, 404 uniformity, flag OFF = 404,
+  malformed input costs zero DB calls (spy). PDF: extracted text (pdfkit
+  `compress:false` in test) lacks excluded fields and contains the labels. Reprint:
+  two builds of the same invoice give an identical URL. Public smoke (read-only per
+  prod-smoke policy): uses one pre-seeded demo-lane invoice URL, asserts a
+  `%PDF` response and headers. Journey E2E: print screen → scan URL → download.
 
-## Tasks (proposed PR sequence, strictly one at a time)
+## Tasks (strictly one PR at a time)
 
-- **T1** Judgment Day on this design (fresh session). Commit: none.
-- **T2** Migration (own commit): token hash, `expiraEn`, `revocadoEn` + RLS. Risk item 1.
-- **T3** Domain + resolver + use case + route + proxy early-return. Risk items 2, 3.
-- **T4** PDF builder (`pdfkit`, built-in Helvetica, pattern of `cierre-pdf.ts`).
-- **T5** Privacy v1.5, public smoke entry, journey E2E.
-- **T6** Point the receipt QR to the public route; ESC/POS parity.
-
-## Open points for the JD
-
-1. Resolver design for S5 without BYPASSRLS (SECURITY DEFINER function vs a
-   dedicated non-tenant lookup table vs signed token embedding empresaId).
-2. Is a printed link on paper acceptable under DGII for a "representation" copy
-   (no in-repo rule found; owner decided no lawyer, 2026-12-10)?
-3. Rate-limit store (per-instance only today; no Upstash/KV).
-4. Vercel plan (free now) limits for PDF generation time/memory.
+- **T1** Judgment Day re-judgment of this revision. No commit.
+- **T2** Migration (own commit): `FACTURA_ENLACE_REVOCADO` + RLS + `rls:verify`. Risk 1.
+- **T3** Pure domain: link MAC/URL/expiry/validity rules + public DTO + tests.
+- **T4** Public ctx + use case + repository read (integration + RLS tests). Risk 2.
+- **T5** PDF builder + route + proxy early-return + headers + flag + privacy v1.5 +
+  public smoke entry. Risk 2, 3. Measure PDF cold start; Firewall rule documented.
+- **T6** Receipt QR switch (server-minted URL, HTML + ESC/POS parity) behind the flag.
+- **T7** Admin revoke action + journey E2E.
 
 ## Log
 
@@ -65,7 +121,15 @@
   what do u think, BUT... Before do a check, recheck, audit and evaluate before
   implements, this step is very important. BTW, IM USING MY PHONE ..."
 - **L2** (audit, 2026-12-23): no public tenant-read path, no token concept, no
-  service role exists; `pdfkit` already used for caja close PDF; Option B
-  (hashed per-invoice token) recommended over HMAC link and short code.
-- **L3** (owner, 2026-12-23): chose 30 days, name-only-with-RNC, JD first, and
-  "Do the fix and then run the design doc" (fix shipped as v0.87.15, PR #481).
+  service role exist; `pdfkit` already used for caja close PDF.
+- **L3** (owner, 2026-12-23): chose 30 days, JD first, and "Do the fix and then run
+  the design doc" (fix shipped as v0.87.15, PR #481).
+- **L4** (JD round 1, 2026-12-23): both judges flagged 5 CRITICAL themes — reprint of
+  a hashed token, undecided/fragile privileged resolver, synthetic ctx identity,
+  write-time-only revocation, no shared rate limit — plus warnings on client PII,
+  DGII copy labelling, privacy sequencing, log leakage, tests and rollback.
+- **L5** (owner, 2026-12-23, answers): signed link + per-invoice revoke flag; client
+  data only on B01 with a 9-digit company RNC; privacy notice in the same PR.
+- **L6** (JD round 2, 2026-12-23): `JUDGMENT: APPROVED` — judge A and judge B each
+  resolved JD-A-001..005 and JD-B-001..005 as verified, zero regression rows. Small
+  notes folded into S13.
