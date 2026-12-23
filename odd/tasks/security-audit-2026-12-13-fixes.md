@@ -92,6 +92,8 @@ Postgres role `postgres` has rolbypassrls=true in prod (Supabase-managed; runtim
   review showed the original premise false; re-verified at implementation time).
 - Remaining slice C items (C1–C5, close-out) are tracked in `odd/tasks/hardening-slices-bc.md`.
 
+- STATUS 2026-12-23: All hardening slices B and C shipped — B1 (v0.87.7), B2 (v0.87.8), B3 (v0.87.9), C5 (v0.87.10), C3 (v0.87.11), C1 (v0.87.12), C4 (v0.87.13), C2 (v0.87.14); details and commits in odd/tasks/hardening-slices-bc.md Log L1-L20. Production deploy of the three migrations (20261223120000, 20261223130000, 20261223140000) waits for the owner privileged launcher.
+
 ## Owner open items
 - RESOLVED 2026-12-14 (owner decision): pending legal terms not enforced by write Server Actions → **ACCEPT RISK** (documented limitation, auth/README.md:218-220); the login acceptance gate still applies; revisit before the first sale.
 - RESOLVED 2026-12-14 (PR-9): Admin of branch A can move a branch-B user then edit them (approved spec) — misleading comment in tenant/http/shared.ts corrected to "move first, then edit".
