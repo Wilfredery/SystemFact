@@ -26,9 +26,13 @@ jest.mock("../infrastructure/repo-sucursal", () => ({
   liberarSucursalActivaEnTx: jest.fn(),
   activarSucursalEnTx: jest.fn(),
 }));
+jest.mock("../infrastructure/empresa-lock", () => ({
+  bloquearEmpresaNoKeyUpdateEnTx: jest.fn(),
+}));
 
 import * as repo from "../infrastructure/sucursal-gestion-repository";
 import * as repoSucursal from "../infrastructure/repo-sucursal";
+import * as empresaLock from "../infrastructure/empresa-lock";
 
 const m = {
   bloquear: repo.bloquearSucursalEnTx as jest.Mock,
@@ -39,6 +43,7 @@ const m = {
   audit: repo.registrarAuditSucursalActualizadaEnTx as jest.Mock,
   liberar: repoSucursal.liberarSucursalActivaEnTx as jest.Mock,
   pinar: repoSucursal.activarSucursalEnTx as jest.Mock,
+  nokey: empresaLock.bloquearEmpresaNoKeyUpdateEnTx as jest.Mock,
 };
 
 const ctx: TenantCtx = { empresaId: 1, sucursalId: 5, usuarioId: 10, esAdmin: true };
@@ -63,6 +68,9 @@ let orden: string[];
 beforeEach(() => {
   jest.resetAllMocks();
   orden = [];
+  m.nokey.mockImplementation(async () => {
+    orden.push("nokey");
+  });
   m.bloquear.mockImplementation(async () => {
     orden.push("bloquear");
     return true;
@@ -97,6 +105,7 @@ describe("cambiarEstadoSucursal — deactivation", () => {
       data: { sucursalId: 7, activa: false, version: 4, cambio: true },
     });
     expect(orden).toEqual([
+      "nokey",
       "bloquear",
       "leer",
       "liberar",
@@ -105,6 +114,7 @@ describe("cambiarEstadoSucursal — deactivation", () => {
       "actualizar",
     ]);
     expect(m.bloquear).toHaveBeenCalledWith(tx, ctx.empresaId, 7);
+    expect(m.nokey).toHaveBeenCalledWith(tx, ctx.empresaId);
     expect(m.conteos).toHaveBeenCalledWith(tx, ctx, 7);
     expect(m.pinar).toHaveBeenCalledWith(tx, ctx.sucursalId);
     expect(m.actualizar).toHaveBeenCalledWith(tx, ctx.empresaId, 7, 3, { activa: false });
@@ -207,6 +217,15 @@ describe("cambiarEstadoSucursal — deactivation", () => {
 });
 
 describe("cambiarEstadoSucursal — reactivation", () => {
+  it("the EMPRESA NO KEY UPDATE anchor is the FIRST statement on this path too", async () => {
+    m.leer.mockResolvedValue(INACTIVA);
+    await cambiarEstadoSucursal(tx, ctx, activar);
+    expect(m.nokey).toHaveBeenCalledWith(tx, ctx.empresaId);
+    expect(m.nokey.mock.invocationCallOrder[0]).toBeLessThan(
+      m.bloquear.mock.invocationCallOrder[0],
+    );
+  });
+
   it("has no conditions: no counts, no widen, version-checked update and ONE audit", async () => {
     m.leer.mockResolvedValue(INACTIVA);
 

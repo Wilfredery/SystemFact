@@ -86,7 +86,7 @@ const MESSAGES: Record<CompraErrorCode, string> = {
   [NO_AUTORIZADO]: "No tiene permisos para realizar esta acción",
   [SESION_INVALIDA]: "Sesión no válida o expirada",
   [COMPRA_SUCURSAL_INVALIDA]:
-    "La compra pertenece a otra sucursal; solo puede recibirse en su propia sucursal",
+    "La compra pertenece a otra sucursal; la acción solo puede realizarse en su propia sucursal",
   [INVENTARIO_ENTRADA_RECHAZADA]:
     "No se pudo registrar la entrada de inventario; la recepción fue cancelada",
   [STOCK_MAXIMO_EXCEDIDO]:

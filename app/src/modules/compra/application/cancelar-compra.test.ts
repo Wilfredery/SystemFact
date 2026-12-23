@@ -11,7 +11,9 @@ import {
   leerCompraEnTx,
   registrarAuditCompraEnTx,
 } from "../infrastructure/compra-repository";
+import { COMPRA_SUCURSAL_INVALIDA } from "../domain/errors";
 import { cancelarCompra } from "./cancelar-compra";
+import { messageFor } from "../domain/errors";
 
 jest.mock("../infrastructure/compra-repository", () => ({
   cancelarCompraEnTx: jest.fn(),
@@ -32,6 +34,9 @@ beforeEach(() => {
     ncf: null,
     tipoNcf: null,
     proveedorId: 5,
+    // The read carries the owning branch; the cancel branch guard (design D11)
+    // compares it with ctx.sucursalId (2) BEFORE any state write.
+    sucursalId: 2,
     lineas: [],
   });
   (cancelarCompraEnTx as jest.Mock).mockResolvedValue({ cancelled: true });
@@ -54,7 +59,7 @@ describe("cancelarCompra", () => {
   });
 
   it("rejects cancelling an already-CANCELADA purchase (TRANSICION_INVALIDA)", async () => {
-    (leerCompraEnTx as jest.Mock).mockResolvedValue({ estado: "CANCELADA" });
+    (leerCompraEnTx as jest.Mock).mockResolvedValue({ estado: "CANCELADA", sucursalId: 2 });
     const result = await cancelarCompra(tx, ctx, { id: 3, motivo: "x" });
     expect(result.ok === false && result.code).toBe("TRANSICION_INVALIDA");
     expect(cancelarCompraEnTx).not.toHaveBeenCalled();
@@ -71,5 +76,25 @@ describe("cancelarCompra", () => {
     (leerCompraEnTx as jest.Mock).mockResolvedValue(null);
     const result = await cancelarCompra(tx, ctx, { id: 999, motivo: "x" });
     expect(result.ok === false && result.code).toBe("COMPRA_NO_ENCONTRADA");
+  });
+
+  // Hardening slice C3, design D11 (S12): the same branch guard
+  // `recibirCompra` applies protects cancel too. RLS hides foreign-branch
+  // purchases today, so the widened/mocked read is the reachable path — the
+  // stable code and the operation-neutral message are the contract.
+  it("rejects a foreign-branch purchase with COMPRA_SUCURSAL_INVALIDA and zero writes", async () => {
+    (leerCompraEnTx as jest.Mock).mockResolvedValue({ sucursalId: 99, estado: "PENDIENTE" });
+    const result = await cancelarCompra(tx, ctx, { id: 3, motivo: "x" });
+    expect(result.ok === false && result.code).toBe("COMPRA_SUCURSAL_INVALIDA");
+    expect(result.ok === false && result.message).toBe(messageFor(COMPRA_SUCURSAL_INVALIDA));
+    expect(cancelarCompraEnTx).not.toHaveBeenCalled();
+    expect(registrarAuditCompraEnTx).not.toHaveBeenCalled();
+  });
+
+  it("the guard runs BEFORE the state transition check (foreign + terminal = branch code)", async () => {
+    (leerCompraEnTx as jest.Mock).mockResolvedValue({ sucursalId: 99, estado: "RECIBIDA" });
+    const result = await cancelarCompra(tx, ctx, { id: 3, motivo: "x" });
+    expect(result.ok === false && result.code).toBe("COMPRA_SUCURSAL_INVALIDA");
+    expect(cancelarCompraEnTx).not.toHaveBeenCalled();
   });
 });

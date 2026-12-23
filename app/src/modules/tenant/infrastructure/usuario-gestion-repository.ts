@@ -141,21 +141,57 @@ export async function aplicarCambioUsuarioEnTx(
   return { aplicado: true, version: versionEsperada + 1 };
 }
 
-/** Replace the user's role set (set semantics, S4): deleteMany + createMany in the same tx.
- * `USUARIO_ROL` has no `empresaId` column, so the tenant pin narrows through the owning
- * `USUARIO` relation (AGENTS.md defense in depth). */
+/**
+ * Outcome of the pinned role replacement (hardening slice C3, design D14a).
+ * The application layer maps each refusal to its stable tenant code; unknown
+ * ids are NEVER silently written, so the global `ROL` catalog cannot receive
+ * `USUARIO_ROL` rows for a user of another empresa or for inactive roles.
+ */
+export type ResultadoReemplazoRoles = "APLICADO" | "USUARIO_FORANEO" | "ROL_NO_VALIDO";
+
+/**
+ * Replace the user's role set (set semantics, S4): deleteMany + createMany in
+ * the same tx. `USUARIO_ROL` has no `empresaId` column, so the tenant pin
+ * narrows through the owning `USUARIO` relation (AGENTS.md defense in depth).
+ *
+ * Design D14a: `empresaId` used to be received and ignored past the delete —
+ * the createMany was unpinned. `ROL` is a GLOBAL catalog (no `empresaId`,
+ * `rol_global_read`), so the real tenant bound is the target user: every write
+ * is refused UNLESS (a) `usuarioId` is a USUARIO of `empresaId` and (b) every
+ * `rolId` exists AND is `activo` in the catalog. RLS `usuariorol_isolation`
+ * stays the DB backstop, never the only wall.
+ */
 export async function reemplazarRolesEnTx(
   tx: PrismaTx,
   usuarioId: number,
   rolIds: readonly number[],
   empresaId: number,
-): Promise<void> {
+): Promise<ResultadoReemplazoRoles> {
+  // (a) The real tenant pin: the target user must belong to this empresa.
+  const usuario = await tx.usuario.findFirst({
+    where: { id: usuarioId, empresaId },
+    select: { id: true },
+  });
+  if (usuario === null) return "USUARIO_FORANEO";
+
+  // (b) Global catalog validation: unknown and inactive ids reject the whole
+  // set BEFORE any write (all-or-nothing, same semantics as the caller's
+  // domain validation).
+  if (rolIds.length > 0) {
+    const distintos = [...new Set(rolIds)];
+    const validos = await tx.rol.count({
+      where: { id: { in: distintos }, activo: true },
+    });
+    if (validos !== distintos.length) return "ROL_NO_VALIDO";
+  }
+
   await tx.usuarioRol.deleteMany({
     where: { usuarioId, usuario: { empresaId } },
   });
   await tx.usuarioRol.createMany({
     data: rolIds.map((rolId) => ({ usuarioId, rolId })),
   });
+  return "APLICADO";
 }
 
 /** ONE append-only audit row per successful change (S8): who = ctx.usuarioId, target = usuarioId. */

@@ -6,7 +6,7 @@
 
 import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransaction";
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
-import { topVendedoresEnTx } from "./dashboard-repository";
+import { topVendedoresEnTx, estadoInventarioEnTx } from "./dashboard-repository";
 
 const ctx: TenantCtx = { empresaId: 7, sucursalId: 2, usuarioId: 3, esAdmin: true };
 
@@ -38,5 +38,27 @@ describe("topVendedoresEnTx — empresaId pinned on the PRODUCTO join", () => {
     expect(sql).toContain(`AND v."estado" = 'CONFIRMADA'`);
     expect(valores.filter((v) => v === ctx.empresaId)).toHaveLength(2);
     expect(valores).toContain(5);
+  });
+});
+
+describe("estadoInventarioEnTx — the PRODUCTO join is pinned to the SUCURSAL empresa (D14b)", () => {
+  it("joins PRODUCTO with p.empresaId = s.empresaId and keeps the SUCURSAL tenant anchor", async () => {
+    const { tx, queryRaw } = txGrabador([
+      { unidades: "0.000", valor: "0.00", bajoStock: 0, agotados: 0 },
+    ]);
+
+    await estadoInventarioEnTx(tx, ctx);
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    const { sql, valores } = sqlDe(queryRaw);
+    // The join pin itself (the audited gap): a foreign-empresa PRODUCTO row can
+    // never enter the aggregate, belt-and-braces on top of RLS.
+    expect(sql).toContain(
+      'JOIN "PRODUCTO" p ON p."id" = i."productoId" AND p."empresaId" = s."empresaId"',
+    );
+    // The pre-existing anchors stay.
+    expect(sql).toContain('JOIN "SUCURSAL" s ON s."id" = i."sucursalId"');
+    expect(sql).toContain('WHERE s."empresaId" = ?');
+    expect(valores).toContain(ctx.empresaId);
   });
 });

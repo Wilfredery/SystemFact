@@ -7,6 +7,15 @@
  * wall (a refused write or lock comes back as `TEN_OPS_NO_AUTORIZADO`, never a
  * Prisma error). Sequence, decided UNDER the row lock:
  *
+ *   0. `FOR NO KEY UPDATE` on the EMPRESA row (hardening slice C3, design D13):
+ *      the ULTIMA_ACTIVA count below is an unlocked aggregate, so without this
+ *      anchor two concurrent deactivations of the last two active branches both
+ *      pass. The mode is deliberate: it conflicts with itself and with the
+ *      money paths' `FOR UPDATE` (deactivations serialize, and a concurrent
+ *      cobro/confirm waits behind us) but stays compatible with every FK
+ *      `FOR KEY SHARE` — the deactivation's own audit INSERT, `PAGO`, `USUARIO`
+ *      — so no cycle exists with them (both Judgment Day rounds rejected the
+ *      SUCURSAL-set `FOR UPDATE` and the plain EMPRESA `FOR UPDATE` variants).
  *   1. `SELECT ... FOR UPDATE` on the branch (S5a): queues behind every user
  *      move/switch into it (they read it `FOR SHARE`) and blocks new ones
  *   2. read the branch                         -> TEN_SUCURSAL_NO_VALIDA
@@ -52,6 +61,7 @@ import {
   activarSucursalEnTx,
   liberarSucursalActivaEnTx,
 } from "../infrastructure/repo-sucursal";
+import { bloquearEmpresaNoKeyUpdateEnTx } from "../infrastructure/empresa-lock";
 
 export interface CambiarEstadoSucursalInput {
   readonly sucursalId: number;
@@ -129,6 +139,11 @@ export async function cambiarEstadoSucursal(
   ctx: TenantCtx,
   input: CambiarEstadoSucursalInput,
 ): Promise<ResultadoCambioEstadoSucursal> {
+  // Design D13 anchor FIRST (see the module sequence note): the shared EMPRESA
+  // `FOR NO KEY UPDATE` row lock serializes concurrent state changes of this
+  // empresa with each other and with the money paths, without ever cycling
+  // against the FK `FOR KEY SHARE` of the audit insert below.
+  await bloquearEmpresaNoKeyUpdateEnTx(tx, ctx.empresaId);
   const bloqueada = await bloquearSucursalEnTx(tx, ctx.empresaId, input.sucursalId);
   const actual = await leerSucursalGestionableEnTx(tx, ctx.empresaId, input.sucursalId);
   if (actual === null) return rechazo(TEN_SUCURSAL_NO_VALIDA);

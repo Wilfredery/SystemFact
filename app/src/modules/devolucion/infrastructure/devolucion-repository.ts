@@ -35,6 +35,7 @@ import type { PrismaTx } from "@/modules/tenant/infrastructure/withTenantTransac
 import type { TenantCtx } from "@/modules/tenant/domain/tenant";
 import { registrarEventoAuditoriaEnTx } from "@/modules/auditoria/application/auditoria-write-port";
 import { bloquearInventarioSucursalEnTx } from "@/modules/inventario/infrastructure/inventario-repository";
+import { bloquearEmpresaEnTx as bloquearEmpresaEnTxCompartido } from "@/modules/tenant/infrastructure/empresa-lock";
 
 /**
  * The cumulative prior returned quantity per (factura, producto): the sum of
@@ -60,9 +61,13 @@ import { bloquearInventarioSucursalEnTx } from "@/modules/inventario/infrastruct
  * `confirmarVenta`, which locks EMPRESA (correlativo) before its INVENTARIO
  * rows. Without this, a concurrent sale confirmation and return on the same
  * product could deadlock (INVENTARIO→EMPRESA vs EMPRESA→INVENTARIO).
+ *
+ * Hardening slice C3 (design D12): the SQL now lives in the shared
+ * tenant-infrastructure helper (ADR-013 layering — never the other direction);
+ * this module keeps its own exported seam and behaviour on top of it.
  */
 export async function bloquearEmpresaEnTx(tx: PrismaTx, empresaId: number): Promise<void> {
-  await tx.$executeRaw`SELECT "id" FROM "EMPRESA" WHERE "id" = ${empresaId} FOR UPDATE`;
+  await bloquearEmpresaEnTxCompartido(tx, empresaId);
 }
 
 export async function leerPriorNCsPorFacturaEnTx(
