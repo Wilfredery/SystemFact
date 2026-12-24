@@ -28,6 +28,9 @@
  * nombre/RNC) is one more (+1; the running count above was not tracked past 28).
  * `CAMBIO_INVALIDO` (venta-cambio-monto-recibido D2: the tendered amount below the
  * total, non-positive, or sent on a credit sale) is the latest (+1, census 32).
+ * `IMPRESION_NO_DISPONIBLE` (audit M6: every TCP printer transport failure is one
+ * business outcome, mapped by `application/traducir-error-impresion.ts`) is the
+ * latest (+1, census 33).
  * `STOCK_INSUFICIENTE` and `NCF_UMBRAL_90` stay WARNING channels, never catalog
  * error codes.
  */
@@ -106,6 +109,10 @@ export const EDICION_DESCUENTO_NO_DISPONIBLE = "EDICION_DESCUENTO_NO_DISPONIBLE"
 // 80mm receipt (factura-print-80mm.md T1): a B01 receipt needs the client nombre + RNC.
 export const RECIBO_B01_CLIENTE_INCOMPLETO = "RECIBO_B01_CLIENTE_INCOMPLETO";
 
+// Audit M6 (owner decision 2026-12-24): the ONE code a TCP printer transport
+// failure surfaces as. The adapter's four internal codes never reach callers.
+export const IMPRESION_NO_DISPONIBLE = "IMPRESION_NO_DISPONIBLE";
+
 export type VentaErrorCode =
   | typeof VENTA_NO_ENCONTRADO
   | typeof VENTA_INMUTABLE
@@ -138,7 +145,8 @@ export type VentaErrorCode =
   | typeof FECHA_VENTA_FUTURA
   | typeof FECHA_VENTA_RETROACTIVA_EXCEDIDA
   | typeof EDICION_DESCUENTO_NO_DISPONIBLE
-  | typeof RECIBO_B01_CLIENTE_INCOMPLETO;
+  | typeof RECIBO_B01_CLIENTE_INCOMPLETO
+  | typeof IMPRESION_NO_DISPONIBLE;
 
 const MESSAGES: Record<VentaErrorCode, string> = {
   [VENTA_NO_ENCONTRADO]: "La venta no existe en la empresa",
@@ -191,6 +199,7 @@ const MESSAGES: Record<VentaErrorCode, string> = {
     "Los borradores con descuento no se pueden re-editar aquí (el porcentaje no es recuperable); cancele y vuelva a crear",
   [RECIBO_B01_CLIENTE_INCOMPLETO]:
     "El recibo de crédito fiscal (B01) requiere el nombre y el RNC del cliente",
+  [IMPRESION_NO_DISPONIBLE]: "No se pudo enviar el recibo a la impresora",
 };
 
 export function messageFor(code: VentaErrorCode): string {

@@ -18,6 +18,7 @@ import {
   STOCK_MAXIMO_EXCEDIDO,
   CREDITO_RECHAZADO,
   CAMBIO_INVALIDO,
+  IMPRESION_NO_DISPONIBLE,
   FECHA_VENTA_FUTURA,
   FECHA_VENTA_RETROACTIVA_EXCEDIDA,
   type VentaErrorCode,
@@ -70,10 +71,19 @@ describe("venta error catalog — 5c confirm delta (R-V13 / R-V15)", () => {
     CREDITO_RECHAZADO: true,
     // venta-cambio-monto-recibido D2: tendered amount rejected PRE-CONSUME.
     CAMBIO_INVALIDO: true,
+    // Audit M6 (2026-12-24): the ONE code for TCP printer transport failures.
+    IMPRESION_NO_DISPONIBLE: true,
   };
 
-  it("carries exactly 32 stable codes (31 + the venta-cambio-monto-recibido delta CAMBIO_INVALIDO)", () => {
-    expect(Object.keys(CENSUS)).toHaveLength(32);
+  it("carries exactly 33 stable codes (32 + the audit M6 delta IMPRESION_NO_DISPONIBLE)", () => {
+    expect(Object.keys(CENSUS)).toHaveLength(33);
+  });
+
+  it("exposes IMPRESION_NO_DISPONIBLE with its stable value and Spanish copy", () => {
+    expect(IMPRESION_NO_DISPONIBLE).toBe("IMPRESION_NO_DISPONIBLE");
+    expect(messageFor(IMPRESION_NO_DISPONIBLE)).toBe(
+      "No se pudo enviar el recibo a la impresora",
+    );
   });
 
   it("exposes CAMBIO_INVALIDO with its stable value and Spanish copy", () => {
