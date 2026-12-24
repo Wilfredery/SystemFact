@@ -355,6 +355,28 @@ describe("transporte: una sola entrega, DNS acotado, loopback en produccion", ()
     if (!r.ok) expect(r.code).toBe("TARGET_INVALIDO");
   });
 
+  it("permitirLoopback con NODE_ENV indefinido: TARGET_BLOQUEADO sin conectar (fail-closed)", async () => {
+    const s = await abrirSinCerrar();
+    const previo = env.NODE_ENV;
+    delete env.NODE_ENV;
+    try {
+      const r = await enviarReciboEscposTcp(bytes, {
+        host: "127.0.0.1",
+        puerto: s.puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [s.puerto],
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe("TARGET_BLOQUEADO");
+      await new Promise((res) => setTimeout(res, 50));
+      expect(s.conexiones()).toBe(0);
+    } finally {
+      if (previo === undefined) delete env.NODE_ENV;
+      else env.NODE_ENV = previo;
+      await s.cerrar();
+    }
+  });
+
   it("payload vacio -> TARGET_INVALIDO", async () => {
     const r = await enviarReciboEscposTcp(new Uint8Array(0), {
       host: "127.0.0.1",
@@ -363,6 +385,49 @@ describe("transporte: una sola entrega, DNS acotado, loopback en produccion", ()
     });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.code).toBe("TARGET_INVALIDO");
+  });
+});
+
+describe("cierre graceful tras escribir", () => {
+  it("servidor que responde bytes: recibe payload completo y FIN (no RST); ok antes del cierre", async () => {
+    const grande = new Uint8Array(200000).fill(0x41);
+    let recibidos = 0;
+    let finRecibido = false;
+    let errorServidor: string | null = null;
+    let resolverCierre: () => void = () => undefined;
+    const cerrado = new Promise<void>((res) => (resolverCierre = res));
+    const sockets = new Set<net.Socket>();
+    const server = net.createServer({ allowHalfOpen: true }, (s) => {
+      sockets.add(s);
+      s.write(Buffer.from([0x12, 0x00, 0x00, 0x00])); // estado de la impresora
+      s.on("data", (d) => (recibidos += d.length));
+      s.on("end", () => {
+        finRecibido = true;
+        s.end();
+      });
+      s.on("error", (e) => (errorServidor = (e as NodeJS.ErrnoException).code ?? "error"));
+      s.on("close", () => resolverCierre());
+    });
+    const puerto = await new Promise<number>((ok) =>
+      server.listen(0, "127.0.0.1", () => ok((server.address() as net.AddressInfo).port)),
+    );
+    try {
+      const r = await enviarReciboEscposTcp(grande, {
+        host: "127.0.0.1",
+        puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [puerto],
+        timeoutConexionMs: 3000,
+      });
+      expect(r).toEqual({ ok: true, bytesEscritos: grande.length });
+      await Promise.race([cerrado, new Promise((res) => setTimeout(res, 2000))]);
+    } finally {
+      sockets.forEach((x) => x.destroy());
+      await new Promise<void>((res) => server.close(() => res()));
+    }
+    expect(errorServidor).toBeNull();
+    expect(finRecibido).toBe(true);
+    expect(recibidos).toBe(grande.length);
   });
 });
 

@@ -31,8 +31,11 @@ export interface DestinoImpresora {
   /** Por defecto [9100]. Cada entrada debe ser entero 1..65535. */
   readonly puertosPermitidos?: readonly number[];
   /**
-   * UNA sola perilla de tiempo: limita la conexion y, igual, el tiempo total
-   * de escritura/vaciado posterior a conectar. Por defecto 3000 ms.
+   * Perilla de tiempo, aplicada POR FASE: limita la resolucion DNS y, por
+   * separado, la conexion mas la escritura/vaciado posterior. Cada fase tiene
+   * su propio temporizador, asi que el peor caso total es de ~2x este valor
+   * (mas el reintento por cada IP resuelta que falle antes de enviar). Por
+   * defecto 3000 ms.
    */
   readonly timeoutConexionMs?: number;
   /** Por defecto 262144 bytes. */
@@ -120,8 +123,11 @@ export async function enviarReciboEscposTcp(
     return fallo("TARGET_INVALIDO", "host de impresora invalido");
   }
   // a2. loopback jamas en produccion (antes de cualquier DNS/conexion)
-  if (permitirLoopback && process.env.NODE_ENV === "production") {
-    return fallo("TARGET_BLOQUEADO", "loopback no permitido en produccion");
+  // Fail-closed: solo "development" o "test" lo permiten; NODE_ENV indefinido
+  // o con otra forma (p. ej. "Production") tambien lo bloquea.
+  const entorno = process.env.NODE_ENV;
+  if (permitirLoopback && entorno !== "development" && entorno !== "test") {
+    return fallo("TARGET_BLOQUEADO", "loopback solo permitido en desarrollo/pruebas");
   }
   // b. puerto y lista permitida
   if (!puertoValido(puerto) || !permitidos.every(puertoValido)) {
@@ -188,13 +194,18 @@ export async function enviarReciboEscposTcp(
       // `terminar` cierra sobre `timer`, declarado despues: seguro porque los
       // eventos de conexion de Node siempre llegan asincronicamente, despues
       // de que esta funcion sincronica termina de construir el socket.
-      const terminar = (r: ResultadoEnvio) => {
+      let graciaTimer: NodeJS.Timeout | undefined;
+      const terminar = (r: ResultadoEnvio, destruirYa = true) => {
         if (terminado) return;
         terminado = true;
         clearTimeout(timer);
-        socket.destroy();
+        if (destruirYa) socket.destroy();
         resolve(r);
       };
+
+      // Drena lo que la impresora responda (estado): bytes sin leer harian que
+      // el cierre se convierta en RST y descartaria la cola del recibo.
+      socket.on("data", () => undefined);
 
       const timer = setTimeout(() => {
         terminar(
@@ -208,6 +219,9 @@ export async function enviarReciboEscposTcp(
         terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
       });
       socket.on("close", () => {
+        clearTimeout(graciaTimer);
+        socket.destroy();
+        if (terminado) return;
         // Las impresoras ESC/POS suelen cerrar (o resetear) el socket apenas
         // reciben el trabajo. Si TODOS los bytes ya se escribieron, eso es
         // una impresion exitosa, no un fallo; solo un cierre ANTES de
@@ -229,8 +243,11 @@ export async function enviarReciboEscposTcp(
           escrituraCompleta = true;
           // Exito al vaciar la escritura: no se espera el cierre del peer;
           // un RST/timeout posterior ya no cambia el resultado.
+          // Cierre graceful: FIN ahora; destruir al 'close' o tras ~1 s.
           socket.end();
-          terminar({ ok: true, bytesEscritos: bytes.length });
+          graciaTimer = setTimeout(() => socket.destroy(), 1000);
+          graciaTimer.unref();
+          terminar({ ok: true, bytesEscritos: bytes.length }, false);
         });
       });
     });
