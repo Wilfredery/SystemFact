@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import * as dns from "node:dns";
 import * as net from "node:net";
 import { enviarReciboEscposTcp, rangoBloqueado } from "./recibo80-tcp";
 
@@ -130,11 +131,18 @@ describe("enviarReciboEscposTcp", () => {
   });
 
   it("host que no resuelve -> TARGET_INVALIDO", async () => {
-    const r = await enviarReciboEscposTcp(bytes, { host: "no-existe.invalid", puerto: 9100 });
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.code).toBe("TARGET_INVALIDO");
-      expect(r.message).toBe("no se pudo resolver el host");
+    const espia = jest
+      .spyOn(dns.promises, "lookup")
+      .mockRejectedValue(Object.assign(new Error("ENOTFOUND"), { code: "ENOTFOUND" }));
+    try {
+      const r = await enviarReciboEscposTcp(bytes, { host: "no-existe.invalid", puerto: 9100 });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.code).toBe("TARGET_INVALIDO");
+        expect(r.message).toBe("no se pudo resolver el host");
+      }
+    } finally {
+      espia.mockRestore();
     }
   });
 
@@ -204,10 +212,157 @@ describe("comportamiento con impresoras reales", () => {
       );
       expect(r.ok).toBe(true);
       if (r.ok) expect(r.bytesEscritos).toBe(6);
+      // ok llega al vaciar la escritura; el servidor puede tardar un tick en drenar
+      await new Promise((res) => setTimeout(res, 50));
       expect(Buffer.concat(recibido).length).toBe(6);
     } finally {
       servidor.close();
     }
+  });
+});
+
+describe("transporte: una sola entrega, DNS acotado, loopback en produccion", () => {
+  const env = process.env as Record<string, string | undefined>;
+  afterEach(() => jest.restoreAllMocks());
+
+  const abrirSinCerrar = async (reset = false) => {
+    let conexiones = 0;
+    const sockets = new Set<net.Socket>();
+    // allowHalfOpen: el servidor NO responde al FIN del cliente (impresora que nunca cierra)
+    const server = net.createServer({ allowHalfOpen: true }, (s) => {
+      conexiones += 1;
+      sockets.add(s);
+      s.on("error", () => undefined);
+      s.on("data", () => {
+        if (reset) s.resetAndDestroy();
+      });
+    });
+    const puerto = await new Promise<number>((ok) =>
+      server.listen(0, "127.0.0.1", () => ok((server.address() as net.AddressInfo).port)),
+    );
+    return {
+      puerto,
+      conexiones: () => conexiones,
+      cerrar: () =>
+        new Promise<void>((res) => {
+          sockets.forEach((s) => s.destroy());
+          server.close(() => res());
+        }),
+    };
+  };
+
+  it("servidor que lee y nunca cierra: ok al vaciar la escritura", async () => {
+    const s = await abrirSinCerrar();
+    try {
+      const r = await enviarReciboEscposTcp(bytes, {
+        host: "127.0.0.1",
+        puerto: s.puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [s.puerto],
+        timeoutConexionMs: 300,
+      });
+      expect(r).toEqual({ ok: true, bytesEscritos: bytes.length });
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it("RST del servidor tras recibir todo sigue siendo ok", async () => {
+    const s = await abrirSinCerrar(true);
+    try {
+      const r = await enviarReciboEscposTcp(bytes, {
+        host: "127.0.0.1",
+        puerto: s.puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [s.puerto],
+        timeoutConexionMs: 1000,
+      });
+      expect(r).toEqual({ ok: true, bytesEscritos: bytes.length });
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it("misma IP resuelta dos veces: una sola conexion (sin reenvio)", async () => {
+    const s = await abrirSinCerrar();
+    jest.spyOn(dns.promises, "lookup").mockResolvedValue([
+      { address: "127.0.0.1", family: 4 },
+      { address: "127.0.0.1", family: 4 },
+    ] as never);
+    try {
+      await enviarReciboEscposTcp(bytes, {
+        host: "impresora.lan",
+        puerto: s.puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [s.puerto],
+        timeoutConexionMs: 300,
+      });
+      await new Promise((res) => setTimeout(res, 50));
+      expect(s.conexiones()).toBe(1);
+    } finally {
+      await s.cerrar();
+    }
+  });
+
+  it("DNS que nunca resuelve: TIMEOUT_CONEXION acotado", async () => {
+    jest.spyOn(dns.promises, "lookup").mockReturnValue(new Promise(() => undefined) as never);
+    const t0 = Date.now();
+    const r = await enviarReciboEscposTcp(bytes, {
+      host: "colgado.lan",
+      puerto: 9100,
+      timeoutConexionMs: 300,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("TIMEOUT_CONEXION");
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
+
+  it("permitirLoopback en produccion: TARGET_BLOQUEADO sin conectar", async () => {
+    const s = await abrirSinCerrar();
+    const previo = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      const r = await enviarReciboEscposTcp(bytes, {
+        host: "127.0.0.1",
+        puerto: s.puerto,
+        permitirLoopback: true,
+        puertosPermitidos: [s.puerto],
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.code).toBe("TARGET_BLOQUEADO");
+      await new Promise((res) => setTimeout(res, 50));
+      expect(s.conexiones()).toBe(0);
+    } finally {
+      env.NODE_ENV = previo;
+      await s.cerrar();
+    }
+  });
+
+  it.each([
+    ["timeout 0", { timeoutConexionMs: 0 }],
+    ["timeout NaN", { timeoutConexionMs: Number.NaN }],
+    ["timeout fraccion", { timeoutConexionMs: 10.5 }],
+    ["limite 0", { limitePayloadBytes: 0 }],
+    ["limite Infinity", { limitePayloadBytes: Number.POSITIVE_INFINITY }],
+  ])("configuracion invalida (%s) -> TARGET_INVALIDO", async (_n, extra) => {
+    const r = await enviarReciboEscposTcp(bytes, {
+      host: "127.0.0.1",
+      puerto: 9100,
+      permitirLoopback: true,
+      ...extra,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("TARGET_INVALIDO");
+  });
+
+  it("payload vacio -> TARGET_INVALIDO", async () => {
+    const r = await enviarReciboEscposTcp(new Uint8Array(0), {
+      host: "127.0.0.1",
+      puerto: 9100,
+      permitirLoopback: true,
+    });
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.code).toBe("TARGET_INVALIDO");
   });
 });
 

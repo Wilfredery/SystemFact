@@ -55,6 +55,10 @@ function puertoValido(p: unknown): p is number {
   return typeof p === "number" && Number.isInteger(p) && p >= 1 && p <= 65535;
 }
 
+function enteroPositivo(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n > 0;
+}
+
 function hostConFormatoValido(host: string): boolean {
   return (
     host.length > 0 &&
@@ -115,6 +119,10 @@ export async function enviarReciboEscposTcp(
   if (typeof host !== "string" || !hostConFormatoValido(host)) {
     return fallo("TARGET_INVALIDO", "host de impresora invalido");
   }
+  // a2. loopback jamas en produccion (antes de cualquier DNS/conexion)
+  if (permitirLoopback && process.env.NODE_ENV === "production") {
+    return fallo("TARGET_BLOQUEADO", "loopback no permitido en produccion");
+  }
   // b. puerto y lista permitida
   if (!puertoValido(puerto) || !permitidos.every(puertoValido)) {
     return fallo("TARGET_INVALIDO", "puerto de impresora invalido");
@@ -122,7 +130,13 @@ export async function enviarReciboEscposTcp(
   if (!permitidos.includes(puerto)) {
     return fallo("TARGET_BLOQUEADO", "puerto no permitido para impresora");
   }
-  // c. tope de payload
+  // c. configuracion numerica y tope de payload
+  if (!enteroPositivo(timeoutMs) || !enteroPositivo(limite)) {
+    return fallo("TARGET_INVALIDO", "configuracion de impresora invalida");
+  }
+  if (bytes.length === 0) {
+    return fallo("TARGET_INVALIDO", "el payload esta vacio");
+  }
   if (bytes.length > limite) {
     return fallo("TARGET_INVALIDO", `el payload excede el limite de ${limite} bytes`);
   }
@@ -131,11 +145,21 @@ export async function enviarReciboEscposTcp(
   // Un host que no resuelve es una mala configuracion (no una amenaza
   // detectada): TARGET_INVALIDO, no TARGET_BLOQUEADO.
   let direcciones: string[];
+  let temporizadorDns: NodeJS.Timeout | undefined;
   try {
-    const r = await dns.promises.lookup(host, { all: true });
+    const limiteDns = new Promise<"timeout">((resolve) => {
+      temporizadorDns = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
+    const consulta = dns.promises.lookup(host, { all: true });
+    // Si el timeout gana, la consulta pendiente no debe rechazar sin manejar.
+    consulta.catch(() => undefined);
+    const r = await Promise.race([consulta, limiteDns]);
+    if (r === "timeout") return fallo("TIMEOUT_CONEXION", "tiempo de resolucion DNS agotado");
     direcciones = r.map((x) => x.address);
   } catch {
     return fallo("TARGET_INVALIDO", "no se pudo resolver el host");
+  } finally {
+    clearTimeout(temporizadorDns);
   }
   if (direcciones.length === 0) {
     return fallo("TARGET_INVALIDO", "no se pudo resolver el host");
@@ -149,6 +173,10 @@ export async function enviarReciboEscposTcp(
   // Direcciones en orden de resolucion: si la primera familia falla (p. ej.
   // AAAA primero y la impresora solo habla IPv4), se intenta la siguiente
   // antes de reportar el fallo — el ultimo error es el que se reporta.
+
+  // Una vez entregado el primer byte al socket JAMAS se prueba otra direccion:
+  // reenviar el recibo completo imprimiria un duplicado.
+  let bytesEnviados = false;
 
   const intentar = (ip: string): Promise<ResultadoEnvio> =>
     new Promise<ResultadoEnvio>((resolve) => {
@@ -192,13 +220,17 @@ export async function enviarReciboEscposTcp(
       });
       socket.on("connect", () => {
         conectado = true;
+        bytesEnviados = true;
         socket.write(Buffer.from(bytes), (err) => {
           if (err) {
             terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
             return;
           }
           escrituraCompleta = true;
+          // Exito al vaciar la escritura: no se espera el cierre del peer;
+          // un RST/timeout posterior ya no cambia el resultado.
           socket.end();
+          terminar({ ok: true, bytesEscritos: bytes.length });
         });
       });
     });
@@ -211,6 +243,7 @@ export async function enviarReciboEscposTcp(
     // host (todas ya pasaron el filtro, esto es defensa en profundidad).
     if (!r.ok && r.code === "TARGET_BLOQUEADO") return r;
     ultimoFallo = r;
+    if (bytesEnviados) break;
   }
   return ultimoFallo!;
 }

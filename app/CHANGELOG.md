@@ -1,3 +1,9 @@
+## [0.87.26](https://github.com/Wilfredery/SystemFact/compare/v0.87.25...v0.87.26) (2026-12-23)
+
+### Bug Fixes
+
+* **venta:** el transporte TCP de impresora ya no reenvía un recibo tras una escritura completa (auditoría de opcionales 2026-12-24, ítem 1). El envío se da por bueno al vaciar la escritura (sin esperar el cierre del peer); un RST o timeout posterior no lo convierte en error ni prueba otra IP resuelta, y tras enviar el primer byte nunca se intenta otra dirección. La resolución DNS queda acotada por `timeoutConexionMs` (`TIMEOUT_CONEXION`), `permitirLoopback` se rechaza con `TARGET_BLOQUEADO` en producción y el timeout, el tope y el payload vacío se validan. El adaptador sigue sin llamador en producción.
+
 ## [0.87.25](https://github.com/Wilfredery/SystemFact/compare/v0.87.24...v0.87.25) (2026-12-23)
 
 ### Bug Fixes
