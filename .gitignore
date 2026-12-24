@@ -22,13 +22,15 @@ next-env.d.ts
 build/
 
 # --- Variables de entorno (nunca subir secretos) ---
-.env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.*.local
+# Any file starting with .env at ANY depth (.env.production, .env.integration,
+# .env.vercel, .env.bak, ...). Only the two documented templates are versioned.
+.env*
 !.env.example
+!.env.integration.example
+# Vercel CLI link + the .env.*.local files `vercel env pull` writes under it
+.vercel/
+# Private keys / certificates
+*.pem
 
 # --- Prisma ---
 prisma/*.db

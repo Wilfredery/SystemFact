@@ -1,3 +1,9 @@
+## [0.87.30](https://github.com/Wilfredery/SystemFact/compare/v0.87.29...v0.87.30) (2026-12-24)
+
+### Bug Fixes
+
+* **repo:** higiene de secretos (auditoría 2026-12-24): el `.gitignore` de la RAÍZ solo ignoraba unos pocos nombres de archivos de entorno (`.env`, `.env.local` y variantes `*.local`), así que un archivo de entorno de producción, de integración o de `vercel env pull` colocado en la raíz NO habría sido ignorado (el `.gitignore` de `app/` ya cubría todo `.env*` dentro de `app/`). La raíz ahora ignora `.env*` a cualquier profundidad con las mismas dos excepciones documentadas (las dos plantillas `.example`), más la carpeta `.vercel/` (`vercel env pull` escribe archivos de entorno locales dentro) y los archivos `*.pem`. Verificado: el remoto solo versiona las dos plantillas bajo `app/` (listado del árbol de GitHub, solo nombres). Sin cambio de código ni de runtime. También se rotó la clave de firma de los enlaces públicos de factura (v1 → v2) en Vercel: la clave anterior se eliminó y los enlaces firmados con ella responden 404.
+
 ## [0.87.29](https://github.com/Wilfredery/SystemFact/compare/v0.87.28...v0.87.29) (2026-12-24)
 
 ### Bug Fixes
