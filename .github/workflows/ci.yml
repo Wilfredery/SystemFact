@@ -589,8 +589,9 @@ jobs:
             && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
             RANGE="${PUSH_BEFORE_SHA}..${PUSH_HEAD_SHA}"
           else
-            # New branch, force push or manual run: only the head commit.
-            RANGE="-1 ${PUSH_HEAD_SHA}"
+            # New branch, force push or manual run: only the head commit
+            # (`<sha>^!` = that single commit; no space, one log-opts token).
+            RANGE="${PUSH_HEAD_SHA}^!"
           fi
           echo "Scanning range: ${RANGE}"
           "${RUNNER_TEMP}/gitleaks-bin/gitleaks" git --redact --no-banner --exit-code 1 --log-opts="${RANGE}" .
