@@ -56,7 +56,6 @@ function construirEstado(vista: FacturaParaImpresionDto): Estado {
 
 export function Recibo80PrintScreen({ facturaId }: { readonly facturaId: number }) {
   const [estado, setEstado] = useState<Estado>({ kind: "cargando" });
-  const [imprimiendo, setImprimiendo] = useState(false);
 
   useEffect(() => {
     let activo = true;
@@ -76,13 +75,8 @@ export function Recibo80PrintScreen({ facturaId }: { readonly facturaId: number 
   }, [facturaId]);
 
   function imprimir() {
-    setImprimiendo(true);
-    try {
-      // `print` is absent in a non-browser test host; never throw the UI.
-      if (typeof window !== "undefined" && typeof window.print === "function") window.print();
-    } finally {
-      setImprimiendo(false);
-    }
+    // `print` is absent in a non-browser test host; never throw the UI.
+    if (typeof window !== "undefined" && typeof window.print === "function") window.print();
   }
 
   return (
@@ -106,9 +100,10 @@ export function Recibo80PrintScreen({ facturaId }: { readonly facturaId: number 
         @page { size: 80mm auto; margin: 4mm; }
       `}</style>
 
-      {estado.kind === "cargando" ? (
-        <p className="text-sm text-ink-muted">Cargando recibo…</p>
-      ) : null}
+      {/* Always mounted so assistive tech announces the text when it appears. */}
+      <div role="status" aria-live="polite" className="text-sm text-ink-muted">
+        {estado.kind === "cargando" ? "Cargando recibo…" : null}
+      </div>
 
       {estado.kind === "error" ? (
         <div className="flex flex-col gap-3">
@@ -133,7 +128,6 @@ export function Recibo80PrintScreen({ facturaId }: { readonly facturaId: number 
             <button
               type="button"
               onClick={imprimir}
-              disabled={imprimiendo}
               aria-label="Imprimir recibo"
               data-testid="recibo80-boton-imprimir"
               className={buttonVariants({ variant: "default" })}
@@ -152,6 +146,7 @@ function Recibo80Documento({ layout }: { readonly layout: Recibo80Layout }) {
   return (
     <article
       data-testid="recibo80-print"
+      aria-label="Recibo de venta"
       className="recibo80-doc mx-auto w-full max-w-[80mm] border border-line p-3 text-xs leading-snug tabular-nums"
       style={{ fontFamily: "ui-monospace, 'Cascadia Mono', Consolas, monospace" }}
     >

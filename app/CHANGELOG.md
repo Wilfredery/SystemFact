@@ -1,3 +1,9 @@
+## [0.87.25](https://github.com/Wilfredery/SystemFact/compare/v0.87.24...v0.87.25) (2026-12-23)
+
+### Bug Fixes
+
+* **venta:** accesibilidad de la pantalla del recibo 80mm y del control "Revocar enlace público" (auditoría de opcionales 2026-12-24, ítem 3). El recibo anuncia "Cargando recibo…" en una región `role="status"` siempre montada y el documento tiene nombre accesible ("Recibo de venta"); se quitó el estado `imprimiendo` del botón Imprimir (nunca se veía deshabilitado). El aviso de revocación vive en una región `role="status"` siempre montada (vacía hasta revocar), el diálogo se nombra por su título (`aria-labelledby`) y, tras revocar, el foco pasa al aviso en vez de perderse en el cuerpo de la página.
+
 ## [0.87.24](https://github.com/Wilfredery/SystemFact/compare/v0.87.23...v0.87.24) (2026-12-23)
 
 ### Bug Fixes

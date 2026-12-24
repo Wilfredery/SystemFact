@@ -10,7 +10,7 @@
  * rendered state asserts real text content (black-screen lesson).
  */
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -278,5 +278,71 @@ describe("Recibo80PrintScreen — public QR link (factura-pdf-qr T6)", () => {
       expect(texto).toContain(`${window.location.origin}/venta/factura/77`);
       expect(texto).not.toContain("Descargar factura");
     }
+  });
+});
+
+describe("Recibo80PrintScreen — accessibility (audit 2026-12-24 item 3)", () => {
+  it("announces loading through an always-mounted polite live region", async () => {
+    let resolver: (v: Awaited<ReturnType<typeof consultarFacturaParaImpresionAction>>) => void =
+      () => {};
+    mockAction.mockReturnValue(new Promise((r) => { resolver = r; }));
+    render(<Recibo80PrintScreen facturaId={77} />);
+
+    const region = screen.getByRole("status");
+    expect(region.getAttribute("aria-live")).toBe("polite");
+    expect(region.textContent).toContain("Cargando recibo");
+
+    await act(async () => {
+      resolver({ ok: true, data: VISTA_BASE });
+    });
+    await screen.findByTestId("recibo80-print");
+    // Same node survives the state change, now empty.
+    expect(screen.getByRole("status")).toBe(region);
+    expect(region.textContent).toBe("");
+  });
+
+  it("keeps the typed error as role=alert", async () => {
+    mockAction.mockResolvedValue({
+      ok: false,
+      error: { code: "FACTURA_NO_ENCONTRADA", message: "Factura no encontrada" },
+    } as never);
+    render(<Recibo80PrintScreen facturaId={77} />);
+    expect((await screen.findByRole("alert")).textContent).toBe("Factura no encontrada");
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("gives the receipt article an accessible name", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: VISTA_BASE });
+    render(<Recibo80PrintScreen facturaId={77} />);
+    await screen.findByTestId("recibo80-print");
+    expect(screen.getByRole("article", { name: "Recibo de venta" })).toBe(
+      screen.getByTestId("recibo80-print"),
+    );
+  });
+
+  it("print button: named 'Imprimir recibo', never rendered disabled, prints once", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: VISTA_BASE });
+    const original = window.print;
+    const print = jest.fn();
+    window.print = print;
+    try {
+      render(<Recibo80PrintScreen facturaId={77} />);
+      const boton = await screen.findByRole("button", { name: "Imprimir recibo" });
+      expect(boton.getAttribute("aria-label")).toBe("Imprimir recibo");
+      expect(boton.hasAttribute("disabled")).toBe(false);
+      fireEvent.click(boton);
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(boton.hasAttribute("disabled")).toBe(false);
+    } finally {
+      window.print = original;
+    }
+  });
+
+  it("locks the QR as an image with its non-fiscal label", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: VISTA_BASE });
+    render(<Recibo80PrintScreen facturaId={77} />);
+    const qr = await screen.findByTestId("recibo80-qr");
+    expect(qr.getAttribute("role")).toBe("img");
+    expect(screen.getByRole("img", { name: /QR no fiscal/ })).toBe(qr);
   });
 });
