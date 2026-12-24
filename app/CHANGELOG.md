@@ -1,3 +1,9 @@
+## [0.87.28](https://github.com/Wilfredery/SystemFact/compare/v0.87.27...v0.87.28) (2026-12-24)
+
+### Refactors
+
+* **inventario, compra, cobros:** se quitó el teclado numérico en pantalla de los tres formularios (ajuste de inventario, compras y registro de pago), por decisión del dueño del 2026-12-24 ("Remove it everywhere like the POS"), igual que el POS el 2026-12-13. Los campos de cantidad, costo y monto siguen siendo entradas de texto con `inputMode="decimal"`, así que el teléfono muestra solo su propio teclado numérico. La validación al escribir no cambia (el `onChange` ya guardaba el texto tal cual y la validación sigue al enviar). Se eliminó el componente `NumericKeypad` porque ya nadie lo usa.
+
 ## [0.87.27](https://github.com/Wilfredery/SystemFact/compare/v0.87.26...v0.87.27) (2026-12-24)
 
 ### Bug Fixes

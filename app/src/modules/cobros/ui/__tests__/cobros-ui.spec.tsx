@@ -462,30 +462,19 @@ describe("Payment confirmation modal (S15 — 03-Modal-Confirmar-Pago)", () => {
     expect(mockCobro).not.toHaveBeenCalled();
   });
 
-  it("feeds the monto input from the shared NumericKeypad (touch-first entry)", async () => {
+  it("has no on-screen keypad (owner 2026-12-24); the monto takes typed input", async () => {
     mockSaldo.mockResolvedValue({ ok: true, data: servida([fila({ facturaId: 1 })]) });
     render(<CxcBoardScreen />);
     await settle();
     const dialog = await abrirModalTablero(1);
 
     const monto = within(dialog).getByLabelText("Monto del pago factura 1");
-    // Focusing the money input retargets the keypad onto it (PosScreen pattern).
     fireEvent.focus(monto);
-    fireEvent.click(within(dialog).getByRole("button", { name: "CLR" }));
-    expect(monto).toHaveValue("");
-    for (const tecla of ["5", "0", "0"]) {
-      fireEvent.click(within(dialog).getByRole("button", { name: tecla }));
-    }
-    expect(monto).toHaveValue("500");
-    // The SHARED decimal parser still floors money at 2 decimals.
-    fireEvent.click(within(dialog).getByRole("button", { name: "." }));
-    for (const tecla of ["2", "5", "9"]) {
-      fireEvent.click(within(dialog).getByRole("button", { name: tecla }));
-    }
+    expect(within(dialog).queryByRole("group", { name: /Teclado numérico/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "CLR" })).toBeNull();
+    expect(monto).toHaveAttribute("inputmode", "decimal");
+    fireEvent.change(monto, { target: { value: "500.25" } });
     expect(monto).toHaveValue("500.25");
-    // Backspace drops the last digit, never below empty.
-    fireEvent.click(within(dialog).getByRole("button", { name: "BSP" }));
-    expect(monto).toHaveValue("500.2");
   });
 
   it("offers Exact (saldo pendiente) plus RD$100/200/500/1000/2000/5000", async () => {

@@ -457,68 +457,28 @@ describe("AjusteInventarioForm — confirm gating and live line (S2)", () => {
   });
 });
 
-describe("AjusteInventarioForm — NumericKeypad (board-04 S21)", () => {
-  it("opens the keypad when the quantity field takes focus", () => {
+// The on-screen numeric keypad was removed 2026-12-24 by owner decision (same
+// as the POS, 2026-12-13): the phone shows only its own decimal keyboard.
+describe("AjusteInventarioForm — no on-screen keypad (owner 2026-12-24)", () => {
+  it("never renders the keypad, not even when the quantity field takes focus", () => {
     render(<AjusteInventarioForm />);
 
-    expect(
-      screen.queryByRole("group", { name: "Teclado numérico cantidad a ajustar" }),
-    ).not.toBeInTheDocument();
     fireEvent.focus(screen.getByLabelText("Cantidad a ajustar *"));
-    expect(
-      screen.getByRole("group", { name: "Teclado numérico cantidad a ajustar" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: /Teclado numérico/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "CLR" })).not.toBeInTheDocument();
   });
 
-  it("composes the quantity through the keypad keys, honoring the 3-decimal cap", async () => {
+  it("keeps the native decimal keyboard hint and accepts typed quantity", async () => {
     render(<AjusteInventarioForm />);
     await elegirProducto();
     fireEvent.click(screen.getByRole("button", { name: "Entrada" }));
     fireEvent.change(screen.getByLabelText("Motivo *"), { target: { value: "Merma" } });
-    fireEvent.focus(screen.getByLabelText("Cantidad a ajustar *"));
 
-    fireEvent.click(screen.getByRole("button", { name: "1" }));
-    fireEvent.click(screen.getByRole("button", { name: "0" }));
-    fireEvent.click(screen.getByRole("button", { name: "." }));
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("10.5");
+    const cantidad = screen.getByLabelText("Cantidad a ajustar *");
+    expect(cantidad).toHaveAttribute("inputmode", "decimal");
+    fireEvent.change(cantidad, { target: { value: "10.5" } });
+    expect(cantidad).toHaveValue("10.5");
     expect(screen.getByText("Existencia actual 150 → quedará 160.5")).toBeInTheDocument();
-
-    // The composer allows up to 3 decimals; the 4th is refused.
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("10.55");
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("10.555");
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("10.555");
-
-    fireEvent.click(screen.getByRole("button", { name: "CLR" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("");
-
-    fireEvent.click(screen.getByRole("button", { name: "2" }));
-    fireEvent.click(screen.getByRole("button", { name: "BSP" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("");
-
-    // A "." from the cleared field becomes a legal decimal state (JD-B-004),
-    // never the sticky invalid ".".
-    fireEvent.click(screen.getByRole("button", { name: "." }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("0.");
-    fireEvent.click(screen.getByRole("button", { name: "5" }));
-    expect(screen.getByLabelText("Cantidad a ajustar *")).toHaveValue("0.5");
-  });
-
-  it("closes the keypad when another field takes focus", async () => {
-    render(<AjusteInventarioForm />);
-    await elegirProducto();
-    fireEvent.focus(screen.getByLabelText("Cantidad a ajustar *"));
-    expect(
-      screen.getByRole("group", { name: "Teclado numérico cantidad a ajustar" }),
-    ).toBeInTheDocument();
-
-    fireEvent.focus(screen.getByLabelText("Observaciones"));
-    expect(
-      screen.queryByRole("group", { name: "Teclado numérico cantidad a ajustar" }),
-    ).not.toBeInTheDocument();
   });
 });
 

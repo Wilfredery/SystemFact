@@ -22,11 +22,9 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Decimal from "decimal.js";
-import { NumericKeypad, type TeclaNumerica } from "@/components/ui/numeric-keypad";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { componerValor } from "@/modules/venta/ui/carro";
 import {
   ajustarInventarioAction,
   consultarInventarioAction,
@@ -98,9 +96,6 @@ export function AjusteInventarioForm({
   const [tipo, setTipo] = useState<TipoAjuste | null>(null);
   const [motivo, setMotivo] = useState("");
   const [cantidad, setCantidad] = useState("0");
-  // Touch-first quantity entry (board-04 S21): the shared F0 keypad opens when
-  // the quantity field takes focus and closes when any other field does.
-  const [tecladoActivo, setTecladoActivo] = useState(false);
   const [observaciones, setObservaciones] = useState("");
   const [envio, setEnvio] = useState<EstadoEnvio>("libre");
   const [errorNegocio, setErrorNegocio] = useState<string | null>(null);
@@ -169,23 +164,6 @@ export function AjusteInventarioForm({
     setProducto(null);
     setResultados([]);
     setAvisoBusqueda(null);
-  }
-
-  function aplicarTecla(tecla: TeclaNumerica): void {
-    setCantidad((prev) => {
-      // The untouched "0" placeholder behaves like an empty base: the first
-      // digit replaces it (never "010.5"), "0." stays a legal decimal state,
-      // and BSP/CLR clear it entirely.
-      if (prev === "0") {
-        if (tecla === ".") return "0.";
-        if (tecla === "BSP" || tecla === "CLR") return "";
-        return tecla;
-      }
-      // From a cleared field a "." becomes a legal decimal state instead of the
-      // sticky invalid "." the shared composer would produce (JD-B-004).
-      if (prev === "" && tecla === ".") return "0.";
-      return componerValor(prev, tecla, 3);
-    });
   }
 
   function elegirProducto(p: ProductoElegible) {
@@ -270,7 +248,6 @@ export function AjusteInventarioForm({
           autoComplete="off"
           value={texto}
           onChange={(e) => cambiarTexto(e.target.value)}
-          onFocus={() => setTecladoActivo(false)}
           placeholder="Seleccionar producto..."
         />
         {avisoBusqueda !== null && (
@@ -329,7 +306,6 @@ export function AjusteInventarioForm({
           id="ajuste-motivo"
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}
-          onFocus={() => setTecladoActivo(false)}
           className={CLASE_CONTROL}
         >
           <option value="">Seleccionar motivo...</option>
@@ -350,20 +326,12 @@ export function AjusteInventarioForm({
           autoComplete="off"
           value={cantidad}
           onChange={(e) => setCantidad(e.target.value)}
-          onFocus={(e) => {
-            e.currentTarget.select();
-            setTecladoActivo(true);
-          }}
+          onFocus={(e) => e.currentTarget.select()}
           placeholder="0"
           aria-describedby="ajuste-cantidad-detalle"
         />
-        {tecladoActivo && (
-          <NumericKeypad
-            onTecla={aplicarTecla}
-            ariaLabel="Teclado numérico cantidad a ajustar"
-            className="max-w-64"
-          />
-        )}
+        {/* No on-screen keypad (owner 2026-12-24, as the POS 2026-12-13): the
+            phone shows only its own decimal keyboard via inputMode. */}
         <p id="ajuste-cantidad-detalle" aria-live="polite" className="min-h-5 text-sm">
           {stockInsuficiente ? (
             <span className="text-danger">Stock insuficiente</span>
@@ -388,7 +356,6 @@ export function AjusteInventarioForm({
           id="ajuste-observaciones"
           value={observaciones}
           onChange={(e) => setObservaciones(e.target.value)}
-          onFocus={() => setTecladoActivo(false)}
           maxLength={MAX_OBSERVACIONES}
           rows={3}
           placeholder="Detalle opcional del ajuste..."
