@@ -1,3 +1,9 @@
+## [0.87.24](https://github.com/Wilfredery/SystemFact/compare/v0.87.23...v0.87.24) (2026-12-23)
+
+### Bug Fixes
+
+* **venta:** el QR del recibo con enlace público ahora se puede escanear con el teléfono y el aviso de revocación se nota (factura-pdf-qr S3, S7; prueba real en producción del 2026-12-24). En pantalla el QR se dibuja a 176 px con zona de silencio de 4 módulos (antes 96 px sin margen, unos 2.3 px por módulo); en papel (ESC/POS) el módulo pasa de 3 a 5 puntos, con tope para que el ancho nunca pase de 576 puntos. El enlace antiguo de la app conserva exactamente su dibujo y sus bytes. Tras "Revocar enlace público" se muestra un aviso verde, de tamaño normal y con `role="status"`: "Enlace público revocado. El QR de esta factura ya no descarga el PDF."; una factura ya revocada carga en ese mismo estado; nunca se imprime.
+
 ## [0.87.23](https://github.com/Wilfredery/SystemFact/compare/v0.87.22...v0.87.23) (2026-12-23)
 
 ### Bug Fixes

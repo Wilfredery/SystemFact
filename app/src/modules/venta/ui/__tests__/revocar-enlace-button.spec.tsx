@@ -100,14 +100,23 @@ describe("RevocarEnlaceButton", () => {
 
     expect(mockRevocar).toHaveBeenCalledTimes(1);
     expect(mockRevocar).toHaveBeenCalledWith({ facturaId: 77 });
-    expect(await screen.findByText("Enlace público revocado")).toBeInTheDocument();
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent(
+      "Enlace público revocado. El QR de esta factura ya no descarga el PDF.",
+    );
+    expect(aviso.className).toContain("bg-success-bg");
+    expect(aviso.className).toContain("text-success-fg");
+    expect(aviso.className).not.toContain("text-xs");
+    expect(aviso.closest(".no-print")).not.toBeNull();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByRole("button", { name: "Revocar enlace público" })).toBeDisabled();
   });
 
   it("an already-revoked invoice loads in the revoked state (button disabled, no dialog)", async () => {
     await montar({ esAdmin: true, revocado: true });
-    expect(screen.getByText("Enlace público revocado")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Enlace público revocado. El QR de esta factura ya no descarga el PDF.",
+    );
     expect(screen.getByRole("button", { name: "Revocar enlace público" })).toBeDisabled();
     expect(mockRevocar).not.toHaveBeenCalled();
   });
@@ -127,7 +136,7 @@ describe("RevocarEnlaceButton", () => {
 
     const alerta = await screen.findByRole("alert");
     expect(alerta).toHaveTextContent("Factura no encontrada");
-    expect(screen.queryByText("Enlace público revocado")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("button", { name: "Revocar enlace público" })).toBeEnabled();
   });
 

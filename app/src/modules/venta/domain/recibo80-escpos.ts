@@ -159,8 +159,29 @@ function emitirFila(o: Salida, fila: Recibo80Fila, columnas: number): void {
   }
 }
 
+/** Paper width in dots (80 mm at 203 dpi); the printed QR must never exceed it. */
+const ANCHO_PAPEL_PUNTOS = 576;
+/** Module size (dots) of the old authenticated link: unchanged bytes. */
+const MODULO_QR_APP = 3;
+/** Module size (dots) of the public link: ~0.62 mm/module, scannable by phones. */
+const MODULO_QR_PUBLICO = 5;
+/** Byte-mode capacity per QR version 1..40 at error correction level M. */
+const CAPACIDAD_QR_M = [
+  14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666,
+  711, 779, 857, 911, 997, 1059, 1125, 1190, 1264, 1370, 1452, 1538, 1628, 1722, 1809, 1911, 1989,
+  2099, 2213, 2331,
+];
+
+/** Largest module size <= the preferred one whose QR (17 + 4 * version modules) fits the paper. */
+function moduloQrPublico(bytes: number): number {
+  const idx = CAPACIDAD_QR_M.findIndex((c) => c >= bytes);
+  const modulos = 17 + 4 * ((idx === -1 ? CAPACIDAD_QR_M.length : idx + 1));
+  return Math.max(1, Math.min(MODULO_QR_PUBLICO, Math.floor(ANCHO_PAPEL_PUNTOS / modulos)));
+}
+
 function emitirQr(o: Salida, url: string, enlacePublico: boolean): void {
   const datos = codificarTexto(url);
+  const modulo = enlacePublico ? moduloQrPublico(datos.length) : MODULO_QR_APP;
   const largo = datos.length + 3;
   o.justificar(1);
   o.linea("QR NO FISCAL");
@@ -168,7 +189,7 @@ function emitirQr(o: Salida, url: string, enlacePublico: boolean): void {
   if (enlacePublico) o.linea(LEYENDA_QR_PUBLICO);
   o.justificar(1);
   o.raw(GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00); // model 2
-  o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, 0x03); // module size 3
+  o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, modulo); // module size (3 old link, 5 public link)
   o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, 0x31); // error correction level M
   o.raw(GS, 0x28, 0x6b, largo & 0xff, (largo >> 8) & 0xff, 0x31, 0x50, 0x30, ...datos); // store
   o.raw(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30); // print

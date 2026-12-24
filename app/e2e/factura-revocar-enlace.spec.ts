@@ -99,7 +99,7 @@ test.describe("revoke the public invoice link (factura-pdf-qr T7)", () => {
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole("button", { name: "Sí, revocar" }).click();
 
-    await expect(page.getByText("Enlace público revocado", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Enlace público revocado" })).toBeVisible();
     await expect(dialogo).toBeHidden();
     await expect(boton).toBeDisabled();
 
@@ -116,7 +116,7 @@ test.describe("revoke the public invoice link (factura-pdf-qr T7)", () => {
     // Reload: the revoked state is loaded from the server, not remembered by the page.
     await page.reload();
     await page.getByTestId("factura-print").waitFor();
-    await expect(page.getByText("Enlace público revocado", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Enlace público revocado" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Revocar enlace público" })).toBeDisabled();
     expect(await filasRevocadas(facturaId)).toHaveLength(1);
     expect(await contarAuditorias(facturaId)).toBe(1);

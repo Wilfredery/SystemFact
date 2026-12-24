@@ -308,3 +308,31 @@ describe("renderizarReciboEscpos — public QR link (T6)", () => {
     expect(interpretarEscpos(b)).not.toContain("QR NO FISCAL");
   });
 });
+
+describe("renderizarReciboEscpos — QR module size (phone-test legibility)", () => {
+  const PUBLICO_90 =
+    "https://systemfact.vercel.app/f/v1.5.9.1234.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdE";
+
+  it("public link: module size 5 and the QR fits the 576-dot paper", () => {
+    expect(PUBLICO_90.length).toBeGreaterThanOrEqual(85);
+    const b = renderizarReciboEscpos(layout({ qrUrl: PUBLICO_90, qrEnlacePublico: true }));
+    expect(indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x43, 0x05])).toBeGreaterThan(0);
+    expect(indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x43, 0x03])).toBe(-1);
+    // ~90 bytes at level M = version 6 = 41 modules: 41 * 5 = 205 dots <= 576.
+    expect(41 * 5).toBeLessThanOrEqual(576);
+  });
+
+  it("public link too long for 5 dots/module clamps the module size so width <= 576", () => {
+    const enorme = "https://x.test/" + "a".repeat(1500); // version 31 = 145 modules
+    const c = renderizarReciboEscpos(layout({ qrUrl: enorme, qrEnlacePublico: true }));
+    const i = indiceDe(c, [...GS_K, 0x03, 0x00, 0x31, 0x43]);
+    const n = c[i + 7]!;
+    expect(n).toBe(3); // floor(576 / 145)
+    expect(145 * n).toBeLessThanOrEqual(576);
+  });
+
+  it("PRESERVE: old link keeps module size 3", () => {
+    const b = renderizarReciboEscpos(layout());
+    expect(indiceDe(b, [...GS_K, 0x03, 0x00, 0x31, 0x43, 0x03])).toBeGreaterThan(0);
+  });
+});
