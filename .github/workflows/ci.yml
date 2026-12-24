@@ -544,10 +544,62 @@ jobs:
         with:
           fail-on-severity: high
 
+  # Secret scan: gitleaks release BINARY, pinned by version and sha256 (no
+  # third-party action, no repository secrets). Runs on every PR and every push
+  # to master and is NOT docs-only skippable: a secret in a docs file is still a
+  # leak. Bump = deliberate PR, reviewed quarterly (nothing updates itself): take
+  # the new stable tag from github.com/gitleaks/gitleaks/releases, copy the sha256
+  # of gitleaks_<version>_linux_x64.tar.gz from the release checksums file, check
+  # it against the asset digest shown by `gh api`, then change BOTH env values.
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan the new commits for leaked credentials
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --retry 3 --retry-delay 2 -o "${RUNNER_TEMP}/${ARCHIVE}" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${ARCHIVE}"
+          # Verify BEFORE extracting or executing anything.
+          echo "${GITLEAKS_SHA256}  ${RUNNER_TEMP}/${ARCHIVE}" | sha256sum -c -
+          mkdir "${RUNNER_TEMP}/gitleaks-bin"
+          tar -xzf "${RUNNER_TEMP}/${ARCHIVE}" -C "${RUNNER_TEMP}/gitleaks-bin" gitleaks
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            RANGE="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ "${PUSH_BEFORE_SHA}" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            RANGE="${PUSH_BEFORE_SHA}..${PUSH_HEAD_SHA}"
+          else
+            # New branch, force push or manual run: only the head commit
+            # (`<sha>^!` = that single commit; no space, one log-opts token).
+            RANGE="${PUSH_HEAD_SHA}^!"
+          fi
+          echo "Scanning range: ${RANGE}"
+          "${RUNNER_TEMP}/gitleaks-bin/gitleaks" git --redact --no-banner --exit-code 1 --log-opts="${RANGE}" .
+
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, quality, unit, integration, build, commits, e2e, audit, version-bump, dependency-review]
+    needs: [changes, quality, unit, integration, build, commits, e2e, audit, version-bump, dependency-review, secret-scan]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Agregador: no instala nada ni hereda el cwd app/.

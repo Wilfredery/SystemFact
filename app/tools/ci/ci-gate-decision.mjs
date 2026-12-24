@@ -30,6 +30,7 @@ export const REQUIRED_JOBS = [
   "audit",
   "version-bump",
   "dependency-review",
+  "secret-scan",
 ];
 
 /** Jobs que sólo corren en pull_request: `skipped` es válido fuera de un PR. */

@@ -1,3 +1,9 @@
+## [0.87.31](https://github.com/Wilfredery/SystemFact/compare/v0.87.30...v0.87.31) (2026-12-24)
+
+### Features
+
+* **ci:** escaneo de credenciales filtradas con gitleaks en CI (auditoría 2026-12-24, opción b). Nuevo job `secret-scan`, requerido por `ci-gate` y NO omitible en PRs solo de documentación (una credencial en un archivo de docs sigue siendo una fuga). Usa el BINARIO oficial de gitleaks 8.30.1 fijado por versión y verificado con sha256 antes de extraerlo (sin acción de terceros, sin secretos del repositorio); en PR escanea `base..head` y en push `before..sha` (solo el commit de cabeza si es rama nueva o force push), con `--redact`. Config `.gitleaks.toml` con las reglas por defecto y una allowlist mínima para dos falsos positivos observados en el historial completo (1199 commits, 0 credenciales reales). Subir la versión es un PR deliberado, revisado cada trimestre.
+
 ## [0.87.30](https://github.com/Wilfredery/SystemFact/compare/v0.87.29...v0.87.30) (2026-12-24)
 
 ### Bug Fixes
