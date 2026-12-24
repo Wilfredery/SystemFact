@@ -1,0 +1,16 @@
+# Leak scanning config (gitleaks). Used by the `secret-scan` job in
+# .github/workflows/ci.yml. Keep the allowlist minimal: no blanket path allows.
+[extend]
+useDefault = true
+
+# Full-history scan (2026-12-24, 1199 commits) found no real leak. The two
+# findings below are false positives: the archived OpenSpec design/tasks files
+# cite a spec identifier ("Specification source" / "Spec source" line) that the
+# generic-api-key rule mistakes for a key. Exact files, one rule only.
+[[allowlists]]
+description = "Archived OpenSpec spec-identifier text flagged as generic-api-key (false positive)"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^openspec/changes/archive/2026-09-04-foundational-patterns-fase-1-2/design\.md$''',
+  '''^openspec/changes/archive/2026-09-04-foundational-patterns-fase-1-2/tasks\.md$''',
+]

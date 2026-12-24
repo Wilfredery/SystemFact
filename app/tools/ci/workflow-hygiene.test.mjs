@@ -60,6 +60,7 @@ describe("CI hardening invariants (S2)", () => {
     "ci-gate": 10,
     changes: 10,
     "dependency-review": 10,
+    "secret-scan": 10,
   };
 
   for (const [file, source] of [
@@ -184,7 +185,7 @@ describe("CI gate decision wiring (S3–S4)", () => {
 
   it("ci-gate passes DOCS_ONLY from the changes job output", () => {
     assert.match(CI, /DOCS_ONLY: \$\{\{ needs\.changes\.outputs\.docs_only \}\}/);
-    assert.match(CI, /needs: \[changes, quality, unit, integration, build, commits, e2e, audit, version-bump, dependency-review\]/);
+    assert.match(CI, /needs: \[changes, quality, unit, integration, build, commits, e2e, audit, version-bump, dependency-review, secret-scan\]/);
   });
 
   it("dependency-review is PR-only, docs-skipped and high-severity gated", () => {
