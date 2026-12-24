@@ -1,3 +1,9 @@
+## [0.87.27](https://github.com/Wilfredery/SystemFact/compare/v0.87.26...v0.87.27) (2026-12-24)
+
+### Bug Fixes
+
+* **venta:** guardia en la base de datos para el monto recibido del pago (`odd/tasks/pago-monto-recibido-check.md`). La migración `20261224010000_pago_monto_recibido_cambio_check` agrega el CHECK `PAGO_montoRecibido_cambio_check`: una fila de `PAGO` solo puede tener `montoRecibido` si es un `COBRO`, `montoRecibido > 0` y `montoRecibido >= monto`; NULL siempre se acepta (reembolsos, cobros de crédito y filas anteriores). Es una segunda pared detrás de las validaciones de la aplicación, que no cambian. Es aditiva (no toca columnas, datos ni código de la app) y su reversa está documentada en el encabezado de la migración (`DROP CONSTRAINT IF EXISTS` más una migración de seguimiento o corrección del registro, porque el control de deriva no ve los CHECK). Evidencia en producción (solo lectura, 2026-12-24): 0 filas que la violen entre 226 pagos. Requiere el lanzador de migraciones privilegiado del dueño antes del despliegue.
+
 ## [0.87.26](https://github.com/Wilfredery/SystemFact/compare/v0.87.25...v0.87.26) (2026-12-23)
 
 ### Bug Fixes
