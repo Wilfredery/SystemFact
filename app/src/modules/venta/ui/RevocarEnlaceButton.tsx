@@ -41,6 +41,9 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
   const [error, setError] = useState<string | null>(null);
   // Synchronous guard: two clicks in one tick both see the same stale `enviando`.
   const enVuelo = useRef(false);
+  const avisoRef = useRef<HTMLParagraphElement>(null);
+  // Set only by a successful revoke in this session (not by loading an already-revoked invoice).
+  const enfocarAviso = useRef(false);
 
   useEffect(() => {
     let activo = true;
@@ -58,6 +61,15 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
     };
   }, [facturaId]);
 
+  // The trigger becomes disabled on success and the dialog unmounts, so focus would fall to
+  // <body>: hand it to the confirmation message once the dialog is gone.
+  useEffect(() => {
+    if (estado.kind === "revocado" && !confirmando && enfocarAviso.current) {
+      enfocarAviso.current = false;
+      avisoRef.current?.focus();
+    }
+  }, [estado.kind, confirmando]);
+
   async function revocar() {
     if (enVuelo.current) return;
     enVuelo.current = true;
@@ -66,6 +78,7 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
     try {
       const r = await revocarEnlaceFacturaAction({ facturaId });
       if (r.ok) {
+        enfocarAviso.current = true;
         setEstado({ kind: "revocado" });
         setConfirmando(false);
       } else {
@@ -88,14 +101,21 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
 
   return (
     <div className="no-print flex flex-col items-end gap-1">
-      {revocado ? (
-        <p
-          role="status"
-          className="rounded-md border border-success-fg/35 bg-success-bg px-3 py-2 text-sm font-semibold text-success-fg"
-        >
-          Enlace público revocado. El QR de esta factura ya no descarga el PDF.
-        </p>
-      ) : null}
+      {/* Always mounted (empty until revoked) so the announcement fires reliably. */}
+      <p
+        ref={avisoRef}
+        role="status"
+        tabIndex={-1}
+        className={
+          revocado
+            ? "rounded-md border border-success-fg/35 bg-success-bg px-3 py-2 text-sm font-semibold text-success-fg"
+            : undefined
+        }
+      >
+        {revocado
+          ? "Enlace público revocado. El QR de esta factura ya no descarga el PDF."
+          : null}
+      </p>
       <div className="flex items-center gap-2">
         <Button
           type="button"
@@ -123,7 +143,7 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
             if (!abierto && !enviando) setConfirmando(false);
           }}
         >
-          <DialogContent aria-label="Revocar enlace público">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>Revocar enlace público</DialogTitle>
               <DialogDescription>

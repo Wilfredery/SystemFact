@@ -136,7 +136,7 @@ describe("RevocarEnlaceButton", () => {
 
     const alerta = await screen.findByRole("alert");
     expect(alerta).toHaveTextContent("Factura no encontrada");
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("");
     expect(screen.getByRole("button", { name: "Revocar enlace público" })).toBeEnabled();
   });
 
@@ -173,5 +173,70 @@ describe("RevocarEnlaceButton", () => {
     await act(async () => {
       resolver({ ok: true, data: { facturaId: 77, yaRevocado: false } });
     });
+  });
+
+  it("keeps the status live region mounted and empty until revoked, then fills the SAME node", async () => {
+    mockRevocar.mockResolvedValue({ ok: true, data: { facturaId: 77, yaRevocado: false } });
+    await montar({ esAdmin: true, revocado: false });
+
+    const region = screen.getByRole("status");
+    expect(region.textContent).toBe("");
+    expect(region.closest(".no-print")).not.toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Revocar enlace público" }));
+    await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sí, revocar" }));
+    });
+
+    expect(await screen.findByRole("status")).toBe(region);
+    expect(region).toHaveTextContent(
+      "Enlace público revocado. El QR de esta factura ya no descarga el PDF.",
+    );
+    expect(region.className).toContain("bg-success-bg");
+  });
+
+  it("the empty status region draws no green box before revoking", async () => {
+    await montar({ esAdmin: true, revocado: false });
+    const region = screen.getByRole("status");
+    expect(region.className).not.toContain("bg-success-bg");
+  });
+
+  it("the dialog is named by its visible title (aria-labelledby), not a duplicated aria-label", async () => {
+    await montar({ esAdmin: true, revocado: false });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar enlace público" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo.hasAttribute("aria-label")).toBe(false);
+    const id = dialogo.getAttribute("aria-labelledby");
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id as string)?.textContent).toBe("Revocar enlace público");
+  });
+
+  it("after a successful revoke, keyboard focus moves to the status message (not <body>)", async () => {
+    mockRevocar.mockResolvedValue({ ok: true, data: { facturaId: 77, yaRevocado: false } });
+    await montar({ esAdmin: true, revocado: false });
+
+    fireEvent.click(screen.getByRole("button", { name: "Revocar enlace público" }));
+    await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sí, revocar" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("status")).toHaveFocus());
+  });
+
+  it("a refusal does not steal focus to the status region", async () => {
+    mockRevocar.mockResolvedValue({
+      ok: false,
+      error: { code: "FACTURA_NO_ENCONTRADA", message: "Factura no encontrada" },
+    });
+    await montar({ esAdmin: true, revocado: false });
+    fireEvent.click(screen.getByRole("button", { name: "Revocar enlace público" }));
+    await screen.findByRole("dialog");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Sí, revocar" }));
+    });
+    await screen.findByRole("alert");
+    expect(screen.getByRole("status")).not.toHaveFocus();
   });
 });
