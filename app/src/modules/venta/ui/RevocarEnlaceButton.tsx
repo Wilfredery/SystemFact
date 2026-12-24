@@ -9,7 +9,7 @@
  * refusal or transport error). Hiding it is only UX; the revoke action re-checks the role
  * on the server. Screen-only (`no-print`): never part of the printed document.
  *
- * Flow: button → confirm dialog → action → "Enlace público revocado" + button disabled.
+ * Flow: button → confirm dialog → action → visible success notice ("Enlace público revocado. …") + button disabled.
  * An already-revoked invoice loads straight into that revoked state.
  */
 
@@ -88,12 +88,15 @@ export function RevocarEnlaceButton({ facturaId }: { readonly facturaId: number 
 
   return (
     <div className="no-print flex flex-col items-end gap-1">
+      {revocado ? (
+        <p
+          role="status"
+          className="rounded-md border border-success-fg/35 bg-success-bg px-3 py-2 text-sm font-semibold text-success-fg"
+        >
+          Enlace público revocado. El QR de esta factura ya no descarga el PDF.
+        </p>
+      ) : null}
       <div className="flex items-center gap-2">
-        {revocado ? (
-          <span role="status" className="text-xs text-ink-muted">
-            Enlace público revocado
-          </span>
-        ) : null}
         <Button
           type="button"
           variant="outline"

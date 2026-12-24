@@ -163,7 +163,12 @@ function Recibo80Documento({ layout }: { readonly layout: Recibo80Layout }) {
         <div className="mt-2 flex flex-col items-center gap-1">
           <QRCodeSVG
             value={layout.qrUrl}
-            size={96}
+            // Public link (~87 chars, QR v6): 176px with a 4-module quiet zone so phone
+            // scanners read it from the screen. The old app link keeps its exact rendering.
+            size={layout.qrEnlacePublico === true ? 176 : 96}
+            {...(layout.qrEnlacePublico === true
+              ? { marginSize: 4, className: "h-auto max-w-full" }
+              : {})}
             fgColor="#000000"
             bgColor="#ffffff"
             level="M"

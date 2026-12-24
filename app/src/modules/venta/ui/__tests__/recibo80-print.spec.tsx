@@ -242,6 +242,28 @@ describe("Recibo80PrintScreen — public QR link (factura-pdf-qr T6)", () => {
     expect(texto).not.toContain("/venta/factura/77");
   });
 
+  it("renders the public QR bigger (176px), with a 4-module quiet zone, level M", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: { ...VISTA_BASE, enlaceQrPublico: PUBLICO } });
+    render(<Recibo80PrintScreen facturaId={77} />);
+    const qr = await screen.findByTestId("recibo80-qr");
+    expect(qr.getAttribute("width")).toBe("176");
+    expect(qr.getAttribute("height")).toBe("176");
+    // 41 modules (version 6) + 2 * 4 quiet modules = 49 viewBox units.
+    expect(qr.getAttribute("viewBox")).toBe("0 0 49 49");
+    expect(qr.getAttribute("class")).toContain("max-w-full");
+  });
+
+  it("PRESERVE: the old app link keeps the 96px QR with no quiet zone", async () => {
+    mockAction.mockResolvedValue({ ok: true, data: { ...VISTA_BASE, enlaceQrPublico: null } });
+    render(<Recibo80PrintScreen facturaId={77} />);
+    const qr = await screen.findByTestId("recibo80-qr");
+    expect(qr.getAttribute("width")).toBe("96");
+    const w = Number((qr.getAttribute("viewBox") ?? "").split(" ")[2]);
+    // No margin: viewBox is exactly the module count (17 + 4 * version, always odd).
+    expect(w % 4).toBe(1);
+    expect(qr.getAttribute("class") ?? "").not.toContain("max-w-full");
+  });
+
   it("PRESERVE: link null or absent keeps the old authenticated URL and caption", async () => {
     for (const data of [
       { ...VISTA_BASE, enlaceQrPublico: null },
