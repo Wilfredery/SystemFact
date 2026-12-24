@@ -7,9 +7,9 @@
  * naming the NCF kind of the chosen receipt (B01/B11) and the retention law
  * articles, rendered before any NCF exists (a draft has none yet).
  *
- * S28: the shared F0 NumericKeypad opens when the quantity or unit-cost field
- * takes focus (touch-first, same primitive as boards 02–04) and the typed
- * digits land in the exact string the line keeps.
+ * S28: (retired 2026-12-24, owner decision) the numeric keypad was removed;
+ * quantity and unit-cost fields are plain inputs with the native decimal
+ * keyboard (`inputmode="decimal"`).
  *
  * S29: no raw-palette classes remain in the compra UI files — every color
  * routes through the system.md tokens (`--ink`, `--surface`, `--line`,
@@ -193,187 +193,39 @@ describe("Board 05 — nota-fiscal banner (S26)", () => {
   });
 });
 
-describe("Board 05 — NumericKeypad entry (S28)", () => {
-  it("opens the keypad when the quantity field focuses and types into it", async () => {
+describe("Board 05 — no on-screen keypad (owner 2026-12-24)", () => {
+  it("never renders a keypad when quantity or cost take focus, and typed input works", async () => {
     montar();
     await elegirProveedor("3");
     await elegirProducto();
 
-    fireEvent.focus(screen.getByLabelText("Cantidad línea 1"));
-    const teclado = screen.getByRole("group", {
-      name: "Teclado numérico cantidad línea 1",
-    });
-    expect(teclado).toBeInTheDocument();
+    const cantidad = screen.getByLabelText("Cantidad línea 1");
+    const costo = screen.getByLabelText("Costo unitario línea 1");
+    expect(cantidad).toHaveAttribute("inputmode", "decimal");
+    expect(costo).toHaveAttribute("inputmode", "decimal");
 
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "2" }));
-      fireEvent.click(screen.getByRole("button", { name: "." }));
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(screen.getByLabelText("Cantidad línea 1")).toHaveValue("2.5");
+    fireEvent.focus(cantidad);
+    expect(screen.queryByRole("group", { name: /Teclado numérico/ })).toBeNull();
+    fireEvent.change(cantidad, { target: { value: "2.5" } });
+    expect(cantidad).toHaveValue("2.5");
+
+    fireEvent.focus(costo);
+    expect(screen.queryByRole("group", { name: /Teclado numérico/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "CLR" })).toBeNull();
+    fireEvent.change(costo, { target: { value: "4.75" } });
+    expect(costo).toHaveValue("4.75");
   });
 
-  it('the first tap of "." on the untouched quantity yields "0." (JD-A-001)', async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    fireEvent.focus(screen.getByLabelText("Cantidad línea 1"));
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "." }));
-    });
-    expect(screen.getByLabelText("Cantidad línea 1")).toHaveValue("0.");
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(screen.getByLabelText("Cantidad línea 1")).toHaveValue("0.5");
-  });
-
-  it("an edited draft's stored value is REPLACED by the first tap, never extended (JD-B-101)", async () => {
+  it("an edited draft keeps its stored values and typing replaces them without any keypad", async () => {
     montar(COMPRA_BORRADOR);
     await elegirProveedor("3");
 
-    const input = screen.getByLabelText("Cantidad línea 1");
-    fireEvent.focus(input);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(input).toHaveValue("5");
-
-    const costo = screen.getByLabelText("Costo unitario línea 1");
-    fireEvent.focus(costo);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "9" }));
-    });
-    expect(costo).toHaveValue("9");
-  });
-
-  it("later taps append after the replacement (JD-B-101)", async () => {
-    montar(COMPRA_BORRADOR);
-    await elegirProveedor("3");
-
-    const input = screen.getByLabelText("Cantidad línea 1");
-    fireEvent.focus(input);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "3" }));
-      fireEvent.click(screen.getByRole("button", { name: "." }));
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(input).toHaveValue("3.5");
-  });
-
-  it("closes the keypad when a non-keypad control takes focus (JD-A-008)", async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    fireEvent.focus(screen.getByLabelText("Cantidad línea 1"));
-    expect(
-      screen.getByRole("group", { name: "Teclado numérico cantidad línea 1" }),
-    ).toBeInTheDocument();
-
-    fireEvent.focus(screen.getByLabelText("Fecha"));
-    expect(
-      screen.queryByRole("group", { name: "Teclado numérico cantidad línea 1" }),
-    ).toBeNull();
-  });
-
-  it("closes the keypad when the receive checkbox takes focus (JD round 3 N-4 pin)", async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    fireEvent.focus(screen.getByLabelText("Cantidad línea 1"));
-    expect(
-      screen.getByRole("group", { name: "Teclado numérico cantidad línea 1" }),
-    ).toBeInTheDocument();
-
-    fireEvent.focus(screen.getByLabelText(/Recibir mercancía/));
-    expect(
-      screen.queryByRole("group", { name: "Teclado numérico cantidad línea 1" }),
-    ).toBeNull();
-  });
-
-  it("tapping a digit equal to the base EXTENDS after the first tap (JD-B-106)", async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    const input = screen.getByLabelText("Cantidad línea 1");
-    fireEvent.focus(input);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "1" }));
-      fireEvent.click(screen.getByRole("button", { name: "0" }));
-    });
-    expect(input).toHaveValue("10");
-
-    const costo = screen.getByLabelText("Costo unitario línea 1");
-    fireEvent.focus(costo);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "1" }));
-      fireEvent.click(screen.getByRole("button", { name: "." }));
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(costo).toHaveValue("1.5");
-  });
-
-  it("a draft whose value starts with the tapped digit still replaces once (JD-B-106)", async () => {
-    const borrador: CompraDetalleEditable = {
-      ...COMPRA_BORRADOR,
-      lineas: [
-        {
-          productoId: 11,
-          productoNombre: "Arroz Selecto",
-          cantidad: "5",
-          costoUnitario: "5",
-          tasaItbis: "18",
-          itbisLinea: "9.00",
-          subtotalLinea: "25.00",
-        },
-      ],
-    };
-    montar(borrador);
-    await elegirProveedor("3");
-
-    const input = screen.getByLabelText("Cantidad línea 1");
-    fireEvent.focus(input);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-      fireEvent.click(screen.getByRole("button", { name: "0" }));
-    });
-    expect(input).toHaveValue("50");
-  });
-
-  it("keyboard typing consumes the untouched base too (JD-B-101 parity)", async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    const input = screen.getByLabelText("Cantidad línea 1");
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: "7" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "5" }));
-    });
-    expect(input).toHaveValue("75");
-  });
-
-  it("opens the keypad for the unit-cost field and types into it", async () => {
-    montar();
-    await elegirProveedor("3");
-    await elegirProducto();
-
-    fireEvent.focus(screen.getByLabelText("Costo unitario línea 1"));
-    expect(
-      screen.getByRole("group", { name: "Teclado numérico costo unitario línea 1" }),
-    ).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "4" }));
-      fireEvent.click(screen.getByRole("button", { name: "CLR" }));
-    });
-    expect(screen.getByLabelText("Costo unitario línea 1")).toHaveValue("");
+    const cantidad = screen.getByLabelText("Cantidad línea 1");
+    expect(cantidad).toHaveValue("2");
+    fireEvent.focus(cantidad);
+    expect(screen.queryByRole("group", { name: /Teclado numérico/ })).toBeNull();
+    fireEvent.change(cantidad, { target: { value: "5" } });
+    expect(cantidad).toHaveValue("5");
   });
 });
 

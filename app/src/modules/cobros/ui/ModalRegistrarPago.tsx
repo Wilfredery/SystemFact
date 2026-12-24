@@ -13,12 +13,12 @@
  *   • the wireframe content — Monto del pago, Saldo pendiente note, Método de pago
  *     (FROZEN `EFECTIVO` display, no selector: V1 schema `MetodoPago`), the
  *     optional Fecha del pago and Referencia (S14) and `Confirmar Pago`;
- *   • amount entry through the SHARED `NumericKeypad` (touch-first, board-02 S2
- *     precedent): focusing the monto input retargets the keypad, exactly like
- *     `PosScreen`, and the quick-amounts row (`MontosRapidos`, reused from
- *     `venta/ui/Totales`) makes an exact payment one tap;
- *   • the composition through the SAME `componerValor` parser the POS uses, so
- *     `Decimal(12,2)` grammar has one implementation in the codebase;
+ *   • amount entry through a plain `inputMode="decimal"` input (no on-screen
+ *     keypad: removed 2026-12-24 by owner decision, as the POS on 2026-12-13, so
+ *     a phone shows only its own numeric keyboard) plus the quick-amounts row
+ *     (`MontosRapidos`, reused from `venta/ui/Totales`) that makes an exact
+ *     payment one tap; the `Decimal(12,2)` grammar is enforced by the shared
+ *     `zRegistrarCobroInput` on submit;
  *   • transport validation with the SHARED `zRegistrarCobroInput`, the payload
  *     grammar the action itself applies;
  *   • the first-click disable (button disabled while `enviando` + a same-render
@@ -57,8 +57,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NumericKeypad, type TeclaNumerica } from "@/components/ui/numeric-keypad";
-import { componerValor } from "@/modules/venta/ui/carro";
 
 type Mensaje =
   | { readonly kind: "ok"; readonly text: string }
@@ -96,9 +94,6 @@ export function ModalRegistrarPago({
   const [mensaje, setMensaje] = useState<Mensaje>(null);
   // The receipt number of the last committed collection (links to its reprint page).
   const [reciboEmitido, setReciboEmitido] = useState<number | null>(null);
-  // Which field the SHARED keypad edits (D4/R-V23 retarget semantics): the monto
-  // input on focus, nothing while the user types the date/reference.
-  const [tecladoActivo, setTecladoActivo] = useState(true);
   // Reopening the modal starts a clean collection attempt (never the previous
   // attempt's amount or message). Adjusting state during render is the React
   // pattern for "reset on prop change" — no effect, no extra render pass.
@@ -112,12 +107,7 @@ export function ModalRegistrarPago({
       setMensaje(null);
       setReciboEmitido(null);
       setEnviando(false);
-      setTecladoActivo(true);
     }
-  }
-
-  function aplicarTecla(tecla: TeclaNumerica): void {
-    setMonto((prev) => componerValor(prev, tecla, 2));
   }
 
   async function enviar(): Promise<void> {
@@ -248,7 +238,6 @@ export function ModalRegistrarPago({
             inputMode="decimal"
             disabled={enviando}
             aria-label={`Monto del pago factura ${facturaId}`}
-            onFocus={() => setTecladoActivo(true)}
             onChange={(e) => setMonto(e.target.value)}
             className="max-w-48"
           />
@@ -283,7 +272,6 @@ export function ModalRegistrarPago({
             value={fechaCobro}
             disabled={enviando}
             aria-label={`Fecha del pago factura ${facturaId}`}
-            onFocus={() => setTecladoActivo(false)}
             onChange={(e) => setFechaCobro(e.target.value)}
             className="max-w-48"
           />
@@ -299,20 +287,11 @@ export function ModalRegistrarPago({
             maxLength={80}
             disabled={enviando}
             aria-label={`Referencia factura ${facturaId}`}
-            onFocus={() => setTecladoActivo(false)}
             onChange={(e) => setReferencia(e.target.value)}
           />
         </div>
 
         <MontosRapidos onSeleccion={(v) => setMonto(v)} total={saldoPendiente} />
-
-        {tecladoActivo && (
-          <NumericKeypad
-            onTecla={aplicarTecla}
-            ariaLabel={`Teclado numérico pago factura ${facturaId}`}
-            className="max-w-64"
-          />
-        )}
 
         <DialogFooter>
           <Button

@@ -1,6 +1,6 @@
 {
   "name": "systemfact",
-  "version": "0.87.27",
+  "version": "0.87.28",
   "private": true,
   "scripts": {
     "dev": "next dev",

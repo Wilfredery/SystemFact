@@ -33,7 +33,6 @@ import {
 import { consultarProductosAction } from "@/modules/producto/http/actions";
 import { listarProveedoresAction } from "@/modules/proveedor/http/actions";
 import type { ProveedorDto } from "@/modules/proveedor/http/shared";
-import { componerValor } from "@/modules/venta/ui/carro";
 import { formatearMonto } from "@/shared/ui/format/money";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,7 +45,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NumericKeypad, type TeclaNumerica } from "@/components/ui/numeric-keypad";
 import { DEBOUNCE_BUSQUEDA_MS, etiquetaEstadoCompra } from "./compras-filtros";
 import { CLASE_ALERTA_COMPRA } from "./compra-form-utils";
 import { CLASE_SEPARADOR_ETIQUETA, CLASE_SEPARADOR_PUNTEADO } from "./estilos-compra";
@@ -143,17 +141,6 @@ export function CompraFormulario({
       : lineasDesdeCompra(compra),
   );
   const [recibirMercancia, setRecibirMercancia] = useState(false);
-  // Touch-first entry (board-05 S28): the shared F0 keypad opens when the
-  // quantity or unit-cost field takes focus; only one is open at a time. The
-  // base snapshot is the value the field showed at focus. `pristinoRef` marks
-  // it UNTOUCHED and is consumed SYNCHRONOUSLY by the first tap (or any
-  // keyboard change) — never by value equality (JD-B-106: a tap equal to the
-  // base must extend). Batched taps still chain correctly because the flag is
-  // read from the ref, not the render closure.
-  const [tecladoActivo, setTecladoActivo] = useState<
-    { readonly clave: string; readonly campo: "cantidad" | "costo" } | null
-  >(null);
-  const pristinoRef = useRef(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmada, setConfirmada] = useState<string | null>(null);
@@ -205,47 +192,6 @@ export function CompraFormulario({
     setLineas((previas) =>
       previas.map((l) => (l.clave === clave ? { ...l, ...cambios } : l)),
     );
-  }
-
-  /** Keypad digit rules (S28, JD-A-001/JD-B-101/JD-B-106): while the field is
-   *  untouched (`pristino`), the first tap REPLACES the value it showed at
-   *  focus (the "1" quantity default, an empty cost, or an edited draft's
-   *  stored value) — never "010.5" and never a silently extended draft; a
-   *  lone "." is the legal decimal state "0."; BSP/CLR delete. After the
-   *  first tap (or any keyboard change) every tap APPENDS — the base is
-   *  consumed once, never re-created by value equality. Quantity keeps 3
-   *  decimals, cost 2. */
-  function aplicarTecla(tecla: TeclaNumerica): void {
-    if (tecladoActivo === null) return;
-    const { clave, campo } = tecladoActivo;
-    const decimales = campo === "cantidad" ? 3 : 2;
-    const pristino = pristinoRef.current;
-    pristinoRef.current = false;
-    setLineas((previas) =>
-      previas.map((previa) => {
-        if (previa.clave !== clave) return previa;
-        const prev = campo === "cantidad" ? previa.cantidad : previa.costoUnitario;
-        let siguiente: string;
-        if (pristino) {
-          if (tecla === ".") siguiente = "0.";
-          else if (tecla === "BSP" || tecla === "CLR") siguiente = "";
-          else siguiente = tecla;
-        } else if (prev === "" && tecla === ".") {
-          siguiente = "0.";
-        } else {
-          siguiente = componerValor(prev, tecla, decimales);
-        }
-        return campo === "cantidad"
-          ? { ...previa, cantidad: siguiente }
-          : { ...previa, costoUnitario: siguiente };
-      }),
-    );
-  }
-
-  /** Non-keypad controls close the keypad on focus (board-04 precedent). */
-  function cerrarTeclado() {
-    setTecladoActivo(null);
-    pristinoRef.current = false;
   }
 
   /** Creates the draft or replaces the edited draft's lines; never confirms. */
@@ -369,7 +315,6 @@ export function CompraFormulario({
                 onChange={(e) =>
                   setProveedorId(e.target.value === "" ? null : Number(e.target.value))
                 }
-                onFocus={cerrarTeclado}
                 disabled={editando}
                 className={CLASE_CONTROL}
               >
@@ -399,7 +344,6 @@ export function CompraFormulario({
                 required
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
-                onFocus={cerrarTeclado}
               />
             </div>
           </div>
@@ -411,7 +355,6 @@ export function CompraFormulario({
                 id="compra-tipo"
                 value={tipoCompra}
                 onChange={(e) => setTipoCompra(e.target.value)}
-                onFocus={cerrarTeclado}
                 className={CLASE_CONTROL}
               >
                 {TIPOS_COMPRA_FORMULARIO.map((t) => (
@@ -476,7 +419,6 @@ export function CompraFormulario({
                           costoUnitario: linea.costoUnitario,
                         })
                       }
-                      onEnfoqueBuscador={cerrarTeclado}
                     />
                   </div>
 
@@ -488,29 +430,12 @@ export function CompraFormulario({
                       id={`compra-cantidad-${linea.clave}`}
                       inputMode="decimal"
                       value={linea.cantidad}
-                      onFocus={(e) => {
-                        e.currentTarget.select();
-                        pristinoRef.current = true;
-                        setTecladoActivo({
-                          clave: linea.clave,
-                          campo: "cantidad",
-                        });
-                      }}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => {
                         actualizarLinea(linea.clave, { cantidad: e.target.value });
-                        // A keyboard change consumes the untouched base too.
-                        pristinoRef.current = false;
                       }}
                       autoComplete="off"
                     />
-                    {tecladoActivo?.clave === linea.clave &&
-                      tecladoActivo.campo === "cantidad" && (
-                        <NumericKeypad
-                          onTecla={aplicarTecla}
-                          ariaLabel={`Teclado numérico cantidad línea ${numero}`}
-                          className="max-w-64"
-                        />
-                      )}
                   </div>
 
                   <div className="flex flex-col gap-2">
@@ -521,30 +446,14 @@ export function CompraFormulario({
                       id={`compra-costo-${linea.clave}`}
                       inputMode="decimal"
                       value={linea.costoUnitario}
-                      onFocus={(e) => {
-                        e.currentTarget.select();
-                        pristinoRef.current = true;
-                        setTecladoActivo({
-                          clave: linea.clave,
-                          campo: "costo",
-                        });
-                      }}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => {
                         actualizarLinea(linea.clave, {
                           costoUnitario: e.target.value,
                         });
-                        pristinoRef.current = false;
                       }}
                       autoComplete="off"
                     />
-                    {tecladoActivo?.clave === linea.clave &&
-                      tecladoActivo.campo === "costo" && (
-                        <NumericKeypad
-                          onTecla={aplicarTecla}
-                          ariaLabel={`Teclado numérico costo unitario línea ${numero}`}
-                          className="max-w-64"
-                        />
-                      )}
                   </div>
 
                   <dl className="col-span-2 grid grid-cols-4 gap-2 text-xs text-ink-muted">
@@ -574,7 +483,6 @@ export function CompraFormulario({
                         type="button"
                         aria-label={`Quitar línea ${numero}`}
                         onClick={() => quitarLinea(linea.clave)}
-                        onFocus={cerrarTeclado}
                         className={buttonVariants({ variant: "outline", size: "icon" })}
                       >
                         ✕
@@ -590,7 +498,6 @@ export function CompraFormulario({
             type="button"
             variant="outline"
             onClick={agregarLinea}
-            onFocus={cerrarTeclado}
           >
             + Agregar producto
           </Button>
@@ -634,7 +541,6 @@ export function CompraFormulario({
               id="compra-recibir"
               checked={recibirMercancia}
               onChange={(e) => setRecibirMercancia(e.target.checked)}
-              onFocus={cerrarTeclado}
             />
             Recibir mercancía al confirmar compra
           </label>
@@ -688,14 +594,11 @@ function BuscadorProducto({
   numero,
   producto,
   onSeleccionar,
-  onEnfoqueBuscador,
 }: {
   readonly clave: string;
   readonly numero: number;
   readonly producto: ProductoCompraOpcion | null;
   readonly onSeleccionar: (producto: ProductoCompraOpcion) => void;
-  /** Closes the keypad when the search field takes focus (JD-A-008). */
-  readonly onEnfoqueBuscador: () => void;
 }) {
   const [texto, setTexto] = useState("");
   const [resultados, setResultados] = useState<readonly ProductoCompraOpcion[]>([]);
@@ -753,7 +656,6 @@ function BuscadorProducto({
         }}
         placeholder="Buscar producto por código o nombre..."
         autoComplete="off"
-        onFocus={onEnfoqueBuscador}
       />
       {producto !== null && (
         <p data-testid={`compra-linea-${numero}-producto`} className="text-sm">
