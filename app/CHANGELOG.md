@@ -1,3 +1,9 @@
+## [0.87.29](https://github.com/Wilfredery/SystemFact/compare/v0.87.28...v0.87.29) (2026-12-24)
+
+### Bug Fixes
+
+* **venta:** los fallos de transporte de la impresora TCP ahora se traducen a un solo código del catálogo, `IMPRESION_NO_DISPONIBLE` ("No se pudo enviar el recibo a la impresora"), por decisión del dueño del 2026-12-24 sobre el hallazgo M6 de la auditoría (el catálogo único de errores, sin códigos ad hoc en los adaptadores). El adaptador `recibo80-tcp.ts` conserva sus cuatro códigos internos sin cambios (ni las guardas SSRF) y un mapper puro nuevo (`traducirErrorImpresionTcp`) es la frontera: cualquier fallo se convierte en ese código y el código y mensaje del adaptador nunca llegan al resultado, porque pueden contener datos del host. El adaptador sigue sin llamador en producción: el mapper queda como la frontera lista, sin cambio de comportamiento para el usuario.
+
 ## [0.87.28](https://github.com/Wilfredery/SystemFact/compare/v0.87.27...v0.87.28) (2026-12-24)
 
 ### Refactors

@@ -11,7 +11,10 @@
  * produccion NUNCA debe activarlo; 127.0.0.1 no es una impresora.
  *
  * Los codigos son locales al adaptador (el transporte no es un error de
- * negocio, no pertenecen al catalogo de venta). Sin eco de errores crudos de
+ * negocio, no pertenecen al catalogo de venta) y NUNCA deben filtrarse a
+ * resultados de casos de uso: la frontera es
+ * `application/traducir-error-impresion.ts`, que los traduce al unico codigo
+ * de catalogo `IMPRESION_NO_DISPONIBLE`. Sin eco de errores crudos de
  * socket: los mensajes son fijos.
  */
 import * as dns from "node:dns";
