@@ -31,8 +31,11 @@ export interface DestinoImpresora {
   /** Por defecto [9100]. Cada entrada debe ser entero 1..65535. */
   readonly puertosPermitidos?: readonly number[];
   /**
-   * UNA sola perilla de tiempo: limita la conexion y, igual, el tiempo total
-   * de escritura/vaciado posterior a conectar. Por defecto 3000 ms.
+   * Perilla de tiempo, aplicada POR FASE: limita la resolucion DNS y, por
+   * separado, la conexion mas la escritura/vaciado posterior. Cada fase tiene
+   * su propio temporizador, asi que el peor caso total es de ~2x este valor
+   * (mas el reintento por cada IP resuelta que falle antes de enviar). Por
+   * defecto 3000 ms.
    */
   readonly timeoutConexionMs?: number;
   /** Por defecto 262144 bytes. */
@@ -53,6 +56,10 @@ function fallo(code: ReciboTcpErrorCode, message: string): ResultadoEnvio {
 
 function puertoValido(p: unknown): p is number {
   return typeof p === "number" && Number.isInteger(p) && p >= 1 && p <= 65535;
+}
+
+function enteroPositivo(n: unknown): n is number {
+  return typeof n === "number" && Number.isInteger(n) && n > 0;
 }
 
 function hostConFormatoValido(host: string): boolean {
@@ -115,6 +122,13 @@ export async function enviarReciboEscposTcp(
   if (typeof host !== "string" || !hostConFormatoValido(host)) {
     return fallo("TARGET_INVALIDO", "host de impresora invalido");
   }
+  // a2. loopback jamas en produccion (antes de cualquier DNS/conexion)
+  // Fail-closed: solo "development" o "test" lo permiten; NODE_ENV indefinido
+  // o con otra forma (p. ej. "Production") tambien lo bloquea.
+  const entorno = process.env.NODE_ENV;
+  if (permitirLoopback && entorno !== "development" && entorno !== "test") {
+    return fallo("TARGET_BLOQUEADO", "loopback solo permitido en desarrollo/pruebas");
+  }
   // b. puerto y lista permitida
   if (!puertoValido(puerto) || !permitidos.every(puertoValido)) {
     return fallo("TARGET_INVALIDO", "puerto de impresora invalido");
@@ -122,7 +136,13 @@ export async function enviarReciboEscposTcp(
   if (!permitidos.includes(puerto)) {
     return fallo("TARGET_BLOQUEADO", "puerto no permitido para impresora");
   }
-  // c. tope de payload
+  // c. configuracion numerica y tope de payload
+  if (!enteroPositivo(timeoutMs) || !enteroPositivo(limite)) {
+    return fallo("TARGET_INVALIDO", "configuracion de impresora invalida");
+  }
+  if (bytes.length === 0) {
+    return fallo("TARGET_INVALIDO", "el payload esta vacio");
+  }
   if (bytes.length > limite) {
     return fallo("TARGET_INVALIDO", `el payload excede el limite de ${limite} bytes`);
   }
@@ -131,11 +151,21 @@ export async function enviarReciboEscposTcp(
   // Un host que no resuelve es una mala configuracion (no una amenaza
   // detectada): TARGET_INVALIDO, no TARGET_BLOQUEADO.
   let direcciones: string[];
+  let temporizadorDns: NodeJS.Timeout | undefined;
   try {
-    const r = await dns.promises.lookup(host, { all: true });
+    const limiteDns = new Promise<"timeout">((resolve) => {
+      temporizadorDns = setTimeout(() => resolve("timeout"), timeoutMs);
+    });
+    const consulta = dns.promises.lookup(host, { all: true });
+    // Si el timeout gana, la consulta pendiente no debe rechazar sin manejar.
+    consulta.catch(() => undefined);
+    const r = await Promise.race([consulta, limiteDns]);
+    if (r === "timeout") return fallo("TIMEOUT_CONEXION", "tiempo de resolucion DNS agotado");
     direcciones = r.map((x) => x.address);
   } catch {
     return fallo("TARGET_INVALIDO", "no se pudo resolver el host");
+  } finally {
+    clearTimeout(temporizadorDns);
   }
   if (direcciones.length === 0) {
     return fallo("TARGET_INVALIDO", "no se pudo resolver el host");
@@ -150,6 +180,10 @@ export async function enviarReciboEscposTcp(
   // AAAA primero y la impresora solo habla IPv4), se intenta la siguiente
   // antes de reportar el fallo — el ultimo error es el que se reporta.
 
+  // Una vez entregado el primer byte al socket JAMAS se prueba otra direccion:
+  // reenviar el recibo completo imprimiria un duplicado.
+  let bytesEnviados = false;
+
   const intentar = (ip: string): Promise<ResultadoEnvio> =>
     new Promise<ResultadoEnvio>((resolve) => {
       let terminado = false;
@@ -160,13 +194,18 @@ export async function enviarReciboEscposTcp(
       // `terminar` cierra sobre `timer`, declarado despues: seguro porque los
       // eventos de conexion de Node siempre llegan asincronicamente, despues
       // de que esta funcion sincronica termina de construir el socket.
-      const terminar = (r: ResultadoEnvio) => {
+      let graciaTimer: NodeJS.Timeout | undefined;
+      const terminar = (r: ResultadoEnvio, destruirYa = true) => {
         if (terminado) return;
         terminado = true;
         clearTimeout(timer);
-        socket.destroy();
+        if (destruirYa) socket.destroy();
         resolve(r);
       };
+
+      // Drena lo que la impresora responda (estado): bytes sin leer harian que
+      // el cierre se convierta en RST y descartaria la cola del recibo.
+      socket.on("data", () => undefined);
 
       const timer = setTimeout(() => {
         terminar(
@@ -180,6 +219,9 @@ export async function enviarReciboEscposTcp(
         terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
       });
       socket.on("close", () => {
+        clearTimeout(graciaTimer);
+        socket.destroy();
+        if (terminado) return;
         // Las impresoras ESC/POS suelen cerrar (o resetear) el socket apenas
         // reciben el trabajo. Si TODOS los bytes ya se escribieron, eso es
         // una impresion exitosa, no un fallo; solo un cierre ANTES de
@@ -192,13 +234,20 @@ export async function enviarReciboEscposTcp(
       });
       socket.on("connect", () => {
         conectado = true;
+        bytesEnviados = true;
         socket.write(Buffer.from(bytes), (err) => {
           if (err) {
             terminar(fallo("ERROR_TRANSPORTE", "error de transporte con la impresora"));
             return;
           }
           escrituraCompleta = true;
+          // Exito al vaciar la escritura: no se espera el cierre del peer;
+          // un RST/timeout posterior ya no cambia el resultado.
+          // Cierre graceful: FIN ahora; destruir al 'close' o tras ~1 s.
           socket.end();
+          graciaTimer = setTimeout(() => socket.destroy(), 1000);
+          graciaTimer.unref();
+          terminar({ ok: true, bytesEscritos: bytes.length }, false);
         });
       });
     });
@@ -211,6 +260,7 @@ export async function enviarReciboEscposTcp(
     // host (todas ya pasaron el filtro, esto es defensa en profundidad).
     if (!r.ok && r.code === "TARGET_BLOQUEADO") return r;
     ultimoFallo = r;
+    if (bytesEnviados) break;
   }
   return ultimoFallo!;
 }
